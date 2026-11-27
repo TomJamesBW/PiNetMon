@@ -1,0 +1,44 @@
+#!/bin/sh
+# Final systemd shutdown hook: no Python, fonts, network or writable disk required.
+# systemd runs this after stopping services and attempting to unmount/remount storage.
+
+storage_ready() {
+    [ -r "$1" ] && [ -r "$2" ] || return 1
+    seen_root=0
+    while read -r source mountpoint fstype options rest; do
+        [ "$mountpoint" != / ] || seen_root=1
+        case ",$options," in
+            *,rw,*)
+                case "$fstype" in
+                    proc|sysfs|tmpfs|devtmpfs|devpts|cgroup|cgroup2|pstore|securityfs|debugfs|tracefs|configfs|mqueue|hugetlbfs|fusectl|ramfs|autofs|efivarfs|bpf|binfmt_misc) ;;
+                    *) return 1 ;;
+                esac ;;
+        esac
+    done < "$1"
+    [ "$seen_root" -eq 1 ] || return 1
+    while read -r name rest; do
+        case "$name" in Filename|"") ;; *) return 1 ;; esac
+    done < "$2"
+    return 0
+}
+
+case "$1" in
+    reboot|kexec) image=restart.fb ;;
+    poweroff|halt)
+        # Never claim safe removal if persistent mounts or swap are still writable/active.
+        storage_ready /proc/mounts /proc/swaps || exit 0
+        image=shutdown.fb ;;
+    *) exit 0 ;;
+esac
+
+[ -r /run/netmon/framebuffer ] && [ -r "/run/netmon/$image" ] || exit 0
+read -r device < /run/netmon/framebuffer
+case "$device" in
+    /dev/fb*)
+        number=${device#/dev/fb}
+        case "$number" in ''|*[!0-9]*) exit 0 ;; esac ;;
+    *) exit 0 ;;
+esac
+[ -c "$device" ] || exit 0
+dd if="/run/netmon/$image" of="$device" bs=65536 conv=notrunc 2>/dev/null || true
+exit 0

@@ -1,0 +1,23 @@
+[Unit]
+Description=PiNetMon SPI touchscreen boot screen
+DefaultDependencies=no
+After=local-fs.target systemd-udev-trigger.service netmon-console.service
+Wants=netmon-console.service
+Before=sysinit.target netmon.service shutdown.target
+Conflicts=shutdown.target
+ConditionPathExists=/opt/netmon/netmon/splash.py
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/netmon
+ExecStart=/usr/bin/python3 -m netmon.splash --wait 10
+Environment=PYTHONUNBUFFERED=1
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
+User=root
+TimeoutStartSec=20
+
+[Install]
+WantedBy=sysinit.target

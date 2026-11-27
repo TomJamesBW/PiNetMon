@@ -1,0 +1,199 @@
+"""Experimental Pi 4 BCM54213PE ECD via MDIO, inspired by JackTrace (MIT).
+
+Only the identified onboard PHY is writable. Invalid/busy data is never promoted
+from link speed into a cable verdict. Distance is an estimate to a reflection.
+See THIRD_PARTY_NOTICES.md for JackTrace attribution.
+"""
+import fcntl
+import math
+import os
+import socket
+import struct
+import sys
+import threading
+import time
+from .. import netutil as N, theme as T
+
+PHY_ID = 0x600d84a2
+BMCR, ID1, ID2, ADV, GIG = 0, 2, 3, 4, 9
+EXP_DATA, EXP_SEL, RDB_ADDR, RDB_DATA = 0x15, 0x17, 0x1e, 0x1f
+CTRL, FAULT, LENGTH = 0xfc0, 0xfc1, 0xfc2
+RUN, BUSY, INVALID, METRES = 0x8000, 0x0800, 0x0008, 0x0400
+_LOCK = threading.Lock()
+
+
+class Mdio:
+    def __init__(self, iface):
+        self.iface = iface.encode()
+        if not 0 < len(self.iface) <= 15:
+            raise ValueError('Invalid interface name')
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            data = self._ioctl(0x8947, 0, 0, 0)
+            self.phy = struct.unpack_from('=H', data, 16)[0]
+        except Exception:
+            self.sock.close()
+            raise
+
+    def _ioctl(self, command, phy, reg, value):
+        data = self.iface.ljust(16, b'\0') + struct.pack('=HHHH', phy, reg, value, 0) + bytes(16)
+        return fcntl.ioctl(self.sock.fileno(), command, data)
+
+    def read(self, reg):
+        return struct.unpack_from('=H', self._ioctl(0x8948, self.phy, reg, 0), 22)[0]
+
+    def write(self, reg, value):
+        self._ioctl(0x8949, self.phy, reg, value & 0xffff)
+
+    def read_exp(self, reg):
+        self.write(EXP_SEL, reg)
+        return self.read(EXP_DATA)
+
+    def write_exp(self, reg, value):
+        self.write(EXP_SEL, reg)
+        self.write(EXP_DATA, value)
+
+    def close(self):
+        self.sock.close()
+
+
+def decode(ctrl, fault, lengths, nvp=69):
+    if ctrl & (RUN | BUSY | INVALID | METRES):
+        raise ValueError('Hardware returned busy, invalid or unexpected-unit data; unplug the far end and retry')
+    nvp = float(nvp)
+    if not math.isfinite(nvp) or not 55 <= nvp <= 85:
+        raise ValueError('NVP must be 55–85%')
+    codes = {1:'OK', 2:'Open', 3:'Short', 4:'Cross-short'}
+    pairs = []
+    ticks_per_m = 97.4 * 69.0 / nvp
+    for i, raw in enumerate(lengths):
+        code = (fault >> (12-4*i)) & 15
+        status = codes.get(code, 'Unknown')
+        distance = None
+        if code in (2,3,4) and 0 <= raw < 35000:
+            distance = round(raw/ticks_per_m, 1)
+        pairs.append(dict(pair='ABCD'[i], status=status, distance=distance,
+                          raw=raw, code=code))
+    return pairs
+
+
+def supported(iface):
+    details = N.iface_details(iface)
+    model = N.readf('/proc/device-tree/model').rstrip('\0')
+    return sys.platform.startswith('linux') and 'Raspberry Pi 4 Model B' in model and \
+        details.get('driver') == 'bcmgenet'
+
+
+def run(job, iface, nvp=69, mdio_factory=None):
+    job.pairs = []
+    job.summary = 'Preparing hardware'
+    job.restore_error = ''
+    job.emit('Experimental Broadcom ECD. Link drops during testing; far end unplugged gives cleaner reflections.', T.WARN)
+    if mdio_factory is None and not supported(iface):
+        job.summary = 'Use the Pi 4 onboard Ethernet port'
+        job.emit(job.summary + '; USB adapters are not supported by this backend.', T.WARN)
+        return
+    if not _LOCK.acquire(blocking=False):
+        job.summary = 'Another cable test is finishing'
+        job.emit(job.summary, T.WARN)
+        return
+    mdio = None
+    saved = {}
+    legacy = None
+    changed = False
+    admin_changed = False
+    try:
+        if not math.isfinite(float(nvp)) or not 55 <= float(nvp) <= 85:
+            raise ValueError('NVP must be 55–85%')
+        if job.cancel:
+            job.summary = 'Stopped'
+            return
+        if mdio_factory is None:
+            # Restore the administrative state afterward, including on an early error.
+            import json
+            rc, output = N.sh(['ip','-j','link','show','dev',iface], 3)
+            if rc:
+                raise OSError(output)
+            flags = json.loads(output)[0]['flags']
+            if 'UP' not in flags:
+                rc, output = N.sh(['ip','link','set','dev',iface,'up'], 3)
+                if rc:
+                    raise OSError(output)
+                admin_changed = True
+        mdio = (mdio_factory or Mdio)(iface)
+        uid = (mdio.read(ID1) << 16) | mdio.read(ID2)
+        job.emit(f'Interface {iface}; PHY 0x{uid:08x}', T.HEAD)
+        if uid != PHY_ID:
+            raise ValueError('PHY is not the supported BCM54213PE; no diagnostic registers written')
+        # Read every recovery value before changing any PHY configuration.
+        saved = {reg:mdio.read(reg) for reg in (BMCR, ADV, GIG)}
+        if saved[BMCR] & 0x8000:
+            raise ValueError('PHY is resetting; retry when ready')
+        changed = True
+        mdio.write(RDB_ADDR, 0x87)
+        legacy = mdio.read(RDB_DATA)
+        mdio.write(RDB_DATA, legacy | 0x8000)
+        # Wake PHY, retain autonegotiation/full duplex/1G operating mode, suppress
+        # capability advertisements during the measurement. No PHY-wide reset.
+        mdio.write(BMCR, 0x1140)
+        mdio.write(ADV, 1)
+        mdio.write(GIG, 0)
+        job.summary = 'Measuring four copper pairs'
+        mdio.write_exp(CTRL, RUN | 0x1000)
+        deadline = time.monotonic()+3
+        time.sleep(.25)
+        while True:
+            if job.cancel:
+                job.summary = 'Stopped; restoring link'
+                return
+            ctrl = mdio.read_exp(CTRL)
+            if not ctrl & (RUN | BUSY):
+                break
+            if time.monotonic() >= deadline:
+                raise TimeoutError('TDR did not finish; no cable verdict available')
+            time.sleep(.05)
+        fault = mdio.read_exp(FAULT)
+        lengths = [mdio.read_exp(LENGTH+i) for i in range(4)]
+        job.emit(f'ECD ctrl=0x{ctrl:04x} fault=0x{fault:04x} lengths=' +
+                 ','.join(f'0x{x:04x}' for x in lengths), T.HEAD)
+        job.pairs = decode(ctrl, fault, lengths, nvp)
+        for pair in job.pairs:
+            distance = 'not measured' if pair['distance'] is None else f"~{pair['distance']:.1f} m"
+            job.emit(f"Pair {pair['pair']}: {pair['status']}; reflection {distance}",
+                     T.GOOD if pair['status']=='OK' else T.WARN)
+        job.summary = 'Measurement complete' if all(p['status']!='Unknown' for p in job.pairs) else 'Inconclusive pairs; see RAW'
+    except (OSError, ValueError, TimeoutError, KeyError, IndexError) as error:
+        job.summary = 'Inconclusive / unavailable'
+        job.emit(str(error), T.WARN)
+    finally:
+        errors = []
+        if mdio is not None:
+            if changed:
+                # Attempt every recovery write even if a preceding write fails.
+                writes = [(EXP_SEL,0), (ADV,saved[ADV]), (GIG,saved[GIG])]
+                if legacy is not None:
+                    writes += [(RDB_ADDR,0x87),(RDB_DATA,legacy)]
+                original = saved[BMCR]
+                writes += [(BMCR, original | (0x200 if original & 0x1000 else 0))]
+                for reg, value in writes:
+                    try:
+                        mdio.write(reg,value)
+                    except OSError as error:
+                        errors.append(f'reg 0x{reg:02x}: {error}')
+            try:
+                mdio.close()
+            except OSError as error:
+                errors.append(str(error))
+        if admin_changed:
+            rc, output = N.sh(['ip','link','set','dev',iface,'down'], 3)
+            if rc:
+                errors.append(output)
+        if errors:
+            job.restore_error = '; '.join(errors)
+            job.summary = 'Link recovery needs attention'
+            job.emit('Recovery error: '+job.restore_error, T.BAD)
+        elif changed:
+            if job.cancel:
+                job.summary = 'Stopped · link settings restored'
+            job.emit('Original advertised capabilities and PHY mode restored; link may take a few seconds to renegotiate.', T.DIM)
+        _LOCK.release()

@@ -1,0 +1,476 @@
+"""Build the illustrated PiNetMon guide from current docs/screenshots. Requires ReportLab and Pillow."""
+from pathlib import Path
+from reportlab.pdfgen import canvas
+from reportlab.lib import colors
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.platypus import Paragraph
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.lib.utils import ImageReader
+from PIL import Image
+import html
+import sys
+
+ROOT=Path(__file__).resolve().parents[1]
+SHOTS=ROOT/'docs/screenshots'
+OUT=Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT/'output/pdf/PiNetMon-Installation-and-User-Guide.pdf'
+OUT.parent.mkdir(parents=True, exist_ok=True)
+FONT=Path('/System/Library/Fonts/Supplemental')
+for name,file in [('Body','Arial.ttf'),('Bold','Arial Bold.ttf'),('Italic','Arial Italic.ttf'),('Mono','Andale Mono.ttf')]:
+    pdfmetrics.registerFont(TTFont(name,str(FONT/file)))
+pdfmetrics.registerFontFamily('Body',normal='Body',bold='Bold',italic='Italic',boldItalic='Bold')
+W,H=595.276,841.89
+NAVY=colors.HexColor('#10263C'); TEAL=colors.HexColor('#007E87'); INK=colors.HexColor('#263C50'); GREY=colors.HexColor('#617589'); PALE=colors.HexColor('#EDF4F7'); LINE=colors.HexColor('#D7E3E9')
+c=canvas.Canvas(str(OUT),pagesize=(W,H))
+c.setTitle('PiNetMon | Installation and User Guide')
+c.setAuthor('PiNetMon')
+c.setSubject('Requirements, features, installation and touchscreen operation for Raspberry Pi 3 and 4')
+page_no=0
+page_context=None
+def p(text,x,y,w,size=10.2,color=INK,leading=None,font='Body'):
+    st=ParagraphStyle('p',fontName=font,fontSize=size,leading=leading or size*1.43,textColor=color,spaceAfter=0)
+    ob=Paragraph(text,st); _,h=ob.wrap(w,1000)
+    if y-h < 53: raise ValueError(f'Page {page_no}: content below footer: {text[:70]} at {y-h}')
+    ob.drawOn(c,x,y-h); return y-h
+def label(t,x,y,color=TEAL,size=9):
+    c.setFillColor(color); c.setFont('Bold',size); c.drawString(x,y,t)
+def page(section,title,desc=''):
+    global page_no, page_context
+    page_context=(section,title,desc)
+    page_no+=1
+    c.setFillColor(colors.white);c.rect(0,0,W,H,fill=1,stroke=0)
+    c.setFillColor(TEAL);c.rect(0,H-8,W,8,fill=1,stroke=0)
+    label('PiNetMon',42,H-40,NAVY,12)
+    c.setFont('Body',8);c.setFillColor(GREY);c.drawRightString(W-42,H-39,'INSTALLATION & USER GUIDE')
+    label(section.upper(),42,755)
+    p(title,42,737,515,27,NAVY,31,'Bold')
+    if desc:p(desc,42,694,510,10.3,GREY)
+    c.setStrokeColor(LINE);c.line(42,46,W-42,46)
+    label('PiNetMon  /  Raspberry Pi touchscreen toolkit',42,30,GREY,7.5)
+    c.setFont('Bold',8);c.drawRightString(W-42,30,f'{page_no:02d}')
+    c.bookmarkPage(f'page{page_no}');c.addOutlineEntry(title,f'page{page_no}',level=0)
+def end():c.showPage()
+def note(title,text,y=108):
+    c.setFillColor(PALE);c.roundRect(42,y-48,511,64,6,fill=1,stroke=0)
+    label(title.upper(),54,y+1,size=8)
+    p(text,54,y-8,486,9,INK,12)
+def shot(file,x,y,w=265):
+    im=Image.open(SHOTS/file)
+    h=w*im.height/im.width
+    c.setFillColor(NAVY);c.roundRect(x-3,y-h-3,w+6,h+6,5,fill=1,stroke=0)
+    c.drawImage(ImageReader(im),x,y-h,width=w,height=h)
+    return h
+def module(title,file,body,y=652,caption='Current UI - illustrative sample data'):
+    if y < 600:
+        context=page_context
+        end()
+        page(*context)
+    label(title,42,652,NAVY,14)
+    image=Image.open(SHOTS/file)
+    if image.width>image.height:
+        h=shot(file,97,635,400)
+        p(caption,97,627-h,400,7.5,GREY,10)
+        yy=602-h
+        for head,txt in body:
+            yy=p(f'<b>{head}</b> {txt}',42,yy,511,10.5,INK,15)-12
+        if yy<132:raise ValueError(f'module overflow p{page_no}: {title} {yy}')
+    else:
+        h=shot(file,42,635,240)
+        p(caption,42,627-h,240,7.5,GREY,10)
+        yy=635
+        for head,txt in body:
+            yy=p(f'<b>{head}</b> {txt}',304,yy,249,10.5,INK,15)-14
+        if yy<180:raise ValueError(f'module overflow p{page_no}: {title} {yy}')
+
+
+def gallery(title,description,entries,section='04 / How to use'):
+    page(section,title,description)
+    for y,(file,heading,caption) in zip((635,332),entries):
+        label(heading,42,y+18,NAVY,13)
+        h=shot(file,117,y,360)
+        p(caption,117,y-h-8,360,8.2,GREY,11)
+    end()
+
+
+def bodyblock(title,text,y):
+    label(title,42,y,NAVY,14)
+    return p(text,42,y-14,511,10.5,INK,15)-24
+def code(lines,y):
+    height=20+len(lines)*15
+    c.setFillColor(NAVY);c.roundRect(42,y-height,511,height,5,fill=1,stroke=0)
+    for n,line in enumerate(lines):
+        c.setFillColor(colors.HexColor('#D8F4F0'));c.setFont('Mono',9);c.drawString(55,y-20-n*15,line)
+    return y-height-24
+def row(left,right,y,h=59):
+    c.setFillColor(PALE);c.roundRect(42,y-h,511,h-4,4,fill=1,stroke=0)
+    p(left,54,y-12,126,10,TEAL,14,'Bold')
+    p(right,192,y-12,348,10,INK,14)
+    return y-h-3
+
+# 01 - cover
+page_no=1
+c.setFillColor(NAVY);c.rect(0,0,W,H,fill=1,stroke=0)
+c.setFillColor(TEAL);c.rect(0,H-10,W,10,fill=1,stroke=0)
+label('NETWORK DIAGNOSTICS  /  FIELD TOOLKIT',44,778,colors.HexColor('#73D8D0'),10)
+p('PiNetMon',42,718,510,54,colors.white,60,'Bold')
+p('Installation &amp;<br/>User Guide',44,642,500,30,colors.white,37,'Bold')
+p('Raspberry Pi 3 minimum. Raspberry Pi 4 recommended.<br/>A network toolkit with a 3.5-inch Waveshare touchscreen.',44,541,500,13,colors.HexColor('#C6D8E6'),19)
+shot('01-menu.png',97,453,400)
+label('IDENTIFY  /  TEST  /  DISCOVER  /  CAPTURE',44,129,colors.HexColor('#73D8D0'),10)
+p('Requirements, features, installation and illustrated workflows.<br/>Prepared 27 November 2026 | Edition 1.0',44,105,490,10,colors.HexColor('#C6D8E6'),15)
+c.bookmarkPage('page1');c.addOutlineEntry('PiNetMon', 'page1',0);end()
+
+# 02
+page('01 / Name and requirements','Built for the network edge','A compact, standalone diagnostic console with touch-first operation.')
+y=bodyblock('What is PiNetMon?','PiNetMon provides touch-operated network monitoring and troubleshooting. It starts at boot and needs no desktop. Hardware-dependent tools vary by Raspberry Pi model.',650)
+for a,b,h in [
+('Compute','<b>Minimum: Raspberry Pi 3.</b> Expect hardware-dependent features, including Cable Test, not to work.<br/><b>Recommended: Raspberry Pi 4.</b> Experimental cable testing is limited to its internal (onboard) Ethernet port. USB Ethernet adapters cannot use this cable-test backend.',96),
+('Display and touch','3.5-inch Waveshare touchscreen, 320 x 480 pixels. The documented Waveshare 3.5 (A) / ILI9486 + XPT2046 combination uses the built-in piscreen overlay. Other controllers need their matching overlay.',83),
+('Operating system','Raspberry Pi OS Lite, Bookworm or Trixie, 32- or 64-bit. A desktop environment is not required.',60),
+('Deployment essentials','MicroSD card for the OS, a suitable Pi power supply, Ethernet cable and a computer to flash the OS and transfer the project. Internet access is needed to fetch installation packages.',74),
+('Optional accessories','Stylus for accurate resistive touch; USB drive for packet captures; USB Ethernet, Wi-Fi or Bluetooth adapters for additional interfaces or radio capabilities.',73),
+('Test infrastructure','An iperf3 server on a PC or NAS for LAN throughput tests. A switch mirror/SPAN port is needed to capture traffic between other devices.',58)]:y=row(a,b,y,h)
+note('Naming convention','PiNetMon is the product name. Existing screenshots, command names, service names and filesystem paths retain the documented netmon identifiers.',100);end()
+
+# 03
+page('02 / Features','One toolkit. Eighteen tools.','Choose the tool that answers the next diagnostic question.')
+entries=[('Port Info / Cable','Switch, VLANs, PoE, Blink; experimental Pi 4 onboard cable diagnostics.','Link'),('Ping / Traceroute','Reachability, latency, loss and the routed path to a destination.','Tests'),('DNS Lookup','Record queries, resolver comparison, DoH and diagnosis of inconsistent answers.','Tests'),('Speed Test','Internet download/upload plus LAN iperf3 client and server modes.','Tests'),('Network / Port Scan','Host discovery, names and vendors; open TCP ports, banners and TLS certificates.','Discover'),('DHCP Test','Inspect DHCP offers, compare responding servers and optionally test full DORA.','Link'),('Packet Capture','Record to USB, inspect traffic summaries and reopen earlier captures.','Discover'),('Wake-on-LAN','Wake a target by MAC address and optionally wait for a ping response.','Discover'),('Wi-Fi / Bluetooth','Wireless surveys, channels and connection stats; device and beacon discovery.','Discover'),('IPv4 diagnostics','MTU limits, duplicate-IP observations and staged connectivity checks.','Link+Tests'),('Interfaces / Settings','Select adapters, set IP addressing, calibrate touch and manage the system.','Device')]
+y=650
+for a,b,pg in entries:
+    c.setStrokeColor(LINE);c.line(42,y-44,553,y-44)
+    p(a,42,y,133,10,TEAL,14,'Bold');p(b,185,y,318,9.7,INK,13)
+    label(pg,508,y-10,GREY,8);y-=46
+note('Find your way','Use the PDF bookmarks to jump to a workflow. The right column identifies its menu tab. Link, Tests, Discover and Device use pastel magenta, orange, cyan and green.',101);end()
+
+# 04
+page('03 / Installation','Prepare the Pi and display','Complete these steps before deploying the application.')
+y=bodyblock('1. Flash Raspberry Pi OS Lite','Use Raspberry Pi Imager to write Bookworm or Trixie, in either 32- or 64-bit form. Set the hostname, user and SSH in Imager settings so you can reach the Pi to transfer the project and run the installer.',651)
+y=bodyblock('2. Enable the matching LCD overlay','For a Waveshare 3.5 (A), MPI3501 or LCD35-style case with an ILI9486 display and XPT2046 touch controller, use the installer option <b>--piscreen</b> on the next page. Alternatively, add these lines to <b>/boot/firmware/config.txt</b>, then reboot:',y)
+y=code(['dtparam=spi=on','dtoverlay=piscreen,speed=16000000,rotate=0'],y)
+y=bodyblock('3. Confirm the framebuffer','After the display configuration is active, list the framebuffer devices. The LCD normally appears as <b>/dev/fb1</b>, or <b>/dev/fb0</b> if HDMI is off.',y)
+y=code(['ls /dev/fb*'],y)
+y=bodyblock('4. Connect the deployment hardware','Fit the touchscreen, connect Ethernet and power, and boot the Pi. Keep SSH access available during setup. Insert a USB drive later if you intend to record packet captures.',y)
+note('Match the controller','For other display controllers, use the correct vendor overlay. The supplied README advises against the vendor LCD-show script because it installs a desktop and changes settings PiNetMon does not need.',104);end()
+
+# 05
+page('03 / Installation','Install, calibrate and verify','The installer sets up dependencies and automatic startup.')
+y=bodyblock('1. Transfer the supplied project folder','Copy the application folder to the Pi. This example assumes the folder is named <b>netmon</b>; replace <b>&lt;user&gt;</b> and <b>&lt;pi-ip&gt;</b> with your actual login and address.',651)
+y=code(['scp -r netmon <user>@<pi-ip>:','ssh <user>@<pi-ip>','cd netmon','sudo ./install.sh --piscreen'],y)
+y=p('If the LCD is already configured, use <b>sudo ./install.sh</b> without the display option.',42,y,511,10.4)-25
+y=bodyblock('2. Let the installer configure the system','Choose Standard or Extended Ethernet support when prompted (see Choose Ethernet driver support). It installs packages, copies the application to <b>/opt/netmon</b> and enables the <b>netmon</b> systemd service. Dependencies include pygame, NumPy, evdev, iperf3, DNS utilities, traceroute, lldpd, ethtool, iw, BlueZ/D-Bus, tcpdump, arping, curl, CA certificates and IEEE vendor data.',y)
+y=bodyblock('3. Calibrate and check first startup','Tap the five calibration crosshairs precisely, ideally with a stylus. The PiNetMon menu opens in landscape by default; choose Link > Port Info to begin listening. Confirm the header shows the intended interface, a link and an IP address. Tap the status to change interfaces.',y)
+y=bodyblock('Service and configuration reference','Use the commands below to inspect the service and follow its log. Saved configuration is in <b>/etc/netmon/config.json</b> (created on first save). After manual edits, restart the service.',y)
+y=code(['systemctl status netmon','journalctl -u netmon -f','sudo systemctl restart netmon'],y)
+note('Service behaviour','The documented service runs as root for raw network access and system controls. lldpd also advertises the Pi to the switch; Port Info can capture discovery frames itself.',100);end()
+
+# Current tabbed navigation and common controls.
+gallery('Navigate Link and Tests','Tap a tab for an immediate jump. Back returns to the same tab.',[
+    ('01-menu.png','Link - pastel magenta','Port Info, Cable Test, DHCP Test, Duplicate IP and Connectivity.'),
+    ('01b-menu-tests.png','Tests - pastel orange','Ping, Traceroute, DNS Lookup, Speed Test and MTU / Path MTU.')])
+gallery('Discover and manage the Pi','Every menu tab fits on one screen; no dragging or animation is needed.',[
+    ('01c-menu-discover.png','Discover - pastel cyan','Network Scan, Port Scan, Capture, Wake-on-LAN, Wi-Fi and Bluetooth.'),
+    ('01d-menu-device.png','Device - pastel green','Interfaces selects network adapters. Settings controls display, preferences and power.')])
+page('04 / How to use','Use the common controls','Compact controls leave more room for results in landscape.')
+module('Enter values and control a test','27-keyboard.png',[
+('Tap a field.','The on-screen keyboard opens for hosts, addresses, passwords and filters. Use capitals or #+= symbols, then OK to accept.'),
+('Tap a control.','Outlined chips cycle settings. Start changes to Stop while running. View: Cards / RAW, or the result-view bar, changes presentation without restarting the test.'),
+('Choose the interface.','The header shows the selected interface and IPv4 address. Tap its status to open Interfaces. A green dot means an IP is present, amber means link only, red means no link.')])
+module('Keyboard symbols and numbers','28-keyboard-symbols.png',[
+('Change the key layer.','Use the #+= symbol layer for punctuation, IP notation, filters and other values. The capitals control changes letter case.'),
+('Finish or cancel.','OK accepts the value. Back returns without applying the keyboard edit. Target fields keep the tool results until a new test starts.')],y=370)
+note('Touch gestures','Result cards and RAW evidence use Previous / Next page jumps. Native device lists and some plain text logs can still be dragged. Hold for 6 seconds to recalibrate.',100);end()
+gallery('Read every result','Page jumps and full-text overlays keep the test and your position intact.',[
+    ('38-result-page.png','Jump to the next result page','Use Previous / Next beneath the cards. Landscape uses two columns; portrait uses a vertical stack.'),
+    ('39-full-text-popup.png','Tap text that ends in an ellipsis','The popup shows the complete value. Close returns to the same page. Edit, Open item or Details preserves access to the original action.')])
+page('04 / How to use','Open complete result details','Tap a result card to inspect its retained value and context.')
+module('Full card details','40-result-detail.png',[
+('Read the whole card.','Detail pages retain the complete value, related nodes and explanatory text. Page buttons handle longer content.'),
+('Keep the test running.','Opening details or a text popup does not stop the background job. Close or Back returns to the original result page.'),
+('Interpret RAW correctly.','RAW is the evidence retained by the tool: original commands where available, otherwise decoded fields. It is not automatically a byte-for-byte wire dump.')])
+note('Clipped controls','When a clipped field or list item opens a popup, choose Edit or Open item to continue to that control. Closing the popup does not trigger its action.',100);end()
+
+# 07
+page('04 / How to use','Choose the interface and IP','Network tests use the selected adapter; Cable Test targets the Pi 4 onboard Ethernet port.')
+module('Interfaces: Auto or a specific adapter','23-interfaces.png',[
+('Use Auto.','It prefers onboard Ethernet with link, then USB Ethernet, then connected Wi-Fi if no wired link is available.'),
+('Pin an adapter.','Tap its row to select it explicitly. USB Ethernet may appear as eth1 or enx followed by a MAC address; lists refresh about every 2 seconds.'),
+('Renew DHCP.','Use Renew DHCP for a fresh lease, or IP settings for a static Ethernet address.')])
+module('Apply a static address','24-ip-settings.png',[
+('Select the port.','Choose DHCP or Static. Enter address, subnet (/24 or 255.255.255.0), optional gateway and space-separated DNS servers.'),
+('Choose persistence.','Until reboot suits temporary site tests; permanently survives restarts. Apply checks the address and pings the gateway.'),
+('Return to DHCP.','Use DHCP removes PiNetMon static settings. The last static values are remembered per port.')],y=370)
+note('Addressing detail','With NetworkManager, static settings use a separate netmon-&lt;port&gt; profile. Older dhcpcd systems use a marked configuration block; without either manager, changes last until reboot.',100);end()
+
+# 08
+page('04 / How to use','Identify the switch connection','Port Info starts listening as soon as it opens.')
+module('Read the summary first','02-port-info.png',[
+('Wait for announcements.','The default window is 65 seconds. The time chip also offers 35, 125 and 300 seconds; cached lldpd data may appear immediately.'),
+('Identify the outlet.','Read the switch name, management IP, port ID and description. Data and voice VLANs help confirm the intended network.'),
+('Check the link.','Compare local speed/duplex with switch-reported values. PoE fields reflect what the switch advertises.')])
+module('Inspect the detail list','03-port-info-detail.png',[
+('Explore Layer 2.','LLDP, LLDP-MED, CDP and STP can reveal VLANs, root bridge, path cost and port role. Tagged frames indicate VLANs present on the wire.'),
+('Look for context.','DTP, VTP, LACP and 802.1X appear when observed. Link counters include CRC errors and flaps.'),
+('Page through the evidence.','Review IP, gateway MAC/vendor, DNS, DHCP lease details and public IP. View switches between connection/VLAN/PoE cards and decoded discovery fields. Rescan starts another listen window.')],y=370)
+note('Interpret absence carefully','Missing LLDP/CDP data can mean discovery is disabled. Check tagged VLANs and spanning tree too. The Pi only reports protocols and advertisements that reach its port.',100);end()
+
+# 09
+page('04 / How to use','Test reachability and routing','Use Ping for loss and latency; use Traceroute to locate the path.')
+module('Ping: verify a stable connection','04-ping.png',[
+('Pick a target.','Enter a host/IP or use GW, 1.1.1.1, 8.8.8.8 or google.com. Count cycles through continuous, 5, 20 and 100 pings.'),
+('Start and observe.','Review sent/received, loss and last/average/minimum/maximum round-trip time. Red graph bars show lost packets.'),
+('Work outward.','Test the gateway first, then a public IP, then a hostname to help separate local, upstream and DNS issues.')])
+module('Traceroute: follow each hop','05-traceroute.png',[
+('Set the destination.','Choose ICMP, UDP or TCP with the Proto chip. Names resolves hop hostnames; IP-only output avoids lookup delays.'),
+('Read the route.','Each row represents a responding router. Latency colours highlight slower hops.'),
+('Treat gaps in context.','Asterisks mean no reply. Some routers suppress replies while still forwarding traffic; later responding hops help interpret the gap.')],y=370)
+note('Compare like for like','Check the selected interface before repeating a test. A successful public-IP ping with a failing hostname lookup points you towards DNS rather than basic IP reachability.',100);end()
+
+# 10
+page('04 / How to use','Query and compare DNS','Inspect individual records or compare the network view with public DNS.')
+module('Run a lookup','06-dns.png',[
+('Enter the name.','Choose A, AAAA, MX, TXT, NS, CNAME, SOA, SRV, PTR or ANY. Entering an IP triggers a reverse PTR lookup.'),
+('Choose the resolver.','Use system DNS, a public resolver, gateway, DoH or Compare all. View switches between answer cards and the retained dig/DoH responses.'),
+('Read the response.','Check status, answering server, query time, record values and TTL. For MX, lower priority numbers are preferred.')])
+module('Investigate inconsistent results','07-dns-compare.png',[
+('Compare all.','The same question is sent to each resolver and timed; public answers fetched over HTTPS provide a reference.'),
+('Interception indication.','A response to a test query sent to a reserved documentation address suggests port-53 queries are being redirected.'),
+('Internal-zone indication.','Without interception, a differing internal zone may explain missing public records. Review the reported SOA and try DoH.')],y=370)
+note('DoH context','DoH uses HTTPS on port 443 to avoid ordinary DNS port-53 redirection. Access still depends on network policy and connectivity; compare the actual answers and diagnostic messages.',100);end()
+
+# 11
+page('04 / How to use','Measure throughput','Separate Internet performance from the local network path.')
+module('Internet speed test','08-speed-internet.png',[
+('Choose Internet.','Cloudflare is built in and needs no account or additional test engine. The Engine field offers Ookla if its CLI is installed.'),
+('Run the test.','Review ping, jitter, download and upload in Mbps, plus the server and public IP.'),
+('Check the ceiling.','Read the notes beneath the tiles before concluding that a low result is a network fault.')])
+module('LAN iperf3 and server mode','09-speed-lan.png',[
+('Prepare a peer.','On a wired PC or NAS run iperf3 -s. Enter its address in LAN iperf3 or Settings; host:port is accepted.'),
+('Test both directions.','Download runs first, then upload. The active tile shows live speed and a progress bar.'),
+('Reverse the roles.','Choose Be server on the Pi, then run iperf3 -c &lt;pi-ip&gt; from another machine.')],y=370)
+note('Hardware limits are approximate','Pi 3B onboard Ethernet: 94 Mbps. A USB gigabit adapter on Pi 3B: 300 Mbps via USB 2.0. A gigabit path can approach 940 Mbps. On Pi 4, use a USB 3 port for a USB 3 adapter.',100);end()
+
+# 12
+page('04 / How to use','Discover devices on a subnet','Network Scan combines host discovery with names, vendors and service hints.')
+module('Scan a network','10-network-scan.png',[
+('Choose the target.','Auto scans the active subnet. You can enter a CIDR or range, such as 10.0.0.0/24 or 10.0.0.10-50.'),
+('Review the list.','Device cards show role badges, IP, names, vendors and service hints. RAW exposes the decoded discovery fields. Sort by IP, name, vendor or newest; toggle Ports as needed.'),
+('Understand the method.','Local ARP sweeps can find hosts that block ping. Routed ranges use ping and cannot reveal remote MAC addresses.')])
+module('Open a host detail','11-network-scan-host.png',[
+('Tap a result.','Inspect names from reverse DNS, NetBIOS and mDNS, workgroup, vendor, response time and observed service hints.'),
+('Continue the test.','Port scan, Ping, Trace and Wake jump straight to that host.'),
+('Recognise limits.','Randomised MAC addresses may have no vendor. A device that does not reply to the chosen method can be missed.')],y=370)
+note('Scan scope','Scan only networks and hosts you manage. Auto narrows subnets larger than /22 to the Pi\'s surrounding /24. Manual CIDRs are supported up to /20; a typical /24 takes about 5-15 seconds.',100);end()
+
+# 13
+page('04 / How to use','Inspect services and DHCP','Use targeted tests to confirm service exposure and address delivery.')
+module('Port Scan: find listening TCP services','12-port-scan.png',[
+('Set scope.','Choose Common, 1-1024, All 1-65535 or Custom, such as 22,80,8000-8100. Raise Timeout for slow paths.'),
+('Read detail.','Service cards show open ports and banners. TLS cards flag expired certificates; RAW lists scan fields, banners and certificate details.'),
+('Interpret the totals.','Closed means actively refused; filtered means no reply. A full LAN scan typically takes 1-3 minutes.')])
+module('DHCP Test: inspect offers','13-dhcp-test.png',[
+('Choose the server.','Leave blank to broadcast and list responding servers. An explicit server IP uses relay-style unicast; it needs a scope for the Pi subnet.'),
+('Choose the mode.','Random MAC and Discover only are defaults. Full DORA requests an address, shows ACK/NAK and releases it.'),
+('Review every offer.','Follow the DORA timeline and server cards. Check offered address, DNS and timers; RAW retains DHCP options. Investigate unexpected servers.')],y=370)
+note('DHCP precautions','Broadcast discovery waits about 8 seconds. Multiple offers need investigation and may include intended redundancy. Full DORA with the Pi\'s own MAC may disrupt its current lease.',100);end()
+
+# 14
+page('04 / How to use','Capture packets to USB','Keep a portable .pcap and review a summary directly on the touchscreen.')
+module('Select, filter and record','14-packet-capture.png',[
+('Insert a USB drive.','Use FAT32, exFAT, ext4 or NTFS. The USB chip selects the destination; captures are written directly to USB, never the SD card.'),
+('Choose traffic.','Select an interface or any. Leave Filter blank for all traffic, or enter port 53, host 10.0.0.5 or not port 22.'),
+('Record.','The filter is checked first. Record to USB starts graphical counters. View switches to live decoded packets. Recording continues in either view.')])
+module('Stop and review the results','15-packet-capture-results.png',[
+('Press Stop.','The file is synced and the results open automatically. Large files show analysis progress.'),
+('Review the evidence.','Page through protocol bars, top talkers, conversations, services and DNS cards. RAW decodes the first 1,000 packets; the complete PCAP remains on USB.'),
+('Check warnings.','Broadcast-heavy traffic, TCP resets and possible SYN scans/floods are indicators to investigate. Analysis summarises the first 300,000 packets.')],y=370)
+note('Capture visibility','To observe other devices\' unicast traffic, configure a switch SPAN/mirror session with the Pi port as destination. Without mirroring, the view is mainly the Pi\'s own traffic and broadcasts/multicasts reaching it.',100);end()
+
+# 15
+page('04 / How to use','Keep captures and wake devices','Reopen previous recordings or send a Wake-on-LAN magic packet.')
+module('Files and safe USB removal','15b-packet-capture-files.png',[
+('Reopen a capture.','Files lists recordings newest first. Tap a file to view its results again; copy the .pcap to a computer for Wireshark.'),
+('Know the path.','Files live in netmon-captures/ on the drive, named capture-&lt;date&gt;-&lt;time&gt;-&lt;iface&gt;.pcap.'),
+('Eject before removal.','Use Eject. Leaving Capture also ejects drives that PiNetMon mounted.')])
+module('Wake-on-LAN','16-wake-on-lan.png',[
+('Enter the target MAC.','Colon, hyphen and dotted formats are accepted. Choose the interface, broadcast destination and UDP 9 or 7.'),
+('Optionally verify.','Enter an IP in Then ping to wait for the target to respond and report wake time. Recent targets support one-tap reuse.'),
+('For another VLAN.','Use its directed broadcast address. The router must allow directed broadcasts; WoL must be enabled on the target.')],y=370)
+note('Recording limits','The default per-file cap is 1 GB (capture_max_mb: 1024); FAT32 caps are limited to 4 GB. Less than 64 MB free prevents starting. Check reported kernel drops after heavy captures, particularly on Pi 3B.',100);end()
+
+# 16
+page('04 / How to use','Survey and connect to Wi-Fi','Inspect nearby networks, then choose whether tools should use the wireless link.')
+module('Scan and choose a network','17-wifi.png',[
+('Enable the radio.','Set the correct Wi-Fi country in Settings. If Radio is off, Enable applies that country and unblocks the radio.'),
+('Scan.','Rows show SSID, security, channels, bands, advertised generation and AP count. Hidden joins an unadvertised SSID.'),
+('Connect.','Tap the network and enter its password. Open and WPA/WPA2/WPA3-Personal are supported; Enterprise networks cannot be joined in the touch UI.')])
+module('Inspect access points and link health','18-wifi-network.png',[
+('Review each BSSID.','See vendor, signal, channel, band, width and generation. Client count and utilisation appear if the AP reports them.'),
+('Inspect the live link.','Check TX/RX rate, retries, failures and signal. High retry counts can accompany interference or weak signal.'),
+('Use for tests.','This selects Wi-Fi for the tools. Auto continues to prefer wired links. Forget removes saved connection details.')],y=370)
+note('Radio capability','Pi 3B onboard: Wi-Fi 4, 2.4 GHz. Pi 4 onboard: Wi-Fi 5, 2.4/5 GHz. Wider-band surveys require an appropriate USB adapter. NetworkManager saves connections and reconnects at boot.',100);end()
+
+# 17
+page('04 / How to use','Compare Wi-Fi channels','The analyser shows which access points occupy each part of a band.')
+module('Read the channel analyser','19-wifi-channels.png',[
+('Open Channels.','Curves represent access points. Their height reflects signal; their width reflects occupied bandwidth.'),
+('Compare overlap.','The count beneath a channel shows how many APs use it. For a typical 2.4 GHz plan, compare channels 1, 6 and 11.'),
+('Change bands.','The band chip cycles 2.4, 5 and 6 GHz. Interpret signal and occupancy together when surveying a location.')])
+module('Survey 6 GHz with suitable hardware','19b-wifi-channels-6ghz.png',[
+('Check the adapter.','6 GHz needs a compatible Wi-Fi 6E or 7 USB adapter. The capability display is based on iw phy.'),
+('Check country settings.','A supported band can still be blocked by the configured regulatory country. Set the correct country in Settings.'),
+('Read support messages.','The chart explains unavailable bands. 6 GHz uses WPA3 or Enhanced Open (OWE), depending on the network.')],y=370)
+note('Adapter setup','The README identifies MediaTek MT7921AU-based adapters as a supported option and suggests firmware-mediatek if not detected. Actual availability depends on the OS, driver, firmware and configured country.',100);end()
+
+# 18
+page('04 / How to use','Discover Bluetooth devices','Scan BLE and classic Bluetooth, decode beacons and inspect signal history.')
+module('Scan, filter and sort','20-bluetooth.png',[
+('Open Bluetooth.','Scanning starts on entry and stops when you leave. Use Stop/Scan, Clear and filters for beacons, trackers, BLE, classic or named devices.'),
+('Choose the adapter.','Auto prefers a USB dongle, otherwise onboard. The adapter chip or Settings can pin a specific radio.'),
+('Read the tags.','Beacon tags are blue; recognised tracker advertisements are amber. Sort by signal, name, newest or address.')])
+module('Inspect a beacon or device','21-bluetooth-beacon.png',[
+('Tap a row.','Review RSSI history, services and manufacturer/service data. Supported beacon formats include iBeacon, Eddystone and AltBeacon.'),
+('Review decoded fields.','Depending on the beacon, see identifiers, calibrated power and telemetry such as battery and temperature.'),
+('Interpret signal carefully.','Distance is a rough near/far estimate. Random rotating addresses may make one phone appear as several unnamed entries.')],y=370)
+module('Inspect a device','22-bluetooth-device.png',[
+('Read retained details.','Review the address, classification, advertised services and signal history. The screen shows what the device broadcasts, not a guarantee of its identity.'),
+('Interpret distance carefully.','Bluetooth distance is a rough signal-based estimate. Walls, antenna orientation and device power change it; it is unrelated to copper cable testing.'),
+('Preserve discovery.','Back returns to the device list. Random rotating addresses may make a device appear under more than one entry.')],y=370)
+note('Discovery and performance','Classic devices usually need discoverable/pairing mode to appear. Pi 3B Bluetooth and Wi-Fi share radio resources; stop a long Bluetooth scan before measuring Wi-Fi throughput.',100);end()
+
+# 19
+page('04 / How to use','Manage the system','Keep interface choices, screen behaviour and system health within reach.')
+module('Settings','25-settings.png',[
+('Set preferences.','Choose interface, Wi-Fi country, Bluetooth adapter, screensaver delay and the LAN iperf3 server.'),
+('Adjust the display.','Calibrate touch or Rotate screen. Rotation restarts the app and prompts for calibration.'),
+('Restart or power off.','Restart app reloads PiNetMon. Reboot and Shut down require a second tap within 3 seconds to confirm.')])
+module('System info','26-system-info.png',[
+('Inspect the platform.','Review Pi model, OS, kernel, uptime, memory, disk, interface state and Bluetooth adapters.'),
+('Check power and heat.','CPU temperature turns amber above 70 C. Under-voltage or throttling warnings can explain unstable behaviour.'),
+('Check application details.','Review Version 1.0, display, touch and missing tools. Cloudflare is built in; an absent Ookla CLI is optional.')],y=370)
+note('Protect the SD card','Use Settings > Shut down before disconnecting power. If the Pi reports under-voltage, check its power supply and cable before relying on diagnostic results.',100);end()
+
+# 20
+page('04 / How to use','Touch, orientation and idle mode','Adapt the device to its enclosure and keep it usable in the field.')
+module('Recalibrate touch','29-calibration.png',[
+('Tap five crosshairs.','Calibration runs on first startup, from Settings or after holding anywhere for 6 seconds. A stylus improves precision.'),
+('Let it correct the axes.','The calibration handles swapped, inverted or rotated touch axes. Inconsistent taps prompt another attempt.'),
+('Landscape is the default.','New installs choose 480 x 320 automatically. Settings > Rotate screen changes orientation; existing portrait and explicit saved angles remain supported.')])
+module('Screensaver and unattended tests','30-screensaver.png',[
+('Set the idle delay.','Choose 5, 10 or 30 minutes, or off. Default is 5 minutes without a touch.'),
+('Wake with a tap.','The first touch dismisses the screensaver without pressing an underlying control.'),
+('Tests continue.','Captures, scans and speed tests keep running behind the screensaver. The footer shows time, interface and IP.')],y=370)
+note('Useful field routine','Check power, interface and IP before testing. Stop captures, eject USB storage and use safe shutdown when finished. Save .pcap files for deeper review on a workstation.',100);end()
+
+# 21 - port identification
+page('04 / How to use','Identify the connected port','Use traffic pulses to help locate the switch activity LED.')
+module('Port Info > Blink','34-blink-port.png',[
+('Start the pulse.','Send timed unicast traffic for 10 seconds. Requires Ethernet link, IPv4 and a gateway on that same adapter.'),
+('Watch the switch.','Look for a half-second activity pulse each second. Other traffic or switch LED settings may hide it.'),
+('Stop when identified.','Tap Stop or Back. This does not command a managed switch locate LED and does not take the link down.')])
+note('Activity LED','This feature generates network traffic. It does not require switch management access; existing traffic may hide the pulse pattern.',100);end()
+
+page('04 / How to use','Test the Pi 4 copper pairs','Experimental diagnostics use only the Pi 4 internal Ethernet port.')
+module('Cable Test - pair results','33-cable-test.png',[
+('Choose the onboard port.','Open Link > Cable Test. The tool identifies the Pi 4 bcmgenet interface independently of the network adapter selected for other tests. Pi 3 and USB Ethernet adapters cannot use this backend.'),
+('Run a measurement.','Select the cable NVP preset, then Test cable. Testing briefly interrupts Ethernet. Unplug the far end for cleaner reflections. Stop or Back cancels and attempts to restore link settings.'),
+('Read each pair.','OK, Open, Short, Cross-short and Unknown come from PHY results. Estimated distance is to a reflection, not a certified total cable length or full pin-by-pin wire map.')])
+note('Illustrative results','The screenshot is simulated. Hardware accuracy still needs validation on known cables. An active gigabit link is never substituted for a valid TDR measurement.',100);end()
+page('04 / How to use','Inspect cable-test evidence','Pairs and RAW views retain the same measurement.')
+module('Cable Test - RAW','33b-cable-raw.png',[
+('Switch the view.','Tap RAW to read the PHY identity, diagnostic registers, pair results and recovery messages. Tap Pairs to return without rerunning the test.'),
+('Use calibration carefully.','Presets are Cat5e 69%, Cat6 72% and Cat6A 76% NVP. Distance depends on cable propagation speed. Changing a preset affects the next test; existing results retain their measurement basis.'),
+('Respect uncertainty.','Busy, invalid, unknown or timed-out results remain inconclusive. Recovery errors are displayed explicitly. Link renegotiation can take several seconds after a test.')])
+note('Hardware boundary','Raspberry Pi 3 is the minimum platform, with feature limitations. Raspberry Pi 4 is recommended; this cable-test method requires its internal Broadcom BCM54213PE Ethernet PHY.',100);end()
+
+# Additional IPv4 field diagnostics
+page('04 / How to use','Check packet size limits','MTU testing uses IPv4 probes with fragmentation disabled.')
+module('MTU / Path MTU','35-mtu.png',[
+('Choose a destination.','Enter an IPv4 address, hostname or gateway. Start uses the selected interface and leaves its MTU unchanged.'),
+('Read the measurement.','The search includes IPv4 and ICMP headers and stops at the local interface MTU. At least means the upper search limit worked; the path may support more.'),
+('Treat silence carefully.','A timeout is inconclusive, because filtering or packet loss can hide replies. RAW retains the commands and responses; Stop or Back ends the test.')])
+note('Scope','This is an IPv4 path measurement to one destination. It does not measure physical wiring, and does not establish IPv6 MTU.',100);end()
+
+page('04 / How to use','Look for address conflicts','Duplicate IP checks ARP responders on the selected local subnet.')
+module('Duplicate IP','36-duplicate-ip.png',[
+('Select the address.','Leave the field blank to check the Pi IPv4 on the selected interface. Enter another local host address to check its responders.'),
+('Read the result.','A foreign responder for the Pi address, or multiple MAC addresses for another target, is a possible conflict. One owner for another target only means the address is in use.'),
+('Review the evidence.','RAW shows broadcast ARP probes, replies and MAC addresses. No address settings are changed and no address ownership announcements are sent.')])
+note('Observation limits','Proxy ARP may resemble a duplicate. Sleeping, isolated or filtered hosts may remain silent; no replies do not prove an address is free. IPv4 only.',100);end()
+
+page('04 / How to use','Check connectivity step by step','Gateway, DNS, TCP and HTTPS results separate common failure points.')
+module('Connectivity','37-connectivity.png',[
+('Choose a hostname.','The default is example.com. The test checks the selected interface gateway, queries an IPv4 DNS resolver, connects to TCP 443, then requests HTTPS.'),
+('Read each stage.','A gateway ping timeout is inconclusive and later checks continue. DNS failure stops checks that require its answer. HTTPS uses that answer and verifies the TLS certificate.'),
+('Interpret HTTP status.','Even HTTP 403 or 503 confirms an HTTPS response; it does not mean the website is healthy. RAW retains commands and errors. Stop or Back cancels remaining checks.')])
+note('Interface and scope','Ping, TCP and HTTPS use the chosen interface. DNS binds its IPv4 source address; routing still applies. Proxy environment settings are ignored. IPv4 only; no captive-portal verdict is inferred.',100);end()
+
+# 22 - switching views
+page('04 / How to use','Choose the view for the question','The Graphical/RAW switch changes presentation, not the running test.')
+module('DNS: inspect the original response','06-dns-raw.png',[
+('Start with Graphical.','Answer cards show status, resolver, time, records and TTLs. Compare all highlights answers that differ from public DNS over HTTPS.'),
+('Switch to RAW.','Read retained dig output or the DoH JSON response, followed by diagnostic messages. A new lookup is not needed.'),
+('Keep your place.','Each view retains its own page position. New background results continue to arrive in either view.')])
+module('Capture: read individual decoded packets','15-packet-capture-results-raw.png',[
+('Use the charts.','Protocol bars and talker cards help locate the next question to investigate.'),
+('Read the listing.','RAW decodes up to the first 1,000 saved packets. This is decoded text, not original hex bytes; use the full PCAP in Wireshark for complete packet analysis.'),
+('Other sections.','Port Info, DHCP and scans show decoded fields/options. Ping keeps command output; Speed keeps engine measurements; Wi-Fi keeps survey data and captured scan/link output.')],y=370)
+note('Available throughout','Port Info, DHCP Test, Network Scan, Port Scan, DNS, Ping, Speed Test, Wi-Fi, live Capture, Capture results, MTU, Duplicate IP and Connectivity have a View switch. Missing data remains unknown.',100);end()
+
+page('04 / How to use','Choose the viewing layout','Landscape is the default for new installations; portrait remains supported.')
+for file,x,caption in [('31-portrait-menu.png',42,'Portrait menu - the same four tabs'),('32-portrait-port-info.png',317,'Portrait results - one column')]:
+    h=shot(file,x,635,214)
+    p(caption,x,627-h,214,8.2,GREY,11)
+y=bodyblock('Choose what fits the enclosure','New installs use 480 x 320 landscape, compact controls and two-column result cards. Portrait uses a vertical stack. Both orientations retain every tool, RAW views, paging and full-text popups.',270)
+bodyblock('Keep or change an existing orientation','Saved portrait and explicit angles are preserved. Open Device > Settings > Rotate screen to change orientation. The app restarts and asks for touch calibration; automatic layout adapts to the native framebuffer dimensions.',y)
+note('Performance expectation','Page changes redraw immediately without animation. Transfer speed still depends on the LCD, SPI bus and driver; the layout cannot remove hardware bandwidth limits.',100);end()
+page('04 / How to use','Startup, reboot and shutdown','Lifecycle graphics use the selected display orientation.')
+p('The SPI screen appears when Linux initializes its framebuffer driver, after the earlier firmware stage. The console guard prevents normal boot/status text from overwriting the graphic.',42,652,511,10.5,INK,15)
+for file,x,y,caption in [
+    ('00-boot-landscape.png',42,596,'Boot - handed over to the app'),
+    ('00-restarting-landscape.png',317,596,'Reboot - keep power connected'),
+    ('00-stopping-landscape.png',42,382,'Shutdown in progress - keep power'),
+    ('00-shutdown-landscape.png',317,382,'Safe-removal stage - preview')]:
+    h=shot(file,x,y,236)
+    p(caption,x,y-h-8,236,8.2,GREY,11)
+p('Settings > Reboot and Shut down require a second tap to confirm. The safe-removal screen is drawn only after persistent-storage and swap checks pass. The LCD must remain powered and its driver active to retain the picture.',42,170,511,10,INK,14)
+note('Console ownership','netmon-console.service detaches framebuffer text consoles through shutdown. Local HDMI text consoles are hidden too; SSH and serial remain available. The README documents maintenance restoration.',100);end()
+
+# 24 - Ethernet driver profiles
+page('03 / Installation','Choose Ethernet driver support','Select a profile when running install.sh; Enter chooses Standard.')
+p('<b>Standard</b> keeps normal OS Ethernet support. <b>Extended</b> installs available distribution firmware and any exact running-kernel extra-modules package, then loads supported ASIX, Realtek, Aquantia, SMSC and CDC modules. Unavailable modules are reported.',42,652,511,10.5,INK,15)
+y=code(['sudo ./install.sh --piscreen --drivers standard','sudo ./install.sh --piscreen --drivers extended'],565)
+for name,detail,height in [
+('ASIX','asix for AX88772/AX88178; ax88179_178a for AX88179/178A. Newer A/B revisions depend on kernel support and USB mode.',58),
+('Realtek','r8152 covers supported RTL8152, RTL8153 and RTL8156 variants. firmware-realtek is installed where available.',52),
+('Aquantia / Marvell','aqc111 for supported AQC111U USB 5GbE adapters.',44),
+('Microchip / SMSC','LAN75xx uses smsc75xx; LAN78xx uses lan78xx; LAN95xx uses smsc95xx. These are different driver families.',58),
+('CDC networking','cdc_ether, cdc_ncm and cdc_mbim. MBIM is normally a modem transport; driver loading does not configure cellular service.',58)]:
+    y=row(name,detail,y,height)
+p('Successfully loaded extended modules are saved in <b>/etc/modules-load.d/netmon-ethernet.conf</b>. Choosing Standard later removes only this managed preload list; it does not unload active interfaces. Non-interactive installs default to Standard unless --drivers is supplied.',42,y-12,511,10,INK,14)
+note('Kernel and hardware limits','No vendor/DKMS drivers are downloaded and active NIC drivers are not replaced. Missing support may require a suitable OS/kernel update and reboot. Driver coverage does not imply full USB line rate.',100);end()
+
+# All remaining RAW presentation modes.
+gallery('RAW evidence: 1 of 6','Switching views preserves results and the running test.',[('02-port-info-raw.png', 'Port Info RAW', 'Decoded discovery fields and adapter details.'), ('13-dhcp-test-raw.png', 'DHCP RAW', 'Response log, decoded options and option bytes where retained.')],section='05 / RAW reference')
+gallery('RAW evidence: 2 of 6','Switching views preserves results and the running test.',[('04-ping-raw.png', 'Ping RAW', 'Original ping output; graph and packet statistics remain in Cards.'), ('08-speed-internet-raw.png', 'Internet speed RAW', 'Engine measurements and retained command or JSON output.')],section='05 / RAW reference')
+gallery('RAW evidence: 3 of 6','Switching views preserves results and the running test.',[('09-speed-lan-raw.png', 'LAN speed RAW', 'Retained iperf3 or engine measurements.'), ('10-network-scan-raw.png', 'Network Scan RAW', 'Decoded discovery details; this is not a raw Ethernet byte dump.')],section='05 / RAW reference')
+gallery('RAW evidence: 4 of 6','Switching views preserves results and the running test.',[('12-port-scan-raw.png', 'Port Scan RAW', 'TCP results, service banners and certificate details.'), ('17-wifi-raw.png', 'Wi-Fi RAW', 'Decoded survey data plus retained scan/link command output.')],section='05 / RAW reference')
+gallery('RAW evidence: 5 of 6','Switching views preserves results and the running test.',[('14-packet-capture-raw.png', 'Live Capture RAW', 'Bounded decoded live listing; complete traffic stays in the PCAP.'), ('35-mtu-raw.png', 'MTU RAW', 'No-fragment probe commands and replies.')],section='05 / RAW reference')
+gallery('RAW evidence: 6 of 6','Switching views preserves results and the running test.',[('36-duplicate-ip-raw.png', 'Duplicate IP RAW', 'Broadcast ARP commands, responders and observation limits.'), ('37-connectivity-raw.png', 'Connectivity RAW', 'Gateway, DNS, TCP and HTTPS evidence with request errors.')],section='05 / RAW reference')
+
+# 25
+page('06 / Support and reference','Troubleshooting and provenance','Use the local service log and device information to narrow down faults.')
+y=650
+for a,b,h in [
+('Blank or wrong display','Run sudo netmon --info and journalctl -u netmon -f. Set framebuffer in /etc/netmon/config.json if auto-detection chose the wrong device; restart netmon after editing.',76),
+('Touch or rotation','Hold anywhere for 6 seconds to recalibrate, or use Settings > Calibrate touch. For orientation, use Rotate screen or the LCD overlay rotation setting.',62),
+('No switch information','Wait the full Port Info window. LLDP/CDP may be disabled; inspect tagged VLANs and spanning tree. Confirm the cable and active interface.',62),
+('Wireless unavailable','For Wi-Fi, set country and tap Enable; inspect rfkill list and iw reg get. For Bluetooth, check systemctl status bluetooth and bluetoothctl list; a USB dongle may need firmware.',76),
+('Missing USB or DHCP','Use ip link for adapters, or lsblk -o NAME,TRAN,FSTYPE,LABEL for capture drives. Unformatted or BitLocker drives are unsupported. No DHCP offer: check VLAN, relay and DHCP snooping.',76)]: y=row(a,b,y,h)
+y=bodyblock('Configuration and removal','Advanced settings are saved in <b>/etc/netmon/config.json</b>. Examples include interface, wifi_country, framebuffer, rotation, port_listen_seconds and capture_max_mb. Remove the application with <b>sudo ./uninstall.sh</b> from the supplied project folder.',y-10)
+label('DOCUMENT BASIS',42,y,NAVY,11)
+p('Prepared from the current <b>README.md</b>, <b>docs/SCREENSHOTS.md</b> and application source, with regenerated landscape and portrait screenshots, including all current menu and result modes. The visible app is PiNetMon; backend netmon process, service, command and configuration names remain unchanged. Screenshot names, addresses and results are fictional sample data; this guide does not certify physical hardware testing.',42,y-14,511,9.4,INK,13)
+p('Optional Ookla CLI: <link href="https://www.speedtest.net/apps/cli" color="#007E87">speedtest.net/apps/cli</link>.<br/>Edition 1.0 | 27 November 2026',42,100,511,8.8,GREY,12)
+end()
+c.save()
+print(OUT)
+print(f'{page_no} pages created')
