@@ -1,0 +1,22 @@
+[Unit]
+Description=PiNetMon framebuffer graphics ownership
+DefaultDependencies=no
+After=local-fs.target systemd-udev-trigger.service
+Before=sysinit.target netmon-splash.service netmon.service shutdown.target
+Conflicts=shutdown.target
+ConditionPathExists=/opt/netmon/netmon/console.py
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/netmon
+ExecStart=/usr/bin/python3 -m netmon.console --watch
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
+User=root
+Restart=on-failure
+RestartSec=1
+TimeoutStopSec=3
+
+[Install]
+WantedBy=sysinit.target

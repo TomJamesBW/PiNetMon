@@ -1,0 +1,21 @@
+[Unit]
+Description=NetMon touchscreen network toolkit
+After=local-fs.target netmon-console.service netmon-splash.service lldpd.service
+Wants=netmon-console.service netmon-splash.service lldpd.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/netmon
+ExecStart=/usr/bin/python3 -m netmon
+Environment=PYTHONUNBUFFERED=1
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
+# Runs as root: raw L2 capture (LLDP/CDP/STP), ICMP/TCP traceroute, reboot/shutdown buttons.
+User=root
+Restart=always
+RestartSec=2
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target
