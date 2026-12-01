@@ -181,13 +181,16 @@ Once installed, update over the network with:
 sudo netmon-update
 ```
 
-(or `sudo ./update.sh` from a copy of the project). It downloads the latest package from
-`https://thevarietyshow.co.uk/PiNetMon/`, checks it, unpacks it to a temporary folder and runs
-that package's `install.sh`. Settings in `/etc/netmon` and your Standard/Extended Ethernet
+(or `sudo ./update.sh` from a copy of the project). It downloads the latest package from the
+[`dist/` folder on GitHub](https://github.com/TomJamesBW/PiNetMon/tree/main/dist) (falling back
+to the mirror at `https://thevarietyshow.co.uk/PiNetMon/` if GitHub can't be reached), checks it,
+unpacks it to a temporary folder and runs that package's `install.sh`. Settings in `/etc/netmon` and your Standard/Extended Ethernet
 driver choice are kept. If the installed app already matches the package, nothing is changed;
 add `--force` to reinstall anyway, `--drivers standard|extended` to change the driver choice,
 `--device standard|pocketterm35` to change the device build, or `--url <https://…tar.gz>` to
-install a specific package. The device build chosen at install time is kept automatically.
+install a specific package. `--check` finds, downloads and verifies the package and reports
+its version without installing anything. The device build chosen at install time is kept
+automatically.
 
 The updater uses `PiNetMon-latest.tar.gz` when it exists, otherwise the highest-versioned
 `PiNetMon*.tar.gz` linked from the folder's listing. When a `<package>.sha256` file is published
@@ -195,8 +198,11 @@ beside the package, the download must match it. It only downloads over HTTPS and
 archives with paths outside the package folder.
 
 To publish an update, run `./tools/make_package.sh` on your computer. It writes
-`dist/PiNetMon-<version>.tar.gz`, `dist/PiNetMon-latest.tar.gz` and a `.sha256` for each;
-upload all four to the folder above.
+`dist/PiNetMon-<version>.tar.gz`, `dist/PiNetMon-latest.tar.gz` and a `.sha256` for each.
+Commit `dist/` and push to `main`: units pick the release up from GitHub straight away
+(GitHub caches files for up to 5 minutes). Uploading the same four files to the mirror keeps
+the fallback current. `PINETMON_UPDATE_BASE=<https://…folder>` points the updater at a single
+location of your own instead.
 
 ## Waveshare PocketTerm35
 
