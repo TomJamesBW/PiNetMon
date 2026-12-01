@@ -45,6 +45,10 @@ class Screen:
     def on_resume(self):
         pass
 
+    # Frames per second while update() keeps returning True; None uses the normal
+    # 25 fps cap and 50 ms input poll (enough for everything that isn't animated).
+    fps = None
+
     def update(self):
         """Return True if the screen needs redrawing."""
         return False

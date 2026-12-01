@@ -32,6 +32,7 @@ class App:
         self.overflow_regions = []
         self._overflow_press = None
         self.dirty = True
+        self._animating = False
         self.running = True
         self.power_action = None
         self.exit_code = 0
@@ -277,7 +278,8 @@ class App:
         self.check_hold()
         self.check_idle()
         top = self.stack[-1]
-        if top.update():
+        self._animating = bool(top.update())
+        if self._animating:
             self.dirty = True
         if self.status_version != self._seen_status:
             self._seen_status = self.status_version
@@ -286,11 +288,31 @@ class App:
     def run(self):
         last = 0.0
         while self.running:
-            self.step()
+            top = self.stack[-1]
+            fps = getattr(top, "fps", None)
+            period = getattr(self.display, "vsync_period", None)
+            if fps and self._animating:
+                # Animated screens get a steady frame clock instead of waiting out the
+                # 50 ms input poll. Without vsync, frames are due at fixed intervals from
+                # the previous frame's start. With vsync the panel sets the beat: `last`
+                # is just after the previous vblank, so start drawing one refresh early
+                # and the vblank wait in show() lands on schedule.
+                frame = 1.0 / fps
+                lead = period if period and frame > 1.5 * period else 0.0
+                due = last + frame - lead + (0.001 if period else 0.0)
+                # Wake a little early (timer slack), then top up on the next pass.
+                self.step(min(0.05, max(0.0, due - time.monotonic() - 0.003)))
+            else:
+                due = last + 1 / 25
+                self.step()
             now = time.monotonic()
-            if self.dirty and now - last >= 1 / 25:
-                last = now
+            if self.dirty and now >= due - 0.0005:
                 self.render()
+                if period:
+                    last = time.monotonic()
+                else:
+                    # Keep to the schedule; restart it if we've fallen a frame behind.
+                    last = due if now - due < 0.02 else now
         for s in reversed(self.stack):
             try:
                 s.on_exit()

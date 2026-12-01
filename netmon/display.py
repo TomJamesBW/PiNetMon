@@ -12,6 +12,7 @@ import pygame
 from .netutil import readf
 
 FBIOGET_VSCREENINFO = 0x4600
+FBIO_WAITFORVSYNC = 0x40044620          # _IOW('F', 0x20, __u32); DRM/KMS framebuffers support it
 KDSETMODE = 0x4B3A
 KD_TEXT, KD_GRAPHICS = 0, 1
 
@@ -85,7 +86,12 @@ def wait_framebuffer(preferred="auto", timeout=10, lcd_only=False, panel=None):
 
 
 class FBDisplay:
-    def __init__(self, dev, rotation=0):
+    # Rows that differ by less than this are written as one block (fewer, larger copies).
+    SPAN_GAP = 16
+    # Assumed refresh when vsync works (HDMI/DPI panels run at 60 Hz).
+    REFRESH = 60.0
+
+    def __init__(self, dev, rotation=0, vsync=True):
         self.dev = dev
         self.fd = os.open(dev, os.O_RDWR)
         v = struct.unpack("20I", fcntl.ioctl(self.fd, FBIOGET_VSCREENINFO, bytes(160))[:80])
@@ -93,6 +99,7 @@ class FBDisplay:
         self.rotation = resolve_rotation(rotation, (self.fbw, self.fbh))
         self.roff, self.goff, self.boff = v[8], v[11], v[14]
         self.toff, self.tlen = v[17], v[18]
+        self.rlen, self.glen, self.blen = v[9], v[12], v[15]
         sysd = "/sys/class/graphics/" + os.path.basename(dev)
         self.stride = int(readf(sysd + "/stride", "0") or 0) or self.xv * self.bpp // 8
         self.Bpp = self.bpp // 8
@@ -108,6 +115,11 @@ class FBDisplay:
         else:
             self.size = (self.fbw, self.fbh)
         self.last = None
+        self._target = None
+        # Wait for vertical blank before writing, so a frame is never shown half old and
+        # half new (tearing). SPI panels (fbtft) don't support it; the first failed
+        # ioctl turns it off.
+        self.vsync = bool(vsync)
         # An older PiNetMon process may have left a VT in KD_GRAPHICS, which
         # can prevent fbcon detachment. Release that mode before claiming it.
         self._console(KD_TEXT)
@@ -120,7 +132,13 @@ class FBDisplay:
             self._console(KD_GRAPHICS)
 
     def describe(self):
-        return f"{self.dev} {self.fbw}x{self.fbh} {self.bpp}bpp rot {self.rotation}"
+        sync = "vsync" if getattr(self, "vsync", False) else "no vsync"
+        return f"{self.dev} {self.fbw}x{self.fbh} {self.bpp}bpp rot {self.rotation} {sync}"
+
+    @property
+    def vsync_period(self):
+        """Seconds between vertical blanks while vsync is in use, else None."""
+        return 1.0 / self.REFRESH if getattr(self, "vsync", False) else None
 
     def _console(self, mode):
         for tty in ("/dev/tty0", "/dev/tty1"):
@@ -139,7 +157,41 @@ class FBDisplay:
                 if fd is not None:
                     os.close(fd)
 
+    def _masks(self):
+        lens = (getattr(self, "rlen", 0), getattr(self, "glen", 0), getattr(self, "blen", 0))
+        if not all(lens):
+            lens = (5, 6, 5) if self.bpp == 16 else (8, 8, 8)
+        masks = [((1 << n) - 1) << o for n, o in zip(lens, (self.roff, self.goff, self.boff))]
+        tlen = getattr(self, "tlen", 0)
+        if tlen:
+            masks.append(((1 << tlen) - 1) << self.toff)
+        else:
+            # Fill the padding byte of 32-bit pixels with 0xFF as before (opaque if a
+            # driver reads it as alpha).
+            masks.append(((1 << self.bpp) - 1) & ~(masks[0] | masks[1] | masks[2])
+                         if self.bpp == 32 else 0)
+        return masks
+
     def _convert(self, surf):
+        """Pixels in the framebuffer's own format, as uint8 rows (h, w * bytes per pixel).
+
+        SDL converts on a blit into a surface with the panel's pixel layout, in C. This
+        is several times faster than the numpy path, which stays as a fallback for
+        layouts SDL can't describe."""
+        w, h = surf.get_size()
+        t = getattr(self, "_target", None)
+        if t is not False:
+            try:
+                if t is None or t.get_size() != (w, h):
+                    t = self._target = pygame.Surface((w, h), 0, self.bpp, self._masks())
+                t.blit(surf, (0, 0))
+                raw = np.frombuffer(t.get_buffer().raw, np.uint8).reshape(h, t.get_pitch())
+                return raw[:, :w * self.Bpp]
+            except (pygame.error, ValueError, TypeError):
+                self._target = False
+        return self._convert_numpy(surf)
+
+    def _convert_numpy(self, surf):
         rgb = pygame.surfarray.pixels3d(surf)
         a = np.asarray(rgb).transpose(1, 0, 2)
         r, g, b = a[..., 0], a[..., 1], a[..., 2]
@@ -154,28 +206,57 @@ class FBDisplay:
             out[..., self.goff // 8] = g
             out[..., self.boff // 8] = b
         del rgb
-        return out
+        h = out.shape[0]
+        return np.ascontiguousarray(out).view(np.uint8).reshape(h, -1)
+
+    def _spans(self, out):
+        """Row ranges that changed since the last frame, merged when close together."""
+        h = out.shape[0]
+        if self.last is None or self.last.shape != out.shape:
+            return [(0, h)]
+        rows = np.flatnonzero((out != self.last).any(axis=1))
+        if rows.size == 0:
+            return []
+        cut = np.flatnonzero(np.diff(rows) > self.SPAN_GAP)
+        starts = np.concatenate(([rows[0]], rows[cut + 1]))
+        ends = np.concatenate((rows[cut], [rows[-1]])) + 1
+        return [(int(a), int(b)) for a, b in zip(starts, ends)]
+
+    def _wait_vsync(self):
+        if not getattr(self, "vsync", False):
+            return
+        t = time.monotonic()
+        try:
+            fcntl.ioctl(self.fd, FBIO_WAITFORVSYNC, struct.pack("I", 0))
+        except OSError:
+            self.vsync = False                 # not supported (SPI/fbtft panels)
+            return
+        if time.monotonic() - t > 0.1:
+            # Display blanked or the driver only times out: don't stall every frame.
+            self.vsync = False
 
     def show(self, surf):
         if self.rotation:
             surf = pygame.transform.rotate(surf, self.rotation)
         out = self._convert(surf)
-        h = out.shape[0]
-        if self.last is not None and self.last.shape == out.shape:
-            changed = np.flatnonzero((out != self.last).reshape(h, -1).any(axis=1))
-            if changed.size == 0:
-                return
-            y0, y1 = int(changed[0]), int(changed[-1]) + 1
-        else:
-            y0, y1 = 0, h
+        spans = self._spans(out)
+        if not spans:
+            return
         self.last = out
-        rows = np.ascontiguousarray(out[y0:y1])
-        rowbytes = self.fbw * self.Bpp
-        if self.stride == rowbytes:
-            self._write(self.base + y0 * self.stride, rows.tobytes())
-        else:
-            for i, y in enumerate(range(y0, y1)):
-                self._write(self.base + y * self.stride, rows[i].tobytes())
+        # Prepare every byte first; after the vblank only the copies remain. Copying is
+        # much faster than the panel scans, so the write stays ahead of the beam.
+        rowbytes = out.shape[1]
+        blocks = []
+        for y0, y1 in spans:
+            rows = np.ascontiguousarray(out[y0:y1])
+            if self.stride == rowbytes:
+                blocks.append((self.base + y0 * self.stride, rows.tobytes()))
+            else:
+                blocks.extend((self.base + y * self.stride, rows[i].tobytes())
+                              for i, y in enumerate(range(y0, y1)))
+        self._wait_vsync()
+        for off, data in blocks:
+            self._write(off, data)
 
     def _write(self, off, data):
         if self.mm is not None:

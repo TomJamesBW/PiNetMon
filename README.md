@@ -1280,6 +1280,7 @@ and local captures, would be lost at reboot unless stored separately. See Raspbe
 | `interface` | `auto` | `auto` (any wired port with link) or a name: `eth0`, `eth1`, `enx…`, `wlan0` |
 | `wifi_country` | `GB` | Regulatory country applied when enabling the Wi-Fi radio |
 | `framebuffer` | `auto` | e.g. `/dev/fb1` if auto-detect picks the wrong one |
+| `fb_vsync` | `true` | Draw in step with the panel's refresh to stop tearing. Used on HDMI/DPI panels (PocketTerm35); SPI panels don't support it and it switches itself off. Settings → System info shows `vsync` or `no vsync` on the Display line |
 | `rotation` | `"landscape"` | Auto landscape or portrait, or an explicit 0/90/180/270 (set by Settings → Rotate screen) |
 | `touch_device` | `auto` | e.g. `/dev/input/event0` |
 | `calibration` | `null` | Set by the calibration screen; delete to recalibrate |

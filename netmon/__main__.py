@@ -63,7 +63,7 @@ def main():
         if not fb:
             print("netmon: no framebuffer found - is the LCD overlay configured?", file=sys.stderr)
             return 2
-        disp = D.FBDisplay(fb, rotation)
+        disp = D.FBDisplay(fb, rotation, vsync=cfg.get("fb_vsync", True))
         print("netmon: display", disp.describe(), flush=True)
     T.set_ui_scale(profile.ui_scale(disp.size))
     print(f"netmon: device {profile.name}, interface scale {T.UI:.2f}", flush=True)
