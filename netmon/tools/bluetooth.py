@@ -358,6 +358,10 @@ def _py(v):
     return v
 
 
+def device_path(adapter_path, address):
+    return f"{adapter_path}/dev_{address.upper().replace(':', '_')}"
+
+
 class Device:
     def __init__(self, props):
         self.props = props
@@ -376,7 +380,7 @@ class Device:
             self.last = time.time()
             self.updates += 1
             if rssi is not None:
-                self.rssi_hist = (self.rssi_hist + [(self.last, rssi)])[-120:]
+                self.rssi_hist = (self.rssi_hist + [(self.last, rssi)])[-300:]
             prev = self.cls.get("beacon")
             self.cls = classify(props)
             self._merge_eddystone(prev)
@@ -428,9 +432,21 @@ class BtScanner(threading.Thread):
         self.version = 0
         self.started = time.time()
         self.status = "starting"
+        self.focus = None        # address polled several times a second by the Find screen
 
     def stop(self):
         self.cancel = True
+
+    def _ingest(self, p):
+        addr = p.get("Address")
+        if not addr:
+            return
+        if addr in self.devices:
+            if self.devices[addr].update(p):
+                self.version += 1
+        elif p.get("RSSI") is not None:   # seen during this scan, not just cached
+            self.devices[addr] = Device(p)
+            self.version += 1
 
     def _fail(self, msg):
         self.error = msg
@@ -478,25 +494,27 @@ class BtScanner(threading.Thread):
                 return self._fail("Discovery failed: " + e.get_dbus_name().split(".")[-1])
         self.status = "scanning"
         self.version += 1
+        next_full = 0
         try:
             while not self.cancel:
-                for path, ifs in om.GetManagedObjects().items():
-                    if not str(path).startswith(apath + "/"):
-                        continue
-                    d = ifs.get("org.bluez.Device1")
-                    if d is None:
-                        continue
-                    p = _py(dict(d))
-                    addr = p.get("Address")
-                    if not addr:
-                        continue
-                    if addr in self.devices:
-                        if self.devices[addr].update(p):
-                            self.version += 1
-                    elif p.get("RSSI") is not None:   # seen during this scan, not just cached
-                        self.devices[addr] = Device(p)
-                        self.version += 1
-                for _ in range(10):
+                if time.time() >= next_full:
+                    next_full = time.time() + 1
+                    for path, ifs in om.GetManagedObjects().items():
+                        if not str(path).startswith(apath + "/"):
+                            continue
+                        d = ifs.get("org.bluez.Device1")
+                        if d is None:
+                            continue
+                        self._ingest(_py(dict(d)))
+                elif self.focus and self.focus in self.devices:
+                    # Find mode: read just the target between full sweeps, for a livelier meter
+                    try:
+                        dp = dbus.Interface(bus.get_object(self.BLUEZ, device_path(apath, self.focus)),
+                                            "org.freedesktop.DBus.Properties")
+                        self._ingest(_py(dict(dp.GetAll("org.bluez.Device1"))))
+                    except dbus.DBusException:
+                        pass        # device object can vanish briefly; the full sweep recovers
+                for _ in range(2 if self.focus else 10):
                     if self.cancel:
                         break
                     time.sleep(0.1)

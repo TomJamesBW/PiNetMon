@@ -3,6 +3,7 @@ import pygame
 
 from .. import netutil
 from .. import theme as T
+from ..theme import P
 from ..tools import speedtest as ST
 from ..widgets import Button, LogView, text
 from .base import Screen
@@ -28,21 +29,21 @@ class SpeedScreen(ResultViews, Screen):
         w = (W - m * 4) / 3
         self.mode_btns = {}
         for i, (k, label) in enumerate(MODES):
-            self.mode_btns[k] = self.add(Button((int(m + i * (w + m)), y, int(w), 30), label,
+            self.mode_btns[k] = self.add(Button((int(m + i * (w + m)), y, int(w), P(30)), label,
                                                 lambda k=k: self.set_mode(k), style="chip",
                                                 font_size=13))
-        y += 30 + m
-        bw = 92
-        self.row2 = pygame.Rect(m, y, W - 3 * m - bw, 36)
+        y += P(30) + m
+        bw = P(92)
+        self.row2 = pygame.Rect(m, y, W - 3 * m - bw, P(36))
         self.btn_opt = self.add(Button(self.row2, "", self.tap_option, style="field",
                                        align="left", font_size=14))
-        self.btn_go = self.add(Button((W - m - bw, y, bw, 36), "▶ Start", self.toggle,
+        self.btn_go = self.add(Button((W - m - bw, y, bw, P(36)), "▶ Start", self.toggle,
                                       style="primary", font_size=16))
-        y += 36 + m
-        self.tiles = pygame.Rect(m, y, W - 2 * m, 0 if not self.portrait else 70)
+        y += P(36) + m
+        self.tiles = pygame.Rect(m, y, W - 2 * m, 0 if not self.portrait else P(70))
         y += self.tiles.h + m
-        self.status_r = pygame.Rect(m, y, W - 2 * m, 18)
-        y += 18 + m
+        self.status_r = pygame.Rect(m, y, W - 2 * m, P(18))
+        y += P(18) + m
         self.log = self.add(LogView((m, y, W - 2 * m, self.H - y - m), size=12))
         self.engines = ["cloudflare"] + (["ookla"] if ST.ookla_available() else [])
         pref = self.cfg.get("speed_engine")
@@ -190,10 +191,10 @@ class SpeedScreen(ResultViews, Screen):
         for i, (lab, unit, key) in enumerate(cells if r.h else []):
             cr = pygame.Rect(int(r.x + i * (w + m)), r.y, int(w), r.h)
             active = t is not None and t.phase == key and not t.done
-            pygame.draw.rect(s, T.PANEL2 if active else T.PANEL, cr, border_radius=6)
+            pygame.draw.rect(s, T.PANEL2 if active else T.PANEL, cr, border_radius=P(6))
             if active:
-                pygame.draw.rect(s, T.ACCENT, cr, 2, border_radius=6)
-            text(s, lab, (cr.x + 6, cr.y + 4), 11, T.DIM, True)
+                pygame.draw.rect(s, T.CAT, cr, P(2), border_radius=P(7))
+            text(s, lab, (cr.x + P(6), cr.y + P(4)), 11, T.DIM, True)
             val = getattr(t, key) if t else None
             if active and t.live is not None:
                 v, col = t.live, T.ACCENT
@@ -207,10 +208,10 @@ class SpeedScreen(ResultViews, Screen):
                 vs = (f"{v:.2f}" if key == "ping" and v < 10 else
                       f"{v:.1f}" if v < 1000 else f"{v:.0f}")
             big = 20 if not self.portrait else 22
-            text(s, vs, (cr.centerx, cr.centery + 6), big, col, True, anchor="center")
-            text(s, unit, (cr.right - 5, cr.bottom - 3), 10, T.DIM, anchor="bottomright")
+            text(s, vs, (cr.centerx, cr.centery + P(6)), big, col, True, anchor="center")
+            text(s, unit, (cr.right - P(5), cr.bottom - P(3)), 10, T.DIM, anchor="bottomright")
             if key == "ping" and t and t.jitter is not None:
-                text(s, f"±{t.jitter:.1f}", (cr.x + 5, cr.bottom - 3), 10, T.DIM,
+                text(s, f"±{t.jitter:.1f}", (cr.x + P(5), cr.bottom - P(3)), 10, T.DIM,
                      anchor="bottomleft")
         sr = self.status_r
         if t is not None:
@@ -219,15 +220,15 @@ class SpeedScreen(ResultViews, Screen):
                 msg = "Failed: " + t.error
             col = T.BAD if t.error else (T.GOOD if t.done else T.FG)
             if not t.done and t.phase in ("down", "up", "ping"):
-                bar = pygame.Rect(sr.right - 110, sr.y + 5, 110, 8)
-                pygame.draw.rect(s, T.PANEL, bar, border_radius=4)
+                bar = pygame.Rect(sr.right - P(110), sr.y + P(5), P(110), P(8))
+                pygame.draw.rect(s, T.PANEL, bar, border_radius=P(4))
                 pygame.draw.rect(s, T.ACCENT, (bar.x, bar.y, int(bar.w * t.progress), bar.h),
-                                 border_radius=4)
-                maxw = sr.w - 118
+                                 border_radius=P(4))
+                maxw = sr.w - P(118)
             else:
                 maxw = sr.w
-            text(s, msg + ("  · " + t.server if t.server else ""), (sr.x, sr.y + 1), 12, col,
+            text(s, msg + ("  · " + t.server if t.server else ""), (sr.x, sr.y + P(1)), 12, col,
                  max_w=maxw)
         elif self.job is not None:
             text(s, "iperf3 server running…" if self.job.running else "Server stopped",
-                 (sr.x, sr.y + 1), 12, T.GOOD if self.job.running else T.DIM)
+                 (sr.x, sr.y + P(1)), 12, T.GOOD if self.job.running else T.DIM)

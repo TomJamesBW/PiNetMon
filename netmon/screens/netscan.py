@@ -6,6 +6,7 @@ import pygame
 
 from .. import netutil
 from .. import theme as T
+from ..theme import P
 from ..tools import netscan as NS
 from ..tools.portscan import service
 from ..widgets import Button, ListView, LogView, ellipsize, text
@@ -23,27 +24,27 @@ class NetScanScreen(ResultViews, Screen):
     def build(self):
         m, W = self.m, self.W
         y = self.hdr + m
-        bw = 92
+        bw = P(92)
         self.scan = None
         self.sort_i = 0
         self.quick = True
         self.target = self.cfg.get("netscan_target")
-        self.b_target = self.add(Button((m, y, W - 3 * m - bw, 38), "", self.edit_target,
+        self.b_target = self.add(Button((m, y, W - 3 * m - bw, P(38)), "", self.edit_target,
                                         style="field", align="left", font_size=15))
-        self.b_go = self.add(Button((W - m - bw, y, bw, 38), "▶ Scan", self.toggle,
+        self.b_go = self.add(Button((W - m - bw, y, bw, P(38)), "▶ Scan", self.toggle,
                                     style="primary", font_size=16))
-        y += 38 + m
+        y += P(38) + m
         specs = [("My subnet", self.use_auto), ("Sort: IP", self.cycle_sort),
                  ("Ports on", self.toggle_ports)]
         n = len(specs)
         cw = (W - m * (n + 1)) / n
-        chips = [self.add(Button((int(m + i * (cw + m)), y, int(cw), 30), l, f, style="chip",
+        chips = [self.add(Button((int(m + i * (cw + m)), y, int(cw), P(30)), l, f, style="chip",
                                  font_size=13)) for i, (l, f) in enumerate(specs)]
         self.b_sort, self.b_ports = chips[1], chips[2]
-        y += 30 + m
-        self.sum_r = pygame.Rect(m, y, W - 2 * m, 30)
-        y += 30 + m
-        self.list = self.add(ListView((m, y, W - 2 * m, self.H - y - m), 68, self.render_row,
+        y += P(30) + m
+        self.sum_r = pygame.Rect(m, y, W - 2 * m, P(30))
+        y += P(30) + m
+        self.list = self.add(ListView((m, y, W - 2 * m, self.H - y - m), P(68), self.render_row,
                                       self.open_host, "Tap ▶ Scan to discover hosts"))
         self.seen = -1
         self._target_label()
@@ -149,29 +150,29 @@ class NetScanScreen(ResultViews, Screen):
 
     # ---------------------------------------------------------------- drawing
     def render_row(self, s, r, h, pressed):
-        pygame.draw.rect(s, T.PANEL2 if pressed else T.PANEL, r, border_radius=5)
+        pygame.draw.rect(s, T.PANEL2 if pressed else T.PANEL, r, border_radius=P(5))
         hints = h.get("hints", [])
         badge = "GW" if h.get("is_gateway") else "PI" if h.get("is_self") else "PRN" if "printer" in hints else "CAM" if "camera/RTSP" in hints else "PC" if "Windows/RDP" in hints else "HOST"
         col = T.ACCENT if h.get("is_gateway") else T.GOOD if h.get("is_self") else T.HEAD
-        icon = pygame.Rect(r.x + 6, r.y + 9, 44, 44)
-        pygame.draw.rect(s, T.PANEL2, icon, border_radius=7)
-        pygame.draw.rect(s, col, icon, 2, border_radius=7)
+        icon = pygame.Rect(r.x + P(6), r.y + P(9), P(44), P(44))
+        pygame.draw.rect(s, T.PANEL2, icon, border_radius=P(7))
+        pygame.draw.rect(s, col, icon, P(2), border_radius=P(7))
         text(s, badge, icon.center, 11, col, True, anchor="center")
-        x, width = icon.right + 8, r.right - icon.right - 14
-        text(s, h["ip"], (x, r.y + 4), 15, T.FG, True, max_w=width)
-        text(s, h.get("name") or "Name unknown", (x, r.y + 23), 12, T.HEAD, max_w=width)
+        x, width = icon.right + P(8), r.right - icon.right - P(14)
+        text(s, h["ip"], (x, r.y + P(4)), 15, T.FG, True, max_w=width)
+        text(s, h.get("name") or "Name unknown", (x, r.y + P(23)), 12, T.HEAD, max_w=width)
         vendor = h.get("vendor") or h.get("mac") or "Vendor unknown"
-        text(s, vendor, (x, r.y + 40), 11, T.DIM, max_w=width)
+        text(s, vendor, (x, r.y + P(40)), 11, T.DIM, max_w=width)
         tags = " · ".join(hints[:3]) or ("Ports: " + ", ".join(map(str, h.get("ports", []))) if h.get("ports") else "Tap for device details")
-        text(s, tags, (x, r.y + 53), 10, col, max_w=width)
+        text(s, tags, (x, r.y + P(53)), 10, col, max_w=width)
 
     def draw_body(self, s):
         r = self.sum_r
         sc = self.scan
-        pygame.draw.rect(s, T.PANEL, r, border_radius=5)
+        pygame.draw.rect(s, T.PANEL, r, border_radius=P(5))
         if not sc:
             text(s, "ARP sweep on the local subnet; ping sweep for routed ranges.",
-                 (r.x + 8, r.centery), 12, T.DIM, anchor="midleft", max_w=r.w - 16)
+                 (r.x + P(8), r.centery), 12, T.DIM, anchor="midleft", max_w=r.w - P(16))
             return
         el = (time.time() - sc.started) if not sc.finished else sc.elapsed
         if sc.error:
@@ -185,15 +186,15 @@ class NetScanScreen(ResultViews, Screen):
             if sc.net_label:
                 msg += f" · {sc.net_label}"
             col = T.GOOD if sc.finished else T.ACCENT
-        text(s, msg, (r.x + 8, r.y + 3), 12, col, True, max_w=r.w - 100)
-        text(s, f"{len(sc.hosts)} hosts · {el:.0f}s", (r.right - 8, r.y + 3), 12, T.FG, True,
+        text(s, msg, (r.x + P(8), r.y + P(3)), 12, col, True, max_w=r.w - P(100))
+        text(s, f"{len(sc.hosts)} hosts · {el:.0f}s", (r.right - P(8), r.y + P(3)), 12, T.FG, True,
              anchor="topright")
         frac = {"sweep": 0.6 * (sc.sent / max(1, sc.total * 1.0)), "names": 0.75,
                 "ports": 0.9}.get(sc.phase, 1.0 if sc.finished else 0.02)
-        bar = pygame.Rect(r.x + 8, r.bottom - 8, r.w - 16, 4)
-        pygame.draw.rect(s, T.PANEL2, bar, border_radius=2)
+        bar = pygame.Rect(r.x + P(8), r.bottom - P(8), r.w - P(16), P(4))
+        pygame.draw.rect(s, T.PANEL2, bar, border_radius=P(2))
         pygame.draw.rect(s, T.GOOD if sc.finished else T.ACCENT,
-                         (bar.x, bar.y, int(bar.w * min(1.0, frac)), bar.h), border_radius=2)
+                         (bar.x, bar.y, int(bar.w * min(1.0, frac)), bar.h), border_radius=P(2))
 
 
 class HostScreen(Screen):
@@ -212,8 +213,8 @@ class HostScreen(Screen):
         n = len(specs)
         bw = (self.W - m * (n + 1)) / n
         for i, (l, f, st) in enumerate(specs):
-            self.add(Button((int(m + i * (bw + m)), y, int(bw), 34), l, f, style=st, font_size=14))
-        y += 34 + m
+            self.add(Button((int(m + i * (bw + m)), y, int(bw), P(34)), l, f, style=st, font_size=14))
+        y += P(34) + m
         self.log = self.add(LogView((m, y, self.W - 2 * m, self.H - y - m), size=12,
                                     cont_indent=14))
         self.fill()

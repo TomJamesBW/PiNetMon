@@ -1,4 +1,5 @@
 from .. import netutil as N, theme as T
+from ..theme import P
 from ..splash import render_splash
 from ..widgets import Button, text
 from .base import Screen
@@ -14,7 +15,7 @@ class PowerScreen(Screen):
         super().__init__(app)
 
     def build(self):
-        self.b_back = self.add(Button((20, self.H - 75, self.W - 40, 38), "Return to Settings",
+        self.b_back = self.add(Button((P(20), self.H - P(75), self.W - P(40), P(38)), "Return to Settings",
                                       self.return_to_settings, style="chip", font_size=15))
         self.b_back.visible = False
 
@@ -45,7 +46,7 @@ class PowerScreen(Screen):
         render_splash(s, "restart" if self.action == "reboot" else "stopping")
         if self.error:
             import pygame
-            pygame.draw.rect(s, T.BG, (12, self.H - 126, self.W - 24, 110))
-            text(s, "Power request failed", (self.W // 2, self.H - 113), 14, T.BAD, True, anchor="center")
-            text(s, self.error, (20, self.H - 96), 11, T.DIM, max_w=self.W - 40)
+            pygame.draw.rect(s, T.BG, (P(12), self.H - P(126), self.W - P(24), P(110)))
+            text(s, "Power request failed", (self.W // 2, self.H - P(113)), 14, T.BAD, True, anchor="center")
+            text(s, self.error, (P(20), self.H - P(96)), 11, T.DIM, max_w=self.W - P(40))
             self.b_back.draw(s)

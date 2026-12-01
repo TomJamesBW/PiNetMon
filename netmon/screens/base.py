@@ -1,6 +1,7 @@
 import pygame
 
 from .. import theme as T
+from ..theme import P
 from ..widgets import Button, ellipsize, fit_font, register_overflow
 
 
@@ -13,14 +14,23 @@ class Screen:
         self.cfg = app.cfg
         self.W, self.H = app.W, app.H
         self.hdr = app.hdr_h
-        self.m = 4
+        self.m = P(4)
         self.portrait = self.H > self.W
         self.widgets = []
         self.captured = None
+        self.accent = self._category_colour()
         if self.back:
-            self.add(Button((3, 4, 64, self.hdr - 8), "‹ Back", self.go_back, style="chip",
-                            font_size=14))
+            self.back_button = self.add(Button((P(4), P(4), P(48), self.hdr - P(8)), "‹ Back",
+                                               self.go_back, style="back", font_size=14))
         self.build()
+
+    def _category_colour(self):
+        name = T.SCREEN_CATEGORY.get(type(self).__name__)
+        if name:
+            return T.CATEGORIES[name]
+        stack = getattr(self.app, "stack", None) or []
+        parent = stack[-1] if stack else None
+        return getattr(parent, "accent", None) or T.CAT
 
     # --- lifecycle -------------------------------------------------------
     def build(self):
@@ -74,7 +84,7 @@ class Screen:
             return
         if kind == "up" and getattr(self, "_hdr_tap", False):
             self._hdr_tap = False
-            if y < self.hdr + 10 and x > self.W * 0.4:
+            if y < self.hdr + P(10) and x > self.W * 0.4:
                 self.open_interfaces()
             return
         if self.captured is not None:
@@ -85,6 +95,7 @@ class Screen:
 
     # --- drawing ---------------------------------------------------------
     def draw(self, s):
+        T.set_accent(self.accent)
         s.fill(T.BG)
         self.draw_header(s)
         self.draw_body(s)
@@ -97,22 +108,59 @@ class Screen:
 
     def draw_header(self, s):
         pygame.draw.rect(s, T.HEADER, (0, 0, self.W, self.hdr))
-        pygame.draw.line(s, T.BORDER, (0, self.hdr - 1), (self.W, self.hdr - 1))
-        x0 = 74 if self.back else 10
+        x0 = P(60) if self.back else P(12)
         color, txt = self.app.status_text(short=True)
-        status_w = 112 if self.portrait else 154
-        f = T.font(10)
-        full_status=txt
-        txt = ellipsize(f, txt, status_w-14)
+        status_w = P(112) if self.portrait else P(150)
+        f = T.font(11)
+        full_status = txt
+        right = self.W - P(10)
+        supply = self.app.supply_warning()
+        if supply:
+            pill = draw_supply_pill(s, right, self.hdr // 2, supply)
+            right = pill.x - P(8)
+            status_w += pill.w + P(8)
+        txt = ellipsize(f, txt, status_w - P(16))
         img = f.render(txt, True, T.DIM)
-        r = img.get_rect(midright=(self.W-8,self.hdr//2))
-        s.blit(img,r)
+        r = img.get_rect(midright=(right, self.hdr // 2))
+        s.blit(img, r)
         if txt != full_status:
-            register_overflow(s,r,full_status)
-        pygame.draw.circle(s,color,(r.x-8,self.hdr//2),3)
-        width = max(20,self.W-status_w-14-x0)
-        ft = fit_font(self.title,width,15,True,min_size=11)
-        title = ellipsize(ft,self.title,width)
-        title_r=s.blit(ft.render(title,True,T.FG),(x0,(self.hdr-ft.get_height())//2))
+            register_overflow(s, r, full_status)
+        pygame.draw.circle(s, color, (r.x - P(8), self.hdr // 2), P(4))
+        draw_wire(s, pygame.Rect(x0, self.hdr // 2 - P(4), P(18), P(8)), self.accent)
+        x0 += P(26)
+        width = max(P(20), self.W - status_w - P(14) - x0)
+        ft = fit_font(self.title, width, 16, True, min_size=11)
+        title = ellipsize(ft, self.title, width)
+        img = ft.render(title, True, T.FG)
+        title_r = s.blit(img, img.get_rect(midleft=(x0, self.hdr // 2)))
         if title != self.title:
-            register_overflow(s,title_r,self.title)
+            register_overflow(s, title_r, self.title)
+
+
+def draw_supply_pill(s, right, cy, warning):
+    """Amber "Low power" marker for the header; returns its rectangle."""
+    from ..icons import draw_glyph
+    f = T.font(10, True)
+    label = f.render(warning, True, T.INK_ON_ACCENT)
+    w = label.get_width() + P(24)
+    h = max(label.get_height() + P(2), P(18))
+    r = pygame.Rect(right - w, cy - h // 2, w, h)
+    pygame.draw.rect(s, T.WARN, r, border_radius=h // 2)
+    draw_glyph(s, "⚡", pygame.Rect(r.x + P(5), r.centery - P(6), P(11), P(12)), T.INK_ON_ACCENT)
+    s.blit(label, label.get_rect(midleft=(r.x + P(18), r.centery)))
+    return r
+
+
+def draw_wire(s, rect, colour, stripe=(240, 238, 232)):
+    """Category marker drawn like T568B insulation: a solid colour with a white stripe."""
+    rect = pygame.Rect(rect)
+    pygame.draw.rect(s, colour, rect, border_radius=2)
+    clip = s.get_clip()
+    s.set_clip(rect.clip(clip) if clip else rect)
+    h = rect.h
+    t = P(3)
+    for i in range(-h, rect.w + h, max(P(8), h + t)):
+        x = rect.x + i
+        pygame.draw.polygon(s, stripe, [(x, rect.bottom), (x + t, rect.bottom),
+                                        (x + t + h, rect.y), (x + h, rect.y)])
+    s.set_clip(clip)

@@ -5,6 +5,7 @@ import pygame
 
 from .. import netutil
 from .. import theme as T
+from ..theme import P
 from ..tools import dhcptest as DT
 from ..widgets import Button, LogView, text
 from .base import Screen
@@ -25,20 +26,20 @@ class DhcpScreen(ResultViews, Screen):
         self.dora = False
         self.test = None
         self.idx = 0
-        iw = 110
-        self.b_iface = self.add(Button((m, y, iw, 34), "", self.cycle_iface, style="chip",
+        iw = P(110)
+        self.b_iface = self.add(Button((m, y, iw, P(34)), "", self.cycle_iface, style="chip",
                                        font_size=14))
-        self.b_server = self.add(Button((2 * m + iw, y, W - 3 * m - iw, 34), "", self.edit_server,
+        self.b_server = self.add(Button((2 * m + iw, y, W - 3 * m - iw, P(34)), "", self.edit_server,
                                         style="field", align="left", font_size=14))
-        y += 34 + m
-        bw = 92
+        y += P(34) + m
+        bw = P(92)
         cw = (W - 4 * m - bw) // 2
-        self.b_mac = self.add(Button((m, y, cw, 34), "", self.toggle_mac, style="chip", font_size=13))
-        self.b_mode = self.add(Button((2 * m + cw, y, cw, 34), "", self.toggle_mode, style="chip",
+        self.b_mac = self.add(Button((m, y, cw, P(34)), "", self.toggle_mac, style="chip", font_size=13))
+        self.b_mode = self.add(Button((2 * m + cw, y, cw, P(34)), "", self.toggle_mode, style="chip",
                                       font_size=13))
-        self.b_go = self.add(Button((W - m - bw, y, bw, 34), "▶ Test", self.toggle, style="primary",
+        self.b_go = self.add(Button((W - m - bw, y, bw, P(34)), "▶ Test", self.toggle, style="primary",
                                     font_size=16))
-        y += 34 + m
+        y += P(34) + m
         self.log = self.add(LogView((m, y, W - 2 * m, self.H - y - m), size=12, cont_indent=18))
         self.log.append("Blank server = broadcast and list every DHCP server that answers "
                         "(spots rogue servers). With a server IP, PiNetMon acts as a relay "
@@ -122,8 +123,8 @@ class DhcpScreen(ResultViews, Screen):
             r = self.log.rect
             el = time.time() - self.test.t0 if self.test.t0 else 0
             img = T.font(11, True).render(f" waiting for replies… {el:.0f}s ", True, T.WHITE)
-            b = img.get_rect(topright=(r.right - 8, r.y + 4))
-            pygame.draw.rect(s, T.ACCENT_DK, b, border_radius=4)
+            b = img.get_rect(topright=(r.right - P(8), r.y + P(4)))
+            pygame.draw.rect(s, T.ACCENT_DK, b, border_radius=P(4))
             s.blit(img, b)
         elif not self.ifaces:
             text(s, "No network interfaces", self.log.rect.center, 13, T.BAD, anchor="center")

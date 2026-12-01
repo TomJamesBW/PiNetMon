@@ -1,0 +1,2413 @@
+{
+ "schema": "pinetmon.wifisurvey",
+ "schema_version": 1,
+ "id": "00000000000000000000000000000001",
+ "name": "Example office, first floor",
+ "device_name": "Field Kit 01",
+ "app_version": "1.2",
+ "created_at": "2026-11-30T10:00:00Z",
+ "updated_at": "2026-11-30T10:30:00Z",
+ "adapter": {
+  "iface": "wlan0"
+ },
+ "samples_per_point": 3,
+ "order": "snake",
+ "grid": {
+  "rows": 4,
+  "cols": 6
+ },
+ "points": [
+  {
+   "at": "2026-11-30T10:00:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:11",
+    "ssid": "OfficeNet",
+    "signal": -50,
+    "freq": 2412,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -50.0,
+     "signal_min": -51.0,
+     "signal_max": -49.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -55.0,
+     "signal_min": -57.0,
+     "signal_max": -53.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -71.0,
+     "signal_min": -73.0,
+     "signal_max": -69.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -84.3,
+     "signal_min": -85.0,
+     "signal_max": -84.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -87.7,
+     "signal_min": -88.0,
+     "signal_max": -87.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -91.5,
+     "signal_min": -92.0,
+     "signal_max": -91.0,
+     "seen": 2
+    }
+   ],
+   "n": 1,
+   "cell": [
+    0,
+    0
+   ]
+  },
+  {
+   "at": "2026-11-30T10:01:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:11",
+    "ssid": "OfficeNet",
+    "signal": -48,
+    "freq": 2412,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -47.7,
+     "signal_min": -48.0,
+     "signal_max": -47.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -51.7,
+     "signal_min": -52.0,
+     "signal_max": -51.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -62.0,
+     "signal_min": -62.0,
+     "signal_max": -62.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -87.7,
+     "signal_min": -89.0,
+     "signal_max": -86.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -89.0,
+     "signal_min": -90.0,
+     "signal_max": -87.0,
+     "seen": 3
+    }
+   ],
+   "n": 2,
+   "cell": [
+    0,
+    1
+   ]
+  },
+  {
+   "at": "2026-11-30T10:02:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:11",
+    "ssid": "OfficeNet",
+    "signal": -67,
+    "freq": 2412,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -41.0,
+     "signal_min": -42.0,
+     "signal_max": -40.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -67.3,
+     "signal_min": -68.0,
+     "signal_max": -67.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -71.3,
+     "signal_min": -72.0,
+     "signal_max": -71.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -76.0,
+     "signal_min": -77.0,
+     "signal_max": -75.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -77.7,
+     "signal_min": -79.0,
+     "signal_max": -77.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -84.3,
+     "signal_min": -85.0,
+     "signal_max": -84.0,
+     "seen": 3
+    }
+   ],
+   "n": 3,
+   "cell": [
+    0,
+    2
+   ]
+  },
+  {
+   "at": "2026-11-30T10:03:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:11",
+    "ssid": "OfficeNet",
+    "signal": -75,
+    "freq": 2412,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -38.7,
+     "signal_min": -40.0,
+     "signal_max": -37.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -71.3,
+     "signal_min": -73.0,
+     "signal_max": -70.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -74.7,
+     "signal_min": -77.0,
+     "signal_max": -72.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -76.3,
+     "signal_min": -78.0,
+     "signal_max": -75.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -77.7,
+     "signal_min": -78.0,
+     "signal_max": -77.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -81.0,
+     "signal_min": -83.0,
+     "signal_max": -79.0,
+     "seen": 3
+    }
+   ],
+   "n": 4,
+   "cell": [
+    0,
+    3
+   ]
+  },
+  {
+   "at": "2026-11-30T10:04:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:12",
+    "ssid": "OfficeNet",
+    "signal": -74,
+    "freq": 2462,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -53.7,
+     "signal_min": -56.0,
+     "signal_max": -52.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -60.7,
+     "signal_min": -61.0,
+     "signal_max": -60.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -73.7,
+     "signal_min": -75.0,
+     "signal_max": -72.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -79.3,
+     "signal_min": -82.0,
+     "signal_max": -78.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -80.0,
+     "signal_min": -82.0,
+     "signal_max": -79.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -83.7,
+     "signal_min": -86.0,
+     "signal_max": -82.0,
+     "seen": 3
+    }
+   ],
+   "n": 5,
+   "cell": [
+    0,
+    4
+   ]
+  },
+  {
+   "at": "2026-11-30T10:05:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:12",
+    "ssid": "OfficeNet",
+    "signal": -76,
+    "freq": 2462,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -39.0,
+     "signal_min": -40.0,
+     "signal_max": -38.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -61.3,
+     "signal_min": -62.0,
+     "signal_max": -60.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -76.3,
+     "signal_min": -78.0,
+     "signal_max": -75.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -78.0,
+     "signal_min": -80.0,
+     "signal_max": -77.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -82.7,
+     "signal_min": -84.0,
+     "signal_max": -82.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -88.7,
+     "signal_min": -90.0,
+     "signal_max": -87.0,
+     "seen": 3
+    }
+   ],
+   "n": 6,
+   "cell": [
+    0,
+    5
+   ]
+  },
+  {
+   "at": "2026-11-30T10:06:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:12",
+    "ssid": "OfficeNet",
+    "signal": -69,
+    "freq": 2462,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -60.7,
+     "signal_min": -62.0,
+     "signal_max": -60.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -63.0,
+     "signal_min": -65.0,
+     "signal_max": -61.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -68.7,
+     "signal_min": -70.0,
+     "signal_max": -67.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -71.7,
+     "signal_min": -73.0,
+     "signal_max": -71.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -81.0,
+     "signal_min": -81.0,
+     "signal_max": -81.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -87.7,
+     "signal_min": -88.0,
+     "signal_max": -87.0,
+     "seen": 3
+    }
+   ],
+   "n": 7,
+   "cell": [
+    1,
+    5
+   ]
+  },
+  {
+   "at": "2026-11-30T10:07:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:12",
+    "ssid": "OfficeNet",
+    "signal": -66,
+    "freq": 2462,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -56.3,
+     "signal_min": -58.0,
+     "signal_max": -55.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -66.0,
+     "signal_min": -66.0,
+     "signal_max": -66.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -67.3,
+     "signal_min": -70.0,
+     "signal_max": -66.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -69.7,
+     "signal_min": -70.0,
+     "signal_max": -69.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -78.7,
+     "signal_min": -80.0,
+     "signal_max": -76.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -82.7,
+     "signal_min": -83.0,
+     "signal_max": -82.0,
+     "seen": 3
+    }
+   ],
+   "n": 8,
+   "cell": [
+    1,
+    4
+   ]
+  },
+  {
+   "at": "2026-11-30T10:08:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:12",
+    "ssid": "OfficeNet",
+    "signal": -70,
+    "freq": 2462,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -50.3,
+     "signal_min": -51.0,
+     "signal_max": -49.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -70.3,
+     "signal_min": -71.0,
+     "signal_max": -70.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -72.3,
+     "signal_min": -74.0,
+     "signal_max": -71.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -74.7,
+     "signal_min": -79.0,
+     "signal_max": -71.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -75.0,
+     "signal_min": -76.0,
+     "signal_max": -74.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -79.0,
+     "signal_min": -80.0,
+     "signal_max": -78.0,
+     "seen": 3
+    }
+   ],
+   "n": 9,
+   "cell": [
+    1,
+    3
+   ]
+  },
+  {
+   "at": "2026-11-30T10:09:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:11",
+    "ssid": "OfficeNet",
+    "signal": -66,
+    "freq": 2412,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -51.0,
+     "signal_min": -53.0,
+     "signal_max": -49.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -66.3,
+     "signal_min": -67.0,
+     "signal_max": -66.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -68.0,
+     "signal_min": -72.0,
+     "signal_max": -66.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -71.0,
+     "signal_min": -72.0,
+     "signal_max": -70.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -71.7,
+     "signal_min": -74.0,
+     "signal_max": -70.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -77.7,
+     "signal_min": -79.0,
+     "signal_max": -77.0,
+     "seen": 3
+    }
+   ],
+   "n": 10,
+   "cell": [
+    1,
+    2
+   ]
+  },
+  {
+   "at": "2026-11-30T10:10:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:11",
+    "ssid": "OfficeNet",
+    "signal": -47,
+    "freq": 2412,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -47.3,
+     "signal_min": -49.0,
+     "signal_max": -46.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -49.3,
+     "signal_min": -51.0,
+     "signal_max": -47.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -64.3,
+     "signal_min": -65.0,
+     "signal_max": -64.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -72.0,
+     "signal_min": -74.0,
+     "signal_max": -70.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -76.3,
+     "signal_min": -78.0,
+     "signal_max": -75.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -89.0,
+     "signal_min": -90.0,
+     "signal_max": -88.0,
+     "seen": 3
+    }
+   ],
+   "n": 11,
+   "cell": [
+    1,
+    1
+   ]
+  },
+  {
+   "at": "2026-11-30T10:11:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:11",
+    "ssid": "OfficeNet",
+    "signal": -51,
+    "freq": 2412,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -51.0,
+     "signal_min": -54.0,
+     "signal_max": -49.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -54.7,
+     "signal_min": -56.0,
+     "signal_max": -53.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -70.7,
+     "signal_min": -72.0,
+     "signal_max": -69.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -73.3,
+     "signal_min": -74.0,
+     "signal_max": -73.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -81.0,
+     "signal_min": -82.0,
+     "signal_max": -80.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -89.0,
+     "signal_min": -89.0,
+     "signal_max": -89.0,
+     "seen": 1
+    }
+   ],
+   "n": 12,
+   "cell": [
+    1,
+    0
+   ]
+  },
+  {
+   "at": "2026-11-30T10:12:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:11",
+    "ssid": "OfficeNet",
+    "signal": -70,
+    "freq": 2412,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -69.7,
+     "signal_min": -72.0,
+     "signal_max": -67.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -71.3,
+     "signal_min": -72.0,
+     "signal_max": -71.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -81.7,
+     "signal_min": -84.0,
+     "signal_max": -80.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -82.7,
+     "signal_min": -84.0,
+     "signal_max": -81.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -86.7,
+     "signal_min": -87.0,
+     "signal_max": -86.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -90.5,
+     "signal_min": -91.0,
+     "signal_max": -90.0,
+     "seen": 2
+    }
+   ],
+   "n": 13,
+   "cell": [
+    2,
+    0
+   ]
+  },
+  {
+   "at": "2026-11-30T10:13:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:11",
+    "ssid": "OfficeNet",
+    "signal": -68,
+    "freq": 2412,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -68.3,
+     "signal_min": -71.0,
+     "signal_max": -66.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -71.0,
+     "signal_min": -72.0,
+     "signal_max": -70.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -73.0,
+     "signal_min": -75.0,
+     "signal_max": -72.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -77.0,
+     "signal_min": -78.0,
+     "signal_max": -76.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -80.7,
+     "signal_min": -82.0,
+     "signal_max": -80.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -83.0,
+     "signal_min": -84.0,
+     "signal_max": -81.0,
+     "seen": 3
+    }
+   ],
+   "n": 14,
+   "cell": [
+    2,
+    1
+   ]
+  },
+  {
+   "at": "2026-11-30T10:14:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:12",
+    "ssid": "OfficeNet",
+    "signal": -66,
+    "freq": 2462,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -58.7,
+     "signal_min": -60.0,
+     "signal_max": -57.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -65.7,
+     "signal_min": -68.0,
+     "signal_max": -64.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -69.7,
+     "signal_min": -71.0,
+     "signal_max": -68.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -72.0,
+     "signal_min": -73.0,
+     "signal_max": -71.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -76.7,
+     "signal_min": -79.0,
+     "signal_max": -75.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -77.7,
+     "signal_min": -79.0,
+     "signal_max": -77.0,
+     "seen": 3
+    }
+   ],
+   "n": 15,
+   "cell": [
+    2,
+    2
+   ]
+  },
+  {
+   "at": "2026-11-30T10:15:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:12",
+    "ssid": "OfficeNet",
+    "signal": -59,
+    "freq": 2462,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -59.0,
+     "signal_min": -61.0,
+     "signal_max": -58.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -59.3,
+     "signal_min": -61.0,
+     "signal_max": -58.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -62.3,
+     "signal_min": -63.0,
+     "signal_max": -61.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -70.7,
+     "signal_min": -71.0,
+     "signal_max": -70.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -74.0,
+     "signal_min": -76.0,
+     "signal_max": -72.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -83.7,
+     "signal_min": -84.0,
+     "signal_max": -83.0,
+     "seen": 3
+    }
+   ],
+   "n": 16,
+   "cell": [
+    2,
+    3
+   ]
+  },
+  {
+   "at": "2026-11-30T10:16:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:12",
+    "ssid": "OfficeNet",
+    "signal": -42,
+    "freq": 2462,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -42.3,
+     "signal_min": -43.0,
+     "signal_max": -41.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -46.0,
+     "signal_min": -48.0,
+     "signal_max": -44.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -68.3,
+     "signal_min": -69.0,
+     "signal_max": -67.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -80.0,
+     "signal_min": -81.0,
+     "signal_max": -79.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -81.3,
+     "signal_min": -83.0,
+     "signal_max": -79.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -85.0,
+     "signal_min": -88.0,
+     "signal_max": -83.0,
+     "seen": 3
+    }
+   ],
+   "n": 17,
+   "cell": [
+    2,
+    4
+   ]
+  },
+  {
+   "at": "2026-11-30T10:17:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:12",
+    "ssid": "OfficeNet",
+    "signal": -51,
+    "freq": 2462,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -51.0,
+     "signal_min": -52.0,
+     "signal_max": -50.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -54.0,
+     "signal_min": -56.0,
+     "signal_max": -52.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -72.0,
+     "signal_min": -73.0,
+     "signal_max": -71.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -77.7,
+     "signal_min": -78.0,
+     "signal_max": -77.0,
+     "seen": 3
+    }
+   ],
+   "n": 18,
+   "cell": [
+    2,
+    5
+   ]
+  },
+  {
+   "at": "2026-11-30T10:18:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:12",
+    "ssid": "OfficeNet",
+    "signal": -53,
+    "freq": 2462,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -53.3,
+     "signal_min": -55.0,
+     "signal_max": -52.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -57.3,
+     "signal_min": -59.0,
+     "signal_max": -56.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -75.0,
+     "signal_min": -77.0,
+     "signal_max": -73.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -75.0,
+     "signal_min": -76.0,
+     "signal_max": -74.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -82.0,
+     "signal_min": -84.0,
+     "signal_max": -80.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -84.0,
+     "signal_min": -88.0,
+     "signal_max": -81.0,
+     "seen": 3
+    }
+   ],
+   "n": 19,
+   "cell": [
+    3,
+    5
+   ]
+  },
+  {
+   "at": "2026-11-30T10:19:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:12",
+    "ssid": "OfficeNet",
+    "signal": -49,
+    "freq": 2462,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -48.7,
+     "signal_min": -50.0,
+     "signal_max": -48.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -51.7,
+     "signal_min": -53.0,
+     "signal_max": -51.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -74.7,
+     "signal_min": -77.0,
+     "signal_max": -72.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -75.3,
+     "signal_min": -76.0,
+     "signal_max": -74.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -77.3,
+     "signal_min": -81.0,
+     "signal_max": -75.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -85.0,
+     "signal_min": -86.0,
+     "signal_max": -83.0,
+     "seen": 3
+    }
+   ],
+   "n": 20,
+   "cell": [
+    3,
+    4
+   ]
+  },
+  {
+   "at": "2026-11-30T10:20:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:12",
+    "ssid": "OfficeNet",
+    "signal": -58,
+    "freq": 2462,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -58.0,
+     "signal_min": -59.0,
+     "signal_max": -57.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -62.3,
+     "signal_min": -63.0,
+     "signal_max": -62.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -64.7,
+     "signal_min": -65.0,
+     "signal_max": -64.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -80.3,
+     "signal_min": -81.0,
+     "signal_max": -80.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -84.0,
+     "signal_min": -85.0,
+     "signal_max": -83.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -86.7,
+     "signal_min": -88.0,
+     "signal_max": -86.0,
+     "seen": 3
+    }
+   ],
+   "n": 21,
+   "cell": [
+    3,
+    3
+   ]
+  },
+  {
+   "at": "2026-11-30T10:21:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:12",
+    "ssid": "OfficeNet",
+    "signal": -65,
+    "freq": 2462,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -64.7,
+     "signal_min": -66.0,
+     "signal_max": -64.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -65.0,
+     "signal_min": -66.0,
+     "signal_max": -64.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -72.3,
+     "signal_min": -74.0,
+     "signal_max": -71.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -86.0,
+     "signal_min": -88.0,
+     "signal_max": -84.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -89.3,
+     "signal_min": -91.0,
+     "signal_max": -88.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -89.3,
+     "signal_min": -91.0,
+     "signal_max": -88.0,
+     "seen": 3
+    }
+   ],
+   "n": 22,
+   "cell": [
+    3,
+    2
+   ]
+  },
+  {
+   "at": "2026-11-30T10:22:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:11",
+    "ssid": "OfficeNet",
+    "signal": -74,
+    "freq": 2412,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -72.7,
+     "signal_min": -73.0,
+     "signal_max": -72.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -74.3,
+     "signal_min": -76.0,
+     "signal_max": -73.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -78.0,
+     "signal_min": -79.0,
+     "signal_max": -77.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -79.3,
+     "signal_min": -80.0,
+     "signal_max": -79.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -82.0,
+     "signal_min": -82.0,
+     "signal_max": -82.0,
+     "seen": 3
+    }
+   ],
+   "n": 23,
+   "cell": [
+    3,
+    1
+   ]
+  },
+  {
+   "at": "2026-11-30T10:23:30Z",
+   "scans": 3,
+   "connected": {
+    "bssid": "10:00:00:00:00:11",
+    "ssid": "OfficeNet",
+    "signal": -74,
+    "freq": 2412,
+    "tx_rate": "866.7 MBit/s"
+   },
+   "readings": [
+    {
+     "bssid": "10:00:00:00:00:11",
+     "ssid": "OfficeNet",
+     "freq": 2412,
+     "channel": 1,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -74.0,
+     "signal_min": -74.0,
+     "signal_max": -74.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:01",
+     "ssid": "OfficeNet",
+     "freq": 5180,
+     "channel": 36,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -79.7,
+     "signal_min": -80.0,
+     "signal_max": -79.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:12",
+     "ssid": "OfficeNet",
+     "freq": 2462,
+     "channel": 11,
+     "band": "2.4 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -83.0,
+     "signal_min": -83.0,
+     "signal_max": -83.0,
+     "seen": 3
+    },
+    {
+     "bssid": "20:00:00:00:00:31",
+     "ssid": "DIRECT-Printer",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 4",
+     "width": 20,
+     "signal": -84.0,
+     "signal_min": -85.0,
+     "signal_max": -82.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:02",
+     "ssid": "OfficeNet",
+     "freq": 5220,
+     "channel": 44,
+     "band": "5 GHz",
+     "security": "WPA2/WPA3",
+     "std": "Wi-Fi 6",
+     "width": 80,
+     "signal": -84.3,
+     "signal_min": -85.0,
+     "signal_max": -83.0,
+     "seen": 3
+    },
+    {
+     "bssid": "10:00:00:00:00:21",
+     "ssid": "OfficeNet-Guest",
+     "freq": 2437,
+     "channel": 6,
+     "band": "2.4 GHz",
+     "security": "WPA2",
+     "std": "Wi-Fi 6",
+     "width": 20,
+     "signal": -84.3,
+     "signal_min": -86.0,
+     "signal_max": -83.0,
+     "seen": 3
+    }
+   ],
+   "n": 24,
+   "cell": [
+    3,
+    0
+   ]
+  }
+ ]
+}

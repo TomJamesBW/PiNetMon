@@ -214,6 +214,27 @@ def connectivity(job, iface, target):
         result(job, 'HTTPS / TLS', f'HTTP {code}', 'Certificate verified; response received', 'pass')
     else:
         result(job, 'HTTPS / TLS', 'Request failed', 'See RAW; TLS, routing or server may be responsible', 'fail')
+    public_ip(job, iface)
+
+
+def public_ip(job, iface):
+    """External address and ISP as seen from the internet (best-effort, informational)."""
+    from . import publicip as PIP
+    if job.cancel:
+        raise Cancelled()
+    rc, out = command(job, ['curl', '-4', '--interface', iface, '--noproxy', '*', '--proto', '=https',
+                            '--connect-timeout', '3', '--max-time', '6', '--silent', '--show-error',
+                            '-H', 'Referer: https://speed.cloudflare.com/', '--',
+                            f'https://{PIP.META_HOST}{PIP.META_PATH}'], 7)
+    info = PIP.parse_meta(out.strip()) if rc == 0 else None
+    if info:
+        place = PIP.place_text(info)
+        if place:
+            job.emit(f'Seen from {place}', T.DIM)
+        result(job, 'Public IP / ISP', info['ip'], PIP.isp_text(info) or 'Provider not reported', 'pass')
+    else:
+        result(job, 'Public IP / ISP', 'Lookup unavailable',
+               'Informational only; does not affect the checks above')
 
 
 def run(job, kind, iface, target):

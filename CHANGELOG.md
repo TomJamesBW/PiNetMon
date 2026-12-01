@@ -1,6 +1,124 @@
 # Release history
 
-## Design iteration — pending final approval
+## 1.2 — 30 November 2026
+
+- New install option **`--device pocketterm35`** builds PiNetMon for the Waveshare
+  PocketTerm35 handheld (Raspberry Pi 4B only). The standard build is unchanged.
+  - **640 × 480 panel:** every font, spacing and touch target is drawn natively at 4∕3
+    scale: sharper text at the same physical size, with more room for results (DNS
+    Compare, for example, shows three rows of cards instead of two).
+  - **Keyboard and D-pad:** a white focus ring moves between buttons, tiles, list rows
+    and result cards. Start, A or X presses; Select, B or Y goes back; L and R scroll
+    or turn result pages; any key wakes the screensaver. Lists keep the focused row in
+    view.
+  - **Typing:** fields open a large text box for the built-in keyboard instead of the
+    on-screen keyboard. Start or Enter saves and Select or Esc cancels.
+  - **Capacitive touch:** no calibration on first start and no 6-second hold. Settings
+    hides Calibrate touch, and `sudo netmon --calibrate` remains as a repair tool.
+  - **No rotation:** fixed landscape; Settings hides Rotate screen.
+  - **Battery:** the unit has no charge gauge the Pi can read, so an amber ⚡ Low power
+    marker appears in the header while the Pi reports under-voltage (held for 20 seconds
+    to avoid flicker). Settings gains a Battery tile and System info a Battery line.
+  - **Power off:** the final screen reads "Safe to switch off" and asks for a
+    double-press of the power button.
+  - **Installer:** copies Waveshare's touch overlay (included in `devices/pocketterm35`)
+    and manages a marked block in `config.txt` (I2C, touch overlay, USB host mode for the
+    keyboard). It is safe to re-run; `--device standard` removes the block. The choice is
+    stored in `/etc/netmon/device` and kept by re-installs and `netmon-update`
+    (`netmon-update --device …` switches builds).
+- New **Wi-Fi heat map** (Wi-Fi → Heat map). Walk the site and record a reading at each
+  spot: every network heard is scanned 1, 2, 3 or 5 times and averaged per access point.
+  Positions come from an optional grid chosen on the unit (tap the cell, or follow the
+  snake / row-by-row walk order), or from numbered points placed afterwards. Recorded
+  cells are coloured by signal on the unit; Undo last, re-record a cell, and Resume after
+  a restart are supported. Saving to USB writes the survey JSON to `PiNetMon/surveys/`
+  and an offline **heatmap.html** at the drive root.
+  - **heatmap.html:** set grid rows and columns and the area in metres, add a PNG or JPG
+    floor plan underneath, choose walk order and starting corner, drag points to correct
+    them, and map any network, one network name, one access point or one band. Includes
+    a raw data table with per-point detail, and export as a **PDF report** (summary, heat
+    map with floor plan and legend, raw data and every access point per point), a PNG or a
+    CSV. Everything stays in the browser.
+  - Drives that already hold surveys get a refreshed heatmap.html when inserted, as the
+    AutoTest report reader does.
+  - An example survey and floor plan are in `docs/heatmap-example/`.
+- The Wi-Fi screen's buttons wrap onto two rows in portrait.
+- `sudo netmon --info` reports the device build and, on the PocketTerm35, the keyboard.
+- `python3 -m netmon --window --device pocketterm35` previews the build on a desktop, with
+  the arrow keys as the D-pad, F5 as Start and F6 as Select.
+
+## 1.1 — 30 November 2026
+
+- **Rotate screen** now shows four arrows: hold the unit the way you want it and tap the arrow
+  pointing up, confirm, and the app restarts with that edge at the top. Previously each tap
+  stepped a blind 90° and restarted. Touch calibration is now turned with the picture instead
+  of being cleared, so there is no recalibration after rotating.
+
+- Speed Test and Connectivity show the **public IP and ISP** (provider name and AS number)
+  the link reaches the internet through, as a result card and in the log/RAW view. The
+  Cloudflare engine looks this up from Cloudflare's speed-test metadata (falling back to the
+  IP alone if that is unavailable); Ookla's own report is used for the Ookla engine.
+  Connectivity adds it as a final, informational step that never fails the test.
+
+- Bluetooth gains a **Radar** view (Radar chip beside the adapter chip). Devices are plotted by
+  estimated distance on a log scale (0.3 m centre, rings at 1, 3 and 10 m, 30 m+ at the edge),
+  using an 8-second median of RSSI to steady the jitter. A single radio cannot measure
+  direction, so each device keeps a fixed angle derived from its address; the screen says so.
+  Trackers are diamonds, beacons squares, everything else circles; stale devices are hollow.
+  Tap a blip or a row in the nearest-first list to open its details. The Show filter is shared
+  with the list view, and Labels can be turned off on a busy scan.
+
+- Bluetooth **Find mode** (**Find this device** on a device's detail screen): a large live
+  reading with a pulse that speeds up as the signal strengthens, Warmer/Colder/Steady against
+  the previous few seconds, a Far–Near meter with a resettable peak, and a 60-second graph.
+  While it is open the scanner checks the target device five times a second instead of once.
+
+- New `update.sh` (installed as `netmon-update`): downloads the latest package from
+  thevarietyshow.co.uk/PiNetMon over HTTPS, verifies a published .sha256 when present,
+  unpacks it and runs its `install.sh`, keeping settings and the Ethernet driver choice.
+  `tools/make_package.sh` builds the package and checksums to upload.
+
+- Ping's Chart view is now a bar chart: one bar per reply, newest on the right, lost replies
+  as full-height red bars and latency spikes (over twice the median) in amber.
+
+- AutoTest profiles gain **Check VLAN using**: switch advertisement (LLDP/CDP, default) or
+  tagged traffic for switches such as UniFi that tag without advertising. In tagged mode the
+  expected VLAN passes on matching 802.1Q tags, VLAN 1 also passes on untagged native traffic,
+  and a missing advertisement is reported as skipped instead of unknown.
+
+- Visual redesign. Interface text now uses bundled Barlow Semi Condensed (SIL OFL), sized for
+  legibility on the 3.5-inch panel (13 px minimum); RAW evidence stays in DejaVu Sans Mono.
+- New graphite palette with flat surfaces. Category colours follow the T568B pairs (Link orange,
+  Tests green, Discover blue, Device brown) and appear as a striped "wire" marker in each
+  header and as the fill of each screen's main action.
+- Buttons, cards and fields drop their outlines. Result cards show a tick, cross or warning
+  shape beside pass/fail/warning results, so status no longer relies on colour alone.
+  Shouted card labels are shown in sentence case.
+- Cards/Raw (and Ping's Cards/Raw/Chart) switches are drawn as segmented controls; tapping
+  still steps through the views exactly as before.
+- Main menu uses a side rail of category tabs in landscape and larger two-column tool tiles.
+- Redrew every tool icon on a 24-unit grid. Inline symbols (▶ ■ ↻ ⏏ ⚡ ✓ ✗ and others) are drawn
+  natively, so they no longer depend on font coverage or show as empty boxes.
+- New boot, restart, shutting-down and safe-to-unplug screens; the boot screen still shows
+  the Settings device name. New screensaver: an RJ45 plug trailing its cable around a
+  dimmed clock.
+- No functional changes; all existing tests pass.
+
+- Added profile-selectable Wi-Fi SSID visibility/authentication/connection timing tests using temporary NetworkManager D-Bus connections. Passwords are masked and session-only, excluded from profiles/reports/RAW, and credential-bearing backend errors are withheld. Failed/lost target connections skip later probes; previous connection recovery is checked and reported.
+
+- Added Link → AutoTest with site/outlet/technician details, explicit adapter selection, Quick/Office/Wi-Fi profiles, editable saved expectations, cancellation, Cards/RAW evidence and automatic JSON reports.
+- Added a bundled offline report reader, embedded snapshots, JSON import/download and browser printing. Supported USB insertion and report exports refresh reportreader.html. Added local report browsing/copying and coordinated report/capture mount/eject operations.
+- Added tagged-VLAN observations to AutoTest and Port Info separately from advertised native/PVID information. QinQ inner/outer IDs and Linux-stripped tag metadata are deduplicated per frame.
+
+- Fixed duplicate/late ping reply accounting, repaired late-reply history markers and handled ICMP sequence rollover.
+- Prevented same-second captures overwriting each other; capture files are created exclusively. Both tcpdump processes are cleaned up after write/startup failures, and pre-cancelled captures do not launch tools.
+- Strengthened config saves with unique temporary files, file/directory fsync and relative-path support; sudden power removal still carries storage risk.
+- Made standalone regression scripts discoverable through isolated subprocesses; live lab tests are explicitly skipped when unavailable. Added portable Linux cooked-v2 packet fixtures and updated the legacy menu assertion.
+
+- Added a third Ping view after Cards and RAW: an expanded chart with packet loss, average/last RTT, live status and Start/Stop controls, retaining the current job and RAW page.
+
+- Added Settings → Device name, saved in configuration and shown beneath PiNetMon on both boot paths; blank restores the original tagline.
+- Documented the limits of sudden-power-loss protection and the persistence tradeoff of a RAM overlay.
 
 - Renamed the main documentation to README.md and expanded it into an illustrated GitHub installation and user guide with relative screenshot links.
 

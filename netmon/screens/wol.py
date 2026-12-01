@@ -3,6 +3,7 @@ import pygame
 
 from .. import netutil
 from .. import theme as T
+from ..theme import P
 from ..tools import wol as W
 from ..widgets import Button, ListView, LogView, ellipsize
 from .base import Screen
@@ -29,25 +30,25 @@ class WolScreen(Screen):
         self.port = 9
         self.job = None
         self.idx = 0
-        bw = 96
-        self.b_mac = self.add(Button((m, y, W - 3 * m - bw, 36), "", self.edit_mac, style="field",
+        bw = P(96)
+        self.b_mac = self.add(Button((m, y, W - 3 * m - bw, P(36)), "", self.edit_mac, style="field",
                                      align="left", font_size=15))
-        self.b_go = self.add(Button((W - m - bw, y, bw, 36), "⚡ Wake", self.wake, style="primary",
+        self.b_go = self.add(Button((W - m - bw, y, bw, P(36)), "⚡ Wake", self.wake, style="primary",
                                     font_size=16))
-        y += 36 + m
+        y += P(36) + m
         cw = (W - 4 * m) // 3
-        self.b_iface = self.add(Button((m, y, cw, 30), "", self.cycle_iface, style="chip", font_size=13))
-        self.b_dest = self.add(Button((2 * m + cw, y, cw, 30), "", self.cycle_dest, style="chip",
+        self.b_iface = self.add(Button((m, y, cw, P(30)), "", self.cycle_iface, style="chip", font_size=13))
+        self.b_dest = self.add(Button((2 * m + cw, y, cw, P(30)), "", self.cycle_dest, style="chip",
                                       font_size=13))
-        self.b_port = self.add(Button((3 * m + 2 * cw, y, W - 4 * m - 2 * cw, 30), "", self.cycle_port,
+        self.b_port = self.add(Button((3 * m + 2 * cw, y, W - 4 * m - 2 * cw, P(30)), "", self.cycle_port,
                                       style="chip", font_size=13))
-        y += 30 + m
-        self.b_ip = self.add(Button((m, y, W - 2 * m, 30), "", self.edit_ip, style="field",
+        y += P(30) + m
+        self.b_ip = self.add(Button((m, y, W - 2 * m, P(30)), "", self.edit_ip, style="field",
                                     align="left", font_size=13))
-        y += 30 + m
+        y += P(30) + m
         rest = self.H - y - m
         lh = rest * (55 if not self.portrait else 50) // 100
-        self.list = self.add(ListView((m, y, W - 2 * m, lh - m), 32, self.render_row, self.pick,
+        self.list = self.add(ListView((m, y, W - 2 * m, lh - m), P(32), self.render_row, self.pick,
                                       "Woken machines are remembered here"))
         y += lh
         self.log = self.add(LogView((m, y, W - 2 * m, self.H - y - m), size=12, cont_indent=2))
@@ -115,12 +116,12 @@ class WolScreen(Screen):
         self.refresh()
 
     def render_row(self, s, r, t, pressed):
-        pygame.draw.rect(s, T.PANEL2 if pressed else T.PANEL, r, border_radius=5)
+        pygame.draw.rect(s, T.PANEL2 if pressed else T.PANEL, r, border_radius=P(5))
         f1, f2 = T.font(13, True), T.font(11)
         title = t.get("name") or t["mac"]
-        clipped_text(s,f1,title,(r.x+8,r.y+8),T.FG,r.w*0.5)
+        clipped_text(s,f1,title,(r.x+P(8),r.y+P(8)),T.FG,r.w*0.5)
         sub = t["mac"] + (f" · {t['ip']}" if t.get("ip") else "")
-        clipped_text(s,f2,sub,(r.right-8,r.centery),T.DIM,r.w*0.48,anchor="midright")
+        clipped_text(s,f2,sub,(r.right-P(8),r.centery),T.DIM,r.w*0.48,anchor="midright")
 
     def wake(self):
         if self.job is not None and self.job.running:

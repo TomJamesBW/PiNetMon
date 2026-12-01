@@ -7,6 +7,7 @@ import pygame
 
 from .. import netutil
 from .. import theme as T
+from ..theme import P
 from ..tools.portinfo import PortScan
 from ..widgets import Button, LogView, ellipsize, text
 from .base import Screen
@@ -26,16 +27,16 @@ class PortInfoScreen(ResultViews, Screen):
         self.last_build = 0
         pref = self.cfg.get("port_listen_seconds")
         self.dur_i = DURATIONS.index(pref) if pref in DURATIONS else 0
-        bw = 92
-        self.btn_go = self.add(Button((W - m - bw, y, bw, 34), "↻ Rescan", self.rescan,
+        bw = P(92)
+        self.btn_go = self.add(Button((W - m - bw, y, bw, P(34)), "↻ Rescan", self.rescan,
                                       style="primary", font_size=15))
-        self.btn_dur = self.add(Button((W - 2 * m - bw - 74, y, 74, 34), "", self.cycle_dur,
+        self.btn_dur = self.add(Button((W - 2 * m - bw - P(74), y, P(74), P(34)), "", self.cycle_dur,
                                        style="chip", font_size=13))
-        self.btn_blink = self.add(Button((m, y, 68, 34), "Blink", self.blink,
+        self.btn_blink = self.add(Button((m, y, P(68), P(34)), "Blink", self.blink,
                                          style="chip", font_size=14))
-        y += 34 + m
-        self.status_r = pygame.Rect(m, y, W - 2 * m, 32)
-        y += 32 + m
+        y += P(34) + m
+        self.status_r = pygame.Rect(m, y, W - 2 * m, P(32))
+        y += P(32) + m
         # Result cards now carry the summary; avoid repeating it above the viewport.
         self.sum_r = pygame.Rect(m,y,W-2*m,0)
         self.log = self.add(LogView((m, y, W - 2 * m, self.H - y - m), size=12, cont_indent=17))
@@ -94,24 +95,24 @@ class PortInfoScreen(ResultViews, Screen):
                 l1 = f"Listening {el}/{sc.duration}s"
                 col = T.ACCENT
                 frac = min(1.0, sn.elapsed() / sc.duration)
-                pygame.draw.rect(s, T.PANEL, (sr.x, sr.bottom - 2, sr.w, 3))
-                pygame.draw.rect(s, T.ACCENT, (sr.x, sr.bottom - 2, int(sr.w * frac), 3))
+                pygame.draw.rect(s, T.PANEL, (sr.x, sr.bottom - P(2), sr.w, P(3)))
+                pygame.draw.rect(s, T.ACCENT, (sr.x, sr.bottom - P(2), int(sr.w * frac), P(3)))
             else:
                 l1, col = "Scan complete", T.GOOD
-            text(s, l1, (sr.x + 2, sr.y + 1), 13, col, True, max_w=sr.w)
+            text(s, l1, (sr.x + P(2), sr.y + P(1)), 13, col, True, max_w=sr.w)
             flags = [("LLDP", bool(sn.lldp or any(n["via"] == "LLDP" for n in (sc.lldpd or [])))),
                      ("CDP", bool(sn.cdp or any("CDP" in n["via"] for n in (sc.lldpd or [])))),
                      ("STP", bool(sn.stp))]
-            x = sr.x + 2
+            x = sr.x + P(2)
             for name, ok in flags:
-                r = text(s, ("✓" if ok else "·") + name, (x, sr.y + 16), 11,
+                r = text(s, ("✓" if ok else "·") + name, (x, sr.y + P(16)), 11,
                          T.GOOD if ok else T.DIM, True)
-                x = r.right + 8
+                x = r.right + P(8)
         if self.sum_r.h == 0:
             return
         # summary card
         r = self.sum_r
-        pygame.draw.rect(s, T.PANEL, r, border_radius=6)
+        pygame.draw.rect(s, T.PANEL, r, border_radius=P(6))
         if not sc:
             return
         sm = sc.summary()
@@ -149,11 +150,11 @@ class PortInfoScreen(ResultViews, Screen):
             rows[0] = ("Switch", f"{sw}  ({sm['mgmt']})", T.FG)
         f_lab = T.font(12, True)
         f_val = T.font(13, True)
-        y = r.y + 5
+        y = r.y + P(5)
         for lab, val, col in rows:
-            s.blit(f_lab.render(lab, True, T.DIM), (r.x + 8, y + 1))
-            clipped_text(s,f_val,val,(r.x+68,y),col,r.w-76)
-            y += 17
+            s.blit(f_lab.render(lab, True, T.DIM), (r.x + P(8), y + P(1)))
+            clipped_text(s,f_val,val,(r.x+P(68),y),col,r.w-P(76))
+            y += P(17)
 
     def draw_wifi_summary(self, s, r, sc, li):
         lk = sc.wifi
@@ -172,8 +173,8 @@ class PortInfoScreen(ResultViews, Screen):
             rows = [("Wi-Fi", "reading link…" if not sc.sections else "not associated", T.DIM),
                     ("AP", "–", T.DIM), ("Channel", "–", T.DIM), ("IP", ip, T.FG)]
         f_lab, f_val = T.font(12, True), T.font(13, True)
-        y = r.y + 5
+        y = r.y + P(5)
         for lab, val, col in rows:
-            s.blit(f_lab.render(lab, True, T.DIM), (r.x + 8, y + 1))
-            clipped_text(s,f_val,val,(r.x+68,y),col,r.w-76)
-            y += 17
+            s.blit(f_lab.render(lab, True, T.DIM), (r.x + P(8), y + P(1)))
+            clipped_text(s,f_val,val,(r.x+P(68),y),col,r.w-P(76))
+            y += P(17)

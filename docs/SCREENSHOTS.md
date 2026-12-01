@@ -11,7 +11,34 @@ experimental and uses only the Pi 4 internal Ethernet port, not USB adapters.
 All names, addresses, measurements and cable faults shown are **simulated sample data**.
 Screenshots demonstrate the UI and do not certify physical hardware accuracy.
 
+## Device name
+
+Open **Device → Settings → Device name** to enter a name for the unit. It appears
+beneath PiNetMon on the next boot or app restart. Clear the entry and tap OK to
+restore the original tagline.
+
+![Named boot screen](screenshots/00-boot-named-landscape.png)
+
+## AutoTest
+
+**Link → AutoTest** provides site/outlet entry, adapter selection, saved test profiles and
+automatic JSON reports. The USB reader opens those reports offline on another computer.
+Advertised native/PVID and observed tagged VLANs are separate results.
+
+![AutoTest setup](screenshots/41-autotest-setup.png)
+![AutoTest results](screenshots/42-autotest-results.png)
+![Profile editor](screenshots/43-autotest-profile.png)
+![Wi-Fi SSID and session password](screenshots/44-autotest-wifi.png)
+
+[Sample offline report reader](report-examples/reportreader.html) ·
+[Full AutoTest instructions](../README.md#autotest-and-portable-reports)
+
 ## Common controls
+
+Ping also offers a third **Chart** view after Cards and RAW. It shows loss, average/last
+response time and an expanded history, while retaining the running ping and Stop control.
+
+![Ping full-screen chart](screenshots/04b-ping-chart.png)
 
 Every screen shares the same layout:
 
@@ -593,3 +620,35 @@ behind these views.
 Use the symbol key layer for punctuation and filters, then OK to apply or Back to cancel.
 Bluetooth detail shows advertised data and signal history; any distance is a rough
 radio-based estimate and is separate from copper cable diagnostics.
+
+## Wi-Fi heat map
+
+Wi-Fi → **Heat map**: set up a survey, record a reading at each spot (by grid cell or in
+walk order), then save to USB. heatmap.html on the drive shows the coverage over a floor
+plan, with the raw readings below.
+
+![Heat map setup](screenshots/48-heatmap-setup.png)
+![Grid survey in progress](screenshots/49-heatmap-survey-grid.png)
+![Numbered points](screenshots/50-heatmap-survey-points.png)
+![heatmap.html with a floor plan](screenshots/51-heatmap-viewer.png)
+
+## Waveshare PocketTerm35 build
+
+The `--device pocketterm35` build on its 640 × 480 panel. Fonts and spacing are drawn
+natively at 4∕3 scale, so pages hold more (DNS Compare shows three rows of cards). The full
+set is in `screenshots/pocketterm35/`; regenerate it with
+`python3 tools/make_screenshots.py docs/screenshots/pocketterm35 --size 640x480`.
+
+![D-pad focus on the main menu](screenshots/pocketterm35/45-dpad-focus.png)
+![Port Info](screenshots/pocketterm35/02-port-info.png)
+![DNS Compare](screenshots/pocketterm35/07-dns-compare.png)
+![Ping chart](screenshots/pocketterm35/04b-ping-chart.png)
+![Heat map survey](screenshots/pocketterm35/49-heatmap-survey-grid.png)
+![Text entry with the built-in keyboard](screenshots/pocketterm35/27-keyboard.png)
+![Low power marker](screenshots/pocketterm35/46-low-power.png)
+![Settings with the Battery tile](screenshots/pocketterm35/47-settings-low-power.png)
+![Safe to switch off](screenshots/pocketterm35/00-shutdown-pocketterm35.png)
+
+The D-pad moves the white focus ring. Start, A or X presses; Select, B or Y goes back; L
+and R scroll or turn pages. Settings shows a Battery tile in place of Calibrate touch and
+Rotate screen. The amber marker appears while the Pi reports under-voltage.

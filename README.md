@@ -7,13 +7,14 @@ switch-port identification, connectivity checks, scans, packet capture, wireless
 and experimental copper-cable diagnostics. It starts at boot, runs without a desktop,
 and draws directly to the LCD framebuffer.
 
-**Version 1.0** · **Raspberry Pi 3 minimum** · **Raspberry Pi 4 recommended**
+**Version 1.2** · **Raspberry Pi 3 minimum** · **Raspberry Pi 4 recommended** ·
+**[Waveshare PocketTerm35 build](#waveshare-pocketterm35)**
 
 [Installation](#installation) · [User guide](#navigation-and-controls) ·
 [PDF guide](PiNetMon-Installation-and-User-Guide.pdf) ·
 [Screen gallery](docs/SCREENSHOTS.md) · [Release history](CHANGELOG.md)
 
-![PiNetMon Link tab in landscape, using the pastel magenta theme](docs/screenshots/01-menu.png)
+![PiNetMon Link tab in landscape, using the orange Link category](docs/screenshots/01-menu.png)
 
 > **Cable Test is experimental and uses only the Raspberry Pi 4 internal Ethernet port.**
 > It does not work through USB Ethernet adapters or the Pi 3 Ethernet port. Hardware
@@ -27,8 +28,10 @@ show the interface and available modes, rather than evidence of hardware accurac
 - [Hardware and requirements](#hardware-and-requirements)
 - [Tools at a glance](#tools-at-a-glance)
 - [Installation](#installation)
+- [Waveshare PocketTerm35](#waveshare-pocketterm35)
 - [Navigation and controls](#navigation-and-controls)
 - [Menu tabs](#menu-tabs)
+- [AutoTest and portable reports](#autotest-and-portable-reports)
 - [Cable Test](#cable-test)
 - [Graphical and RAW views](#graphical-and-raw-views)
 - [Paged results and full text](#paged-results-and-full-text)
@@ -47,6 +50,7 @@ show the interface and available modes, rather than evidence of hardware accurac
 | **Minimum platform** | Raspberry Pi 3. Expect hardware-dependent features, including Cable Test, to be unavailable. |
 | **Recommended platform** | Raspberry Pi 4. Cable Test is restricted to its internal Broadcom Ethernet port. |
 | **Display and touch** | A supported 3.5-inch SPI touchscreen, such as Waveshare 3.5 (A) / ILI9486 with XPT2046 touch; 320 × 480 native pixels. Other controllers need their matching driver/overlay. |
+| **Handheld option** | **Waveshare PocketTerm35** with a Raspberry Pi 4B: 640 × 480 IPS touchscreen, built-in keyboard and D-pad, battery. Installed with `--device pocketterm35`; see [Waveshare PocketTerm35](#waveshare-pocketterm35). |
 | **Operating system** | Raspberry Pi OS Lite, Bookworm or Trixie, 32- or 64-bit. No desktop is required. |
 | **Installation essentials** | MicroSD card, suitable Pi power supply, Ethernet cable and a computer for flashing/transferring files. Internet access is needed to install dependencies. |
 | **Optional adapters** | USB Ethernet, Wi-Fi and Bluetooth for additional interfaces or radio capabilities. USB Ethernet does not enable Cable Test. |
@@ -55,7 +59,7 @@ show the interface and available modes, rather than evidence of hardware accurac
 
 New installations use **480 × 320 landscape**, compact controls and paged results.
 Saved portrait layouts and explicit rotation angles are preserved. Changing orientation
-in Settings restarts the app and prompts for touch calibration.
+in Settings restarts the app and keeps the touch calibration.
 
 The visible product is **PiNetMon**. Backend names remain `netmon`, including the command,
 service, Python package, `/opt/netmon` installation and `/etc/netmon` configuration.
@@ -64,23 +68,24 @@ service, Python package, `/opt/netmon` installation and `/etc/netmon` configurat
 
 | Tab | Tool | Purpose |
 |---|---|---|
-| Link · pastel magenta | [Port Info](#port-info) | Switch, port, VLAN, PoE and link details; [Blink](#blink-port) helps locate the activity LED. |
+| Link · orange | [AutoTest](#autotest-and-portable-reports) | Adapter-specific checks, saved profiles and offline JSON/HTML reports. |
+| Link | [Port Info](#port-info) | Switch, port, advertised and observed tagged VLANs, PoE and link details; [Blink](#blink-port) locates the activity LED. |
 | Link | [Cable Test](#cable-test) | Experimental four-pair Broadcom diagnostics and reflection-distance estimates on the Pi 4 internal port. |
 | Link | [DHCP Test](#dhcp-test) | Inspect offers, compare servers and optionally complete DORA. |
 | Link | [Duplicate IP](#duplicate-ip) | Observe ARP responders for possible local IPv4 conflicts. |
 | Link | [Connectivity](#connectivity) | Check gateway, DNS, TCP 443 and HTTPS in stages. |
-| Tests · pastel orange | [Ping](#ping) | Latency, packet loss and RTT history. |
+| Tests · green | [Ping](#ping) | Latency, packet loss and RTT history. |
 | Tests | [Traceroute](#traceroute) | ICMP, UDP or TCP path tracing. |
 | Tests | [DNS Lookup](#dns-lookup) | Query record types, compare resolvers and inspect DNS-over-HTTPS evidence. |
 | Tests | [Speed Test](#speed-test) | Internet throughput and LAN iperf3 client/server modes. |
 | Tests | [MTU / Path MTU](#mtu-and-path-mtu) | IPv4 no-fragment probes up to the local interface MTU. |
-| Discover · pastel cyan | [Network Scan](#network-scan) | Device discovery, names, vendors and service hints. |
+| Discover · blue | [Network Scan](#network-scan) | Device discovery, names, vendors and service hints. |
 | Discover | [Port Scan](#port-scan) | TCP services, banners and TLS certificate details. |
 | Discover | [Capture](#packet-capture) | Capture to USB and inspect saved traffic. |
 | Discover | [Wake-on-LAN](#wake-on-lan) | Send magic packets and optionally wait for the host to answer. |
-| Discover | [Wi-Fi](#wi-fi) | Survey, channel analysis, connection management and link statistics. |
-| Discover | [Bluetooth](#bluetooth) | BLE/classic discovery, beacon decoding and signal history. |
-| Device · pastel green | [Interfaces](#interfaces-and-ip-settings) | Select adapters and configure DHCP or static addressing. |
+| Discover | [Wi-Fi](#wi-fi) | Survey, channel analysis, connection management, link statistics and the [Wi-Fi heat map](#wi-fi-heat-map). |
+| Discover | [Bluetooth](#bluetooth) | BLE/classic discovery, beacon decoding, signal history, a distance radar and Find mode. |
+| Device · brown | [Interfaces](#interfaces-and-ip-settings) | Select adapters and configure DHCP or static addressing. |
 | Device | [Settings](#settings-and-system-info) | Display, calibration, preferences, system information and power. |
 
 ## Installation
@@ -112,7 +117,7 @@ Pi 4 internal (onboard) Ethernet port; USB Ethernet adapters cannot use this bac
 New installs default to **landscape (480 × 320)** with compact controls and paged results.
 `rotation: "landscape"` chooses the right quarter turn from the native panel dimensions.
 Saved portrait or explicit-angle choices are preserved. Settings → Rotate screen changes
-the orientation and asks you to recalibrate touch. Both orientations support every menu tab.
+the orientation without needing to recalibrate touch (see [Rotate screen](#rotate-screen)). Both orientations support every menu tab.
 The `--piscreen` option retains the panel's native overlay; the app handles orientation.
 
 Copy the complete project folder to the Pi, then run the installer from that folder.
@@ -168,6 +173,148 @@ Driver coverage does not imply full line rate on the Pi's USB bus.
 Choosing Standard later removes only PiNetMon's managed preload list and does not unload
 working interfaces. Normal kernel hotplug detection remains available in either profile.
 
+### Updating
+
+Once installed, update over the network with:
+
+```bash
+sudo netmon-update
+```
+
+(or `sudo ./update.sh` from a copy of the project). It downloads the latest package from
+`https://thevarietyshow.co.uk/PiNetMon/`, checks it, unpacks it to a temporary folder and runs
+that package's `install.sh`. Settings in `/etc/netmon` and your Standard/Extended Ethernet
+driver choice are kept. If the installed app already matches the package, nothing is changed;
+add `--force` to reinstall anyway, `--drivers standard|extended` to change the driver choice,
+`--device standard|pocketterm35` to change the device build, or `--url <https://…tar.gz>` to
+install a specific package. The device build chosen at install time is kept automatically.
+
+The updater uses `PiNetMon-latest.tar.gz` when it exists, otherwise the highest-versioned
+`PiNetMon*.tar.gz` linked from the folder's listing. When a `<package>.sha256` file is published
+beside the package, the download must match it. It only downloads over HTTPS and refuses
+archives with paths outside the package folder.
+
+To publish an update, run `./tools/make_package.sh` on your computer. It writes
+`dist/PiNetMon-<version>.tar.gz`, `dist/PiNetMon-latest.tar.gz` and a `.sha256` for each;
+upload all four to the folder above.
+
+## Waveshare PocketTerm35
+
+![PocketTerm35 build: main menu with D-pad focus](docs/screenshots/pocketterm35/45-dpad-focus.png)
+
+`--device pocketterm35` installs a build of PiNetMon for the
+[Waveshare PocketTerm35](https://www.waveshare.com/pocketterm35.htm) handheld with a
+**Raspberry Pi 4B** inside. Every tool works the same; the differences are the screen,
+the controls and power.
+
+| | Standard build | PocketTerm35 build |
+|---|---|---|
+| **Screen** | 3.5-inch SPI panel, 480 × 320 | 3.5-inch IPS panel over HDMI, **640 × 480** |
+| **Drawing** | Native size | Every font and spacing drawn natively at 4∕3 scale: sharper text, the same physical size, more room for results |
+| **Touch** | Resistive; 5-point calibration; hold 6 s to recalibrate | Capacitive (Goodix GT911); no calibration needed |
+| **Rotation** | Settings → Rotate screen | Fixed landscape; Rotate screen is not offered |
+| **Input** | Touch and the on-screen keyboard | Touch, the built-in keyboard and the D-pad |
+| **Power** | Unplug after "Safe to unplug" | Double-press the power button after "Safe to switch off" |
+| **Battery** | — | "Low power" warning; charge level on the unit's LEDs |
+| **Supported Pi** | Pi 3 or later | **Pi 4B only** |
+
+### Install on a PocketTerm35
+
+1. Flash **Raspberry Pi OS Lite** (Bookworm or Trixie) as for any Pi, then copy the
+   project folder across and run:
+
+   ```bash
+   sudo ./install.sh --device pocketterm35
+   sudo reboot
+   ```
+
+2. The installer copies Waveshare's touch overlay (`waveshare-35dpi-4b.dtbo`, included in
+   `devices/pocketterm35/`) into the boot partition and adds a managed block to
+   `config.txt`:
+
+   ```
+   # >>> PiNetMon PocketTerm35 (managed by install.sh)
+   [all]
+   dtparam=i2c_arm=on
+   dtoverlay=waveshare-35dpi-4b
+   dtoverlay=dwc2,dr_mode=host
+   # <<< PiNetMon PocketTerm35
+   ```
+
+   `dwc2,dr_mode=host` switches the Pi 4's USB-C port to host mode, which the built-in
+   keyboard uses. The original `config.txt` is saved once as `config.txt.netmon.bak`.
+   Running the installer again replaces the block rather than adding a second one, and
+   `--device standard` removes it.
+3. The choice is recorded in `/etc/netmon/device`. Re-running `install.sh` without
+   `--device`, and `netmon-update`, keep it.
+
+`--piscreen` cannot be combined with `--device pocketterm35`. The installer stops on a
+Pi other than a Pi 4B.
+
+### Keyboard and D-pad
+
+The keyboard and gaming buttons are read directly, so they work on every screen without a
+desktop. The stock PocketTerm35 keyboard firmware sends A, B, X, Y, L and R as ordinary
+letters, so they act as buttons only when no text box is open.
+
+| Control | Action |
+|---|---|
+| **D-pad** / arrow keys | Move the white focus ring between buttons, tiles, list rows and result cards |
+| **Start**, **A**, **X**, Enter, Space | Press the focused control |
+| **Select**, **B**, **Y**, Esc, Backspace | Back (closes a full-text popup first) |
+| **L** / **R**, PgUp / PgDn | Scroll the list or log, or turn result pages |
+| Any key | Wakes the screensaver |
+
+The first D-pad press only shows where the focus is; the next one moves it. Touching the
+screen hides the ring again. Lists scroll to keep the focused row in view, and pressing
+down past the last card on a page moves on to the next page.
+
+**Typing.** Tapping or pressing a field opens a large text box instead of the on-screen
+keyboard. Type on the keyboard; **Start** or **Enter** saves, **Select** or **Esc**
+cancels, **Backspace** deletes and **Del** clears. Shift and Caps Lock work as normal.
+Passwords are hidden as you type.
+
+The brightness (Fn + − / =), volume (Fn + E / R / W) and screen-off (Fn + C) shortcuts are
+handled by the keyboard itself and keep working as usual.
+
+![Text entry with the built-in keyboard](docs/screenshots/pocketterm35/27-keyboard.png)
+
+### Battery and power
+
+The PocketTerm35's battery board has no charge gauge the Pi can read; the **four LEDs**
+beside the screen show the charge level. PiNetMon watches the Pi's own **under-voltage**
+flag instead: when the battery is nearly flat it can no longer hold the 5 V supply, and an
+amber **⚡ Low power** marker appears in the header of every screen. It stays for 20
+seconds after the last low reading so it does not flicker. A weak USB-C charger raises the
+same warning.
+
+![Low power marker](docs/screenshots/pocketterm35/46-low-power.png)
+
+Settings shows a **Battery** tile in place of Calibrate touch and Rotate screen. It reads
+*OK · see the battery LEDs*, *low - charge the battery*, or *OK · was low earlier*. Tap it
+for System info, which repeats the reading.
+
+To switch off, use Settings → **Shut down**, wait for **Safe to switch off**, then
+**double-press the power button**. A short press turns the unit back on.
+
+![Safe to switch off](docs/screenshots/pocketterm35/00-shutdown-pocketterm35.png)
+
+### PocketTerm35 troubleshooting
+
+- **Blank screen after install:** check that the HDMI ribbon is seated and that
+  `sudo netmon --info` lists a 640 × 480 framebuffer (normally `/dev/fb0`). If the panel
+  comes up in another mode, PiNetMon still draws at that size, scaled to fit; forcing the
+  mode with `video=HDMI-A-1:640x480@60` in `/boot/firmware/cmdline.txt` fixes it.
+- **No touch:** `sudo netmon --info` should show a Goodix touch device. If it does not,
+  check that the `config.txt` block is present and that nothing else uses GPIO 2, 3 or 4.
+  If touch works but lands in the wrong place, stop the service and run
+  `sudo netmon --calibrate` once.
+- **No keyboard:** `sudo netmon --info` lists the keyboard (`My Custom Pico Keyboard`).
+  If it is missing, check the `dtoverlay=dwc2,dr_mode=host` line and reboot.
+- **No battery reading:** expected; see [Battery and power](#battery-and-power).
+
+---
+
 ## Navigation and controls
 
 Every screen shares the same layout:
@@ -188,14 +335,17 @@ Every screen shares the same layout:
   **■ Stop** while the tool is running.
 - **Result cards and RAW:** use Previous / Next to jump between pages without continuous redraws. Native device lists and some plain logs still support dragging.
 - **Clipped text:** tap a label/value ending in an ellipsis to open its full text. Close preserves the test and page; Edit/Open/Details accesses the original action.
-- **Hold anywhere for 6 seconds** to recalibrate the touchscreen.
+- **Hold anywhere for 6 seconds** to recalibrate the touchscreen (standard build).
+- **PocketTerm35:** the D-pad and keyboard work everywhere; see [Keyboard and D-pad](#keyboard-and-d-pad).
 
 ---
 
 ## Menu tabs
 
-Eighteen tools are grouped into four fixed pages. Tap **Link** (pastel magenta),
-**Tests** (pastel orange), **Discover** (pastel cyan) or **Device** (pastel green).
+Eighteen tools are grouped into four fixed pages. Tap **Link** (orange),
+**Tests** (green), **Discover** (blue) or **Device** (brown) in the side rail (top row in
+portrait). The colours follow the T568B pair colours and carry through to each tool's header
+marker and main action button.
 Every tab fits on one screen. Tap a tool tile to open it; Back returns to the same tab.
 
 ![Tests tab](docs/screenshots/01b-menu-tests.png)
@@ -203,6 +353,147 @@ Every tab fits on one screen. Tap a tool tile to open it; Back returns to the sa
 ![Device tab](docs/screenshots/01d-menu-device.png)
 
 ---
+
+## AutoTest and portable reports
+
+Open **Link → AutoTest**. AutoTest runs bounded IPv4 checks on one adapter. Quick and
+Office profiles inspect the current connection. Selecting **Wi-Fi connection** explicitly
+switches the selected Wi-Fi adapter to the requested SSID for testing, then attempts and
+checks restoration of the previous connection. AutoTest does not run cable tests or change VLANs.
+
+![AutoTest setup](docs/screenshots/41-autotest-setup.png)
+
+1. Enter the **Site** and **Outlet / location**. Site is required; outlet is optional.
+   Technician and short job notes are optional. Settings' device name is included.
+2. Choose **Test adapter**. Auto resolves the currently selected normal interface when you
+   start; that specific adapter is retained for the whole run.
+3. Choose **Test profile**:
+   - **Quick connection:** link, current addressing, gateway ICMP, DNS, TCP service and HTTPS.
+   - **Office network:** Quick plus passive switch/VLAN discovery, DHCP DISCOVER,
+     short gateway stability testing and NIC counter changes.
+   - **Wi-Fi connection:** selected SSID visibility, authentication/association and time
+     to connect, then Quick checks, association details, stability and counter changes.
+4. Tap **Profile** to edit a copy of a built-in profile. Choose checks and expectations:
+   minimum link speed, IPv4 subnet, gateway, DNS override, expected VLAN, DNS/service
+   hostname, optional internal DNS name, TCP port, discovery window (3–65 s) and ping count.
+   Built-in profiles remain available; named custom profiles persist in configuration.
+5. Choose **Reports / storage**: on device or a detected USB partition, then **Run AutoTest**.
+   Labels, profile and destination remain selected for the next outlet.
+
+### Wi-Fi SSID and password testing
+
+Choosing the Wi-Fi profile opens its editor. Select **Wi-Fi SSID** to scan and choose a
+network, or enter a hidden SSID manually. Choose the Wi-Fi adapter when more than one is
+available. Select the security mode and enter the masked **Wi-Fi password (RAM only)**.
+Wi-Fi connection can also be enabled as a check in a custom profile; it always runs first.
+
+![Wi-Fi profile and session password](docs/screenshots/44-autotest-wifi.png)
+
+SSID and security mode are saved with the profile. The password stays in memory for the
+current PiNetMon session and must be entered again after an app restart. It is excluded
+from configuration, saved network profiles, JSON, embedded HTML and RAW output. Cancelling
+the profile editor discards newly entered credentials.
+
+The test supports **Open**, **WPA2/WPA3 Personal** and **WPA3 Personal** through a
+NetworkManager-managed adapter; actual security support depends on the radio/firmware.
+Enterprise/802.1X, WEP and OWE connection testing are not implemented here. Existing
+passive Wi-Fi link checks remain available without a connection test.
+
+Reports separate SSID visibility/freshness, association/authentication, connection time
+and IPv4 configuration. BSSID, signal, channel and safe state/reason codes are included.
+An authentication failure is not labelled proof of a wrong password: RF, AP policy and
+unsupported security can cause similar failures. If the requested SSID never becomes ready
+or is lost, later connectivity probes are skipped instead of testing a prior network.
+
+The temporary connection is removed after testing. Restoration failures produce a
+**Wi-Fi recovery** warning; an intervening manual connection change is preserved.
+NetworkManager's volatile/client-bound connection API prevents the temporary profile
+from being saved to disk. No existing network profile is edited.
+
+![AutoTest results](docs/screenshots/42-autotest-results.png)
+![Custom AutoTest profile](docs/screenshots/43-autotest-profile.png)
+
+**Cards / RAW** retain the same test and page positions. Tap cards for complete details,
+expected values and available evidence. Stop or Back cancels remaining probes; a partial
+report is still saved and explicitly marked **Cancelled**. Unknown/skipped checks cannot
+produce an all-pass result by themselves.
+After a completed test, **Next outlet** keeps the site/profile/storage and prompts for a
+new outlet, clearing outlet-specific notes.
+
+**VLANs are separate observations:** **Advertised VLAN** shows LLDP/CDP native/PVID information.
+**Tagged VLANs observed** shows IDs from passive 802.1Q traffic, including QinQ tags and
+Linux capture metadata when the NIC strips a tag. Tagged traffic does not require CDP.
+No tags observed during the window is inconclusive, and a tagged ID does not prove the
+port permits the Pi to transmit on that VLAN. Port Info also has a tagged-VLAN card.
+
+**Check VLAN using** (in Profile) chooses how the expected VLAN is judged. **Switch
+advertisement** (the default) compares it with the LLDP/CDP native/PVID. **Tagged traffic**
+suits switches such as UniFi that tag VLANs without advertising them: the expected VLAN
+passes when 802.1Q frames for it are seen, and VLAN 1 also passes on untagged (native)
+traffic. A missing advertisement is then shown as skipped rather than unknown. An expected
+VLAN that is not seen is a warning, because an access port carries its VLAN untagged and a
+quiet VLAN may send nothing during the window.
+
+DNS uses the selected source address **and** Linux device binding; TCP and HTTPS are also
+bound to the selected adapter. Gateway checks never fall back to another adapter's route.
+HTTP error statuses still establish an HTTPS response; they do not prove application
+health. ICMP silence, missing advertisements and unsupported counters remain inconclusive.
+The clock sync flag is audited locally; this does not itself test an NTP server.
+
+### Saving and recovering reports
+
+Finished runs automatically save versioned JSON plus **reportreader.html**. UTC start/end
+times, the Pi timezone, independent elapsed duration and clock-synchronisation state are
+recorded automatically. Unsynchronised/unknown clocks are labelled **Time unverified**.
+
+Local reports are stored beneath **/var/lib/netmon/report-library/**, falling back to
+**~/.local/share/netmon/report-library/** when the system location is not writable.
+A 100 MB limit stops new local saves rather than deleting old records. Use **Reports /
+storage → Browse saved reports**, open a record, then **Save / copy report** to copy it to USB.
+
+If saving fails, choose **Save / copy report** to retry locally or to another USB drive.
+**Technician / notes → Last AutoTest** also reopens the last retained result. Unsaved results
+in memory do not survive a power cut. A reader-refresh failure leaves the saved JSON intact.
+Saves use temporary files, fsync and atomic replacement.
+
+### Read the USB stick on another computer
+
+~~~text
+USB root/
+  reportreader.html
+  PiNetMon/
+    reports/
+      <UTC-time>_<site>_<outlet>_<unique-id>.json
+~~~
+
+PiNetMon automatically installs/refreshes the reader when a supported USB partition is
+inserted, and refreshes it after each report export. The reader embeds the stick's current
+reports, so **double-click reportreader.html** to browse them without internet, browser
+file-access changes, dependencies or a local server.
+
+It supports site/outlet/device search, status filtering, diagnostic evidence, JSON
+import/download, and **Print / Save PDF** through the laptop browser. **Open JSON files**
+or **Open reports folder** loads reports added manually after the embedded snapshot.
+No reports are uploaded. JSON records are editable evidence, not signed certificates.
+
+The embedded snapshot is capped at 500 reports / 25 MB, with a visible notice at the limit.
+Original JSON files remain untouched; more can be imported in batches. Invalid,
+unsupported or oversized (>2 MB) files are reported rather than silently displayed.
+
+Use **AutoTest → Eject** before removing the stick. It waits for report operations and
+suppresses automatic remounts until the drive is removed. Packet capture mount/eject
+operations share the same storage lock; the watcher leaves a capture-owned drive alone.
+Automatic installation can be disabled with **usb_report_reader: false** in configuration.
+The laptop must support the filesystem; FAT32/exFAT are usual portable choices.
+
+[Open the sample reader](docs/report-examples/reportreader.html). Its four reports are
+clearly labelled **simulated examples**, not physical test results.
+
+To refresh a reader manually in an existing directory:
+
+~~~bash
+python3 -m netmon.reports /path/to/mounted/USB
+~~~
 
 ## Port Info
 
@@ -251,8 +542,15 @@ Later result pages and RAW evidence include:
   last / average / min / max round-trip time.
 - **Graph:** one bar per reply, height = latency. **Red bars are lost packets**, so bursts of
   loss stand out immediately.
-- **View:** Graphical shows packet/loss and latency cards alongside the RTT graph. RAW shows
-  the original ping output. The ping job continues while you switch views.
+- **View:** cycles through the current **Cards** screen, **RAW** command output, then
+  **Chart**. The ping job continues while you switch views; page positions are retained.
+- **Chart** fills the space beneath the header with **loss %**, **average response time**
+  and **last response time** in milliseconds, plus a large RTT history graph. Connected
+  points show replies; red vertical lines mark no reply. It shows the latest 200 results,
+  while the summary covers the whole test. Start/Stop and the view switch remain available.
+  Average response time measures latency, not network throughput.
+
+![Ping full-screen chart](docs/screenshots/04b-ping-chart.png)
 
 ---
 
@@ -304,6 +602,11 @@ Shows every router (hop) between the Pi and the target.
 - **Mode tabs:** **Internet**, **LAN iperf3**, **Be server**.
 - **Internet:** the built-in Cloudflare test (no account needed), or the Ookla CLI if it's
   installed; tap the **Engine** field to switch.
+- **Public IP / ISP:** the card shows the public address your traffic leaves from and the
+  provider that owns it, with its AS number (for example `Example Broadband Ltd (AS64500)`). The
+  log adds the approximate town and country. Cloudflare looks these up from its speed-test
+  metadata service; Ookla reports them itself. Useful for confirming which line or failover
+  circuit a site is really using.
 - **Result cards:** latency/jitter, download, upload and test status. The active phase updates its live value. Landscape uses a compact two-column layout; portrait retains the taller layout.
 - **Hardware limits:** a Pi 3B onboard port can approach 94 Mbps, while a gigabit path can approach 940 Mbps. USB 2.0 can constrain faster adapters. These are approximate practical limits, not guaranteed test results.
 - Cloudflare is built in. The optional [Ookla CLI](https://www.speedtest.net/apps/cli) is detected when installed; its absence is not a missing required dependency.
@@ -451,8 +754,8 @@ its results again. Leaving the Capture screen ejects the drive if PiNetMon mount
   what the adapter can do, e.g. `Adapter: Wi-Fi 6E · 2.4/5/6 GHz`.
   If the radio is blocked it shows an **Enable** button instead, which sets the Wi-Fi country
   and unblocks the radio.
-- **Buttons:** ↻ Scan, Channels, Hidden… (join a network that doesn't broadcast its name),
-  Disconnect.
+- **Buttons:** ↻ Scan, Channels, **Heat map** (see [Wi-Fi heat map](#wi-fi-heat-map)), Hidden…
+  (join a network that doesn't broadcast its name), Disconnect. Portrait shows them on two rows.
 - **Network list:** one row per network name, strongest first; the connected network is
   outlined in green. Each row shows security (WPA2/WPA3, WPA2-Ent, Open), channels, bands,
   the newest Wi-Fi generation any of its APs offers, and how many access points carry it.
@@ -479,6 +782,83 @@ The 6 GHz view (Wi-Fi 6E/7). Networks here are usually 160 or 320 MHz wide and a
 WPA3. The Pi 3B's own radio is Wi-Fi 4 and 2.4 GHz only, so 5 GHz needs a dual-band USB
 adapter and 6 GHz needs a **Wi-Fi 6E (or 7) USB adapter**. If the adapter can't do a band,
 the chart says so; if 6 GHz shows as blocked, set the Wi-Fi country in Settings.
+
+### Wi-Fi heat map
+
+![Wi-Fi heat map viewer with a floor plan](docs/screenshots/51-heatmap-viewer.png)
+
+Walk the site, take a reading at each spot, then open **heatmap.html** on any computer to
+see the coverage over your floor plan. The unit can't tell where it is, so the position
+comes from you, in one of two ways:
+
+- **Grid on the unit:** enter rows × columns (up to 12 × 16) before starting. Tap the cell
+  you're standing in, or let PiNetMon move on to the next cell in walk order after each
+  reading. Recording a cell again replaces its reading.
+- **Numbered points:** leave the grid off. Readings are numbered 1, 2, 3… and heatmap.html
+  lays them on the grid in your walk order. If you took one in the wrong place, drag it.
+
+**On the unit:** Wi-Fi → **Heat map**.
+
+![Heat map setup](docs/screenshots/48-heatmap-setup.png)
+
+| Setting | Meaning |
+|---|---|
+| **Survey name** | Shown in the viewer and used in the file name. |
+| **Grid on the unit** | `rows x columns`, for example `4x6`; blank for numbered points. |
+| **Walk order** | **Snake** (row A left to right, row B right to left…) or **Row by row**. Sets which cell comes next on the unit and the starting order in the viewer. |
+| **Scans per point** | 1, 2, 3 or 5 full scans averaged per point (about 4 s each). Three is a good balance. |
+| **Wi-Fi adapter** | Which radio scans. Readings depend on the adapter and its antenna, so use the same one for surveys you compare. |
+| **Save to** | A USB drive (recommended: you get heatmap.html) or the unit. |
+
+![Grid survey in progress](docs/screenshots/49-heatmap-survey-grid.png)
+
+Stand at the highlighted cell, hold the unit still and press **● Record**. Every network
+heard is scanned the chosen number of times and averaged. Recorded cells are coloured by
+signal (green −67 dBm or better, amber to −75, red below) for the network chosen with
+**Show:**, which starts on the network the unit is connected to. **Undo last** removes the
+latest reading. **Save & export** writes the survey; save again after adding more points
+and the same file is updated. The survey in progress is also kept on the unit, so if the
+app restarts, setup offers **Resume**.
+
+![Numbered-point survey](docs/screenshots/50-heatmap-survey-points.png)
+
+Without a grid, readings are listed newest first; tap one for every network heard there.
+
+**On the USB drive** PiNetMon writes:
+
+```
+heatmap.html                          offline viewer with every survey on the drive built in
+PiNetMon/surveys/<time>_<name>_<id>.json
+```
+
+Open **heatmap.html** in any browser; nothing is uploaded. Then:
+
+1. Pick the survey on the left.
+2. Set **grid rows and columns** and the **area width and depth in metres**. A survey
+   made with a grid starts with that grid; numbered points start on a near-square grid.
+3. Choose **Walk order** and **First point** (which corner you started in) to place
+   numbered points. Drag any point to the cell where it was taken; the two points swap.
+   **Reset moved points** undoes the drags.
+4. **Floor plan image** adds a PNG or JPG underneath. Stretch it to the area: set the
+   width in metres and the depth follows the image's proportions.
+5. Choose what to map: **any network** (the strongest signal at each point), one
+   **network name** (its strongest access point) or a single **access point** (BSSID),
+   optionally limited to one **band**.
+6. **Raw data** lists every point; click a row for every network heard there, with the
+   average, minimum and maximum signal and how many of the scans heard it.
+
+**Save PDF report** downloads an A4 PDF: the survey details and summary figures, the heat
+map with its floor plan and legend, the raw data table, and every access point heard at
+each point. It follows the network and band chosen on the page. It is made in the browser, so no print dialog or internet connection is
+needed. **Save heat map PNG** downloads just the picture with a title and legend; **Save raw
+data CSV** downloads one row per point per access point. Layout choices are remembered in that
+browser. The colours run from −90 dBm (red) to −30 dBm (green); −67 dBm is the usual
+target for voice and video, −72 dBm for data.
+
+The heat between points is estimated (inverse-distance weighting) and fades out away from
+any reading, so take readings where people actually work, and more of them near walls and
+doors. An example survey and floor plan are in `docs/heatmap-example/`: open its
+`heatmap.html`, then load `example-floor-plan.png`.
 
 ---
 
@@ -508,6 +888,40 @@ sent**).
 A phone discovered over classic Bluetooth. The RSSI graph is useful for walking towards a
 device to find it. Below: address type, vendor, device class (Phone) and the **services** it
 offers (file transfer, audio, hands-free…).
+
+### Radar
+
+Tap **Radar** (beside the adapter chip) for a radar view of the same scan.
+
+- **Distance from the centre** is the estimated range on a log scale: rings at 1, 3 and 10 m,
+  30 m+ at the edge. It uses an 8-second median of the signal, and the device's advertised
+  power where it gives one (otherwise a typical BLE figure of −59 dBm at 1 m). Walls, bodies
+  and phone cases all shift it, so read it as near / middling / far.
+- **The angle means nothing.** One radio measures strength, not direction. Each device keeps a
+  fixed position around the ring (from its address) so it doesn't jump about between refreshes.
+- **Shapes:** amber diamond = tracker, blue square = beacon, circle = anything else; hollow =
+  not heard for 30 s.
+- **Buttons:** ■ Stop/▶ Scan, **Show** (shared with the list view) and **Labels** on/off. The
+  side list shows devices nearest first; tap a row or a blip for its details.
+
+### Find a device
+
+On any device's detail screen, tap **Find this device** to search for it by signal strength,
+getting "warmer" or "colder" as you move.
+
+- While this screen is open, the scanner checks that one device **five times a second**
+  instead of once, so the meter reacts quickly.
+- **The pulse** shows the live reading, averaged over 2 seconds, and pulses faster as the
+  signal gets stronger (from 1.6 s per pulse far away to 0.3 s right beside it). There's no
+  sound, because the Pi runs with audio switched off.
+- **Warmer / Colder** compares the last 2 seconds with the 6 seconds before them. It needs a
+  change of 3 dB or more; anything smaller shows as Steady. An arrow shape shows the
+  direction, so it doesn't rely on colour alone.
+- **The Far–Near meter** has a white tick at the **peak** reading. Use **Reset peak** when you
+  start a new search. The graph shows the last 60 seconds, with the peak as a dashed line.
+- **Tips:** move slowly and give it a couple of seconds after each step. Your body blocks
+  2.4 GHz signals, so turn round on the spot to find the strongest heading. With a directional
+  antenna on a USB dongle, turn the unit round and watch for the peak.
 
 ---
 
@@ -543,12 +957,16 @@ Selects the adapter for network tests. Cable Test separately locates the Pi 4 on
 
 Each tile shows its current value underneath:
 
+- **Device name** opens the on-screen keyboard. The saved name appears beneath PiNetMon
+  on the next boot or app restart. Clear it and tap OK to restore the default tagline.
+  Names can contain spaces (up to 80 characters); long names shrink or show an ellipsis.
 - **Interface** opens the interface picker.
 - **Wi-Fi country** sets the regulatory country.
 - **Bluetooth adapter:** Auto, onboard or USB.
 - **Screensaver:** 5/10/30 minutes or off.
 - **iperf3 server** for the LAN speed test.
-- **Calibrate touch** and **Rotate screen**.
+- **Calibrate touch** and **Rotate screen** (standard build). The PocketTerm35 build shows
+  **Battery** instead.
 - **System info**.
 - **Restart app**.
 - **Reboot** and **Shut down** are red and need a second tap within 3 s to confirm. Always
@@ -562,7 +980,8 @@ Each tile shows its current value underneath:
   power supply or cable, which causes flaky behaviour.
 - **Usage:** memory and disk.
 - **Every interface and Bluetooth adapter**, with state.
-- **PiNetMon's own details:** display, touch device, and any missing tools.
+- **PiNetMon's own details:** device build, display, touch device, keyboard (PocketTerm35)
+  and any missing tools.
 
 ---
 
@@ -570,7 +989,8 @@ Each tile shows its current value underneath:
 
 ![On-screen keyboard](docs/screenshots/27-keyboard.png)
 
-Opens whenever you tap a field. The number row and the `.` `-` `:` `/` characters are always
+Standard build only; the PocketTerm35 uses its built-in keyboard (see
+[Keyboard and D-pad](#keyboard-and-d-pad)). Opens whenever you tap a field. The number row and the `.` `-` `:` `/` characters are always
 on the main layer, so IPs, hostnames and MAC addresses need no layer switching.
 
 - **⇧** for capitals, **#+=** for symbols, **space**.
@@ -598,8 +1018,9 @@ rotated touch axes automatically. If the taps disagree too much, it asks you to 
 
 ![Screensaver](docs/screenshots/30-screensaver.png)
 
-After 5 minutes without a touch (adjustable in Settings), a ball bounces around a black
-screen, changing colour at each wall. The footer shows the time, interface and IP. **Touch
+After 5 minutes without a touch (adjustable in Settings), an RJ45 plug trails its cable
+around a dimmed clock, changing cable colour at each wall. The clock shows the interface
+and IP beneath it. **Touch
 anywhere to wake.** That touch is swallowed, so it never presses a button underneath.
 Captures, scans and speed tests keep running in the background.
 
@@ -610,8 +1031,21 @@ Captures, scans and speed tests keep running in the background.
 ![Portrait: main menu](docs/screenshots/31-portrait-menu.png) ![Portrait: Port Info](docs/screenshots/32-portrait-port-info.png)
 
 Landscape is the default for new installs. Saved portrait and explicit rotations are
-preserved. Device → Settings → Rotate screen changes the orientation and prompts for
-recalibration. The 320 × 480 layout retains the same four menu tabs and uses a vertical
+preserved.
+
+### Rotate screen
+
+Device → Settings → **Rotate screen** shows an arrow at each edge. Hold the unit the way you
+want to use it and tap the arrow that points **up**. The panel asks you to confirm, showing
+the result (for example **Portrait · 270°**). Tap **Rotate**, and the app saves the new
+angle and restarts with that edge at the top. Tapping the arrow that's already at the top
+changes nothing, and **Cancel** or **Back** leaves things as they were.
+
+Touch calibration is turned with the picture, so taps still land in the right place after the
+restart and you don't need to recalibrate. If touch ever does feel off, hold the screen for
+6 seconds to recalibrate.
+
+The 320 × 480 layout retains the same four menu tabs and uses a vertical
 stack of result cards, with page controls and full-text popups.
 
 ## Blink Port
@@ -682,6 +1116,10 @@ not a new network capture.
 ## Boot and power screens
 
 ![SPI boot screen](docs/screenshots/00-boot-portrait.png)
+
+Set **Device → Settings → Device name** to label your unit on the boot graphic:
+
+![Boot screen with a device name](docs/screenshots/00-boot-named-landscape.png)
 ![Pi Restarting](docs/screenshots/00-restarting-portrait.png)
 ![Shutdown in progress](docs/screenshots/00-stopping-portrait.png)
 ![Safe power removal preview](docs/screenshots/00-shutdown-portrait.png)
@@ -738,8 +1176,10 @@ prove an address is free. The sample conflict is simulated.
 
 </details>
 
-Enter a hostname to check the gateway, IPv4 DNS, TCP 443 and HTTPS. A blocked gateway
-ping does not stop later stages. HTTPS verifies certificates and uses the resolved IP.
+Enter a hostname to check the gateway, IPv4 DNS, TCP 443 and HTTPS. The last card shows
+the **public IP and ISP** the link reaches the internet through (on the second page of cards).
+It's for information only: if the lookup fails, the card says "Lookup unavailable" and the
+other results still stand. A blocked gateway ping does not stop later stages. HTTPS verifies certificates and uses the resolved IP.
 Even an HTTP error confirms an HTTPS response, not a healthy application. The results
 shown here are simulated. All three tools support Graphical/RAW, Start/Stop and Back.
 
@@ -809,16 +1249,38 @@ Start PiNetMon again with `sudo systemctl start netmon` (its dependencies restor
 ownership). Uninstall stops the owners and restores only the console bindings they changed.
 After copying this update, rerun `sudo ./install.sh`; a reboot verifies the complete boot path.
 
+### Unexpected power loss
+
+PiNetMon's normal installation is **not protected against sudden power removal**.
+Configuration saves use unique temporary files, flush their contents before atomic
+replacement, and flush the containing directory afterwards. This reduces interrupted-write
+risk but cannot guarantee survival of a power cut. Recent settings, active captures and
+OS writes can still be lost or corrupted if power disappears. The shutdown graphic
+cannot protect against a power cut; use **Settings → Shut down** and wait for safe removal.
+
+A UPS with automatic orderly shutdown reduces this risk while retaining saved settings
+and captures. Raspberry Pi OS also supports a read-only root filesystem with a RAM
+overlay, but PiNetMon does not enable it: changes in the overlay, including settings
+and local captures, would be lost at reboot unless stored separately. See Raspberry Pi's
+[filesystem resilience guidance](https://pip-assets.raspberrypi.com/categories/685-app-notes-guides-whitepapers/documents/RP-003610-WP-3-Making%20a%20more%20resilient%20file%20system.pdf).
+
 ## Configuration
 
 `/etc/netmon/config.json` (created on first save). Edit, then `sudo systemctl restart netmon`.
 
 | Key | Default | Meaning |
 |---|---|---|
+| autotest_site, autotest_outlet | Empty | Remembered site and outlet labels |
+| autotest_technician, autotest_notes | Empty | Optional job details |
+| autotest_interface | auto | Adapter resolved and frozen when AutoTest starts |
+| autotest_profile, autotest_profiles | quick, [] | Selected profile and editable custom copies |
+| autotest_storage | {"kind":"local"} | Local report library or selected USB partition |
+| usb_report_reader | true | Refresh offline reader on supported USB insertion |
+| `device_name` | Empty | Optional name beneath PiNetMon on the boot graphic; blank restores the tagline |
 | `interface` | `auto` | `auto` (any wired port with link) or a name: `eth0`, `eth1`, `enx…`, `wlan0` |
 | `wifi_country` | `GB` | Regulatory country applied when enabling the Wi-Fi radio |
 | `framebuffer` | `auto` | e.g. `/dev/fb1` if auto-detect picks the wrong one |
-| `rotation` | `"landscape"` | Auto landscape or portrait; explicit 0/90/180/270 remain supported (Settings → Rotate) |
+| `rotation` | `"landscape"` | Auto landscape or portrait, or an explicit 0/90/180/270 (set by Settings → Rotate screen) |
 | `touch_device` | `auto` | e.g. `/dev/input/event0` |
 | `calibration` | `null` | Set by the calibration screen; delete to recalibrate |
 | `cable_nvp` | `69` | Cable-test NVP preset; the UI offers Cat5e 69%, Cat6 72% and Cat6A 76% |
@@ -846,7 +1308,8 @@ After copying this update, rerun `sudo ./install.sh`; a reboot verifies the comp
 |---|---|
 | Blank screen | `sudo netmon --info` lists framebuffers and the touch device. Set `framebuffer` in the config if the wrong one is picked. `journalctl -u netmon -f` shows errors. |
 | Image sideways / upside down | Settings → *Rotate screen* (restarts the app and asks you to recalibrate), or change `rotate=` on the overlay. |
-| Touch inaccurate | Hold the screen for 6 s, or Settings → *Calibrate touch*. |
+| Touch inaccurate | Hold the screen for 6 s, or Settings → *Calibrate touch*. On a PocketTerm35, see [PocketTerm35 troubleshooting](#pocketterm35-troubleshooting). |
+| PocketTerm35 keyboard or D-pad does nothing | `sudo netmon --info` should list `My Custom Pico Keyboard`; see [PocketTerm35 troubleshooting](#pocketterm35-troubleshooting). |
 | Wi-Fi scan fails / "Radio is off" | Wi-Fi screen → **Enable** (sets country + unblocks). Check `rfkill list` and `iw reg get`. |
 | Bluetooth "unavailable" | `systemctl status bluetooth` and `bluetoothctl list` should list your adapters (`hci0`, `hci1`…). A dongle that's missing usually needs firmware: check `dmesg \| grep -i bluetooth`. On Raspberry Pi OS the onboard radio also needs `hciuart` (package `pi-bluetooth`). Check `rfkill list`. |
 | USB adapter not listed | `ip link` should show it. If not, check `dmesg` for the driver. The list refreshes every 2 s. |
@@ -918,6 +1381,9 @@ portrait. Hardware diagnostics still require the supported Linux/Pi devices.
 | Location | Purpose |
 |---|---|
 | `netmon/display.py`, `netmon/touch.py` | Framebuffer output, rotation, evdev input and affine calibration. |
+| `netmon/device.py`, `netmon/keys.py`, `netmon/focus.py`, `netmon/supply.py` | Hardware profiles (`standard`, `pocketterm35`), keyboard input, D-pad focus navigation and the under-voltage watch. |
+| `devices/pocketterm35/` | Waveshare's PocketTerm35 touch overlay, copied by `install.sh --device pocketterm35`. |
+| `netmon/tools/heatmap.py`, `netmon/screens/heatmap.py`, `netmon/assets/heatmap.html` | Wi-Fi heat map survey, its screens and the offline viewer. |
 | `netmon/widgets.py`, `netmon/theme.py`, `netmon/icons.py` | Touch controls, paging, colours and native line icons. |
 | `netmon/screens/` | Tool screens, tabbed navigation, result cards and detail views. |
 | `netmon/tools/` | Discovery, scans, capture, wireless tools, field diagnostics and Broadcom cable testing. |
@@ -926,7 +1392,21 @@ portrait. Hardware diagnostics still require the supported Linux/Pi devices.
 | `tests/` | Offline parsing, UI, recovery and mocked hardware checks, plus explicitly gated live-network tests. |
 | `tools/make_screenshots.py`, `tools/build_guide.py` | Synthetic screenshot generation and PDF authoring. |
 
-Examples of offline checks, run from the project root:
+Run the full offline suite from the project root:
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+Standalone assertion scripts run in isolated subprocesses during discovery, retaining
+their checks without leaking mocks or consuming unittest's command-line arguments.
+The two lab-only screen tests report a skip. Live lab checks require both
+`NETMON_LIVE_TESTS=1` and the prepared Linux `vtest0` lab. The PCAP parser's Linux cooked-v2
+checks use generated fixtures; `python3 tests/test_pcap_analyze.py --live` explicitly adds
+a real loopback capture on Linux as root. USB live testing requires an explicitly supplied
+test block device; normal discovery never supplies one.
+
+Examples of individual offline checks:
 
 ```bash
 python3 -m unittest discover -s tests -p 'test_cable_mdio.py'
@@ -947,15 +1427,25 @@ also needs ReportLab and Pillow. It does not run physical network measurements.
 ```bash
 python3 tools/make_screenshots.py docs/screenshots --size 480x320
 python3 tools/make_screenshots.py docs/screenshots/portrait --size 320x480
+python3 tools/make_screenshots.py docs/screenshots/pocketterm35 --size 640x480
+python3 tools/make_heatmap_example.py docs/heatmap-example
 python3 tools/build_guide.py
+```
+
+`--size 640x480` renders the PocketTerm35 build. To try that build in a desktop window,
+with the arrow keys as the D-pad, F5 as Start and F6 as Select:
+
+```bash
+python3 -m netmon --window --device pocketterm35
 ```
 
 The builder reads `docs/screenshots` and writes
 `output/pdf/PiNetMon-Installation-and-User-Guide.pdf` by default. Pass an output path as its
 first argument to write elsewhere. The checked-in guide at the project root is linked above.
 The current PDF builder uses macOS Arial/Andale font paths; adjust its font mapping when
-building on another OS. If DejaVu fonts are absent, set `NETMON_FONT_DIR` to the directory
-containing the four DejaVu Sans/Mono regular and bold TTF files for consistent screenshots.
+building on another OS. Interface text uses the bundled Barlow Semi Condensed fonts in `netmon/assets/fonts`. RAW
+evidence and fallback symbols use DejaVu; if DejaVu fonts are absent, set `NETMON_FONT_DIR` to the
+directory containing the four DejaVu Sans/Mono regular and bold TTF files for consistent screenshots.
 
 A small local design preview can be generated with:
 

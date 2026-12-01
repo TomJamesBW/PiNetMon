@@ -1,6 +1,7 @@
 """Full text overlay; background tests and both view positions remain intact."""
 import pygame
 from . import theme as T
+from .theme import P
 from .widgets import Button, ListView, PagedGrid, PagedLogView, text
 
 
@@ -23,21 +24,21 @@ def activation(widget,x,y):
 class TextPopup:
     def __init__(self,app,value,action=None,source=None):
         self.app,self.action,self.source=app,action,source
-        margin=18 if app.W>app.H else 12
-        self.rect=pygame.Rect(margin,24,app.W-2*margin,app.H-48)
+        margin=P(18) if app.W>app.H else P(12)
+        self.rect=pygame.Rect(margin,P(24),app.W-2*margin,app.H-P(48))
         r=self.rect
-        self.log=PagedLogView((r.x+12,r.y+42,r.w-24,r.h-98),size=13)
+        self.log=PagedLogView((r.x+P(12),r.y+P(42),r.w-P(24),r.h-P(98)),size=13)
         self.log.follow=False
         self.log.append(value,T.FG)
-        height=min(app.H-48,max(178,len(self.log.wrapped)*self.log.lh+135))
+        height=min(app.H-P(48),max(P(178),len(self.log.wrapped)*self.log.lh+P(135)))
         self.rect=pygame.Rect(margin,(app.H-height)//2,app.W-2*margin,height)
         r=self.rect
-        self.log=PagedLogView((r.x+12,r.y+42,r.w-24,r.h-98),size=13)
+        self.log=PagedLogView((r.x+P(12),r.y+P(42),r.w-P(24),r.h-P(98)),size=13)
         self.log.follow=False
         self.log.append(value,T.FG)
-        width=(r.w-32)//2 if action else r.w-24
-        self.close=Button((r.x+12,r.bottom-44,width,32),'Close',self.dismiss,style='primary',font_size=13)
-        self.open=Button((r.right-width-12,r.bottom-44,width,32),'Open item',self.proceed,style='chip',font_size=13) if action else None
+        width=(r.w-P(32))//2 if action else r.w-P(24)
+        self.close=Button((r.x+P(12),r.bottom-P(44),width,P(32)),'Close',self.dismiss,style='primary',font_size=13)
+        self.open=Button((r.right-width-P(12),r.bottom-P(44),width,P(32)),'Open item',self.proceed,style='normal',font_size=13) if action else None
         self.captured=None
 
     def dismiss(self):
@@ -51,9 +52,9 @@ class TextPopup:
 
     def draw(self,s):
         shade=pygame.Surface(s.get_size(),pygame.SRCALPHA);shade.fill((0,0,0,175));s.blit(shade,(0,0))
-        pygame.draw.rect(s,T.PANEL,self.rect,border_radius=12)
-        pygame.draw.rect(s,T.ACCENT,self.rect,1,border_radius=12)
-        text(s,'Full text',(self.rect.x+12,self.rect.y+12),15,T.FG,True)
+        pygame.draw.rect(s,T.PANEL,self.rect,border_radius=P(10))
+        pygame.draw.rect(s,T.BORDER,self.rect,1,border_radius=P(10))
+        text(s,'Full text',(self.rect.x+P(12),self.rect.y+P(12)),15,T.FG,True)
         self.log.draw(s);self.close.draw(s)
         if self.open:self.open.draw(s)
 

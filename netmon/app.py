@@ -4,8 +4,11 @@ import time
 
 import pygame
 
+from . import device as DEV
 from . import netutil
+from . import supply
 from . import theme as T
+from .focus import BACK, MOVE, PRESS, SCROLL, Focus
 
 from . import __version__
 
@@ -18,7 +21,10 @@ class App:
         self.display = display
         self.touch = touch
         self.W, self.H = display.size
-        self.hdr_h = 36
+        self.profile = DEV.current()
+        self.hdr_h = T.P(36)
+        self.focus = Focus(self)
+        self.keyboard = None
         self.surf = pygame.Surface((self.W, self.H))
         self.events = queue.Queue()
         self.stack = []
@@ -77,6 +83,8 @@ class App:
               "up": li.get("carrier", False), "speed": li.get("speed"),
               "duplex": li.get("duplex", ""), "wireless": li.get("wireless", False),
               "ip": netutil.ipv4_cidr(iface) if li.get("exists") else ""}
+        if self.profile.supply_monitor:
+            st["supply"] = supply.read()
         if st != self.status:
             self.status = st
             self.status_version += 1
@@ -88,6 +96,11 @@ class App:
             except Exception:
                 pass
             time.sleep(2)
+
+    def supply_warning(self):
+        """Header marker text when the supply (PocketTerm35: battery) is too low, else ''."""
+        state = self.status.get("supply") or {}
+        return "Low power" if state.get("now") else ""
 
     def status_text(self, short=False):
         st = self.status
@@ -118,6 +131,11 @@ class App:
             self.running = False
             return
         self.last_input = time.monotonic()
+        if ev[0] == "key":
+            self.handle_key(ev)
+            self.dirty = True
+            return
+        self.focus.visible = False
         if self.popup is not None:
             self.popup.touch(ev)
             self.dirty = True
@@ -127,12 +145,12 @@ class App:
             self._overflow_press = (hit,ev[1],ev[2]) if hit else None
         elif ev[0] == 'move' and self._overflow_press:
             _,x,y=self._overflow_press
-            if abs(ev[1]-x)+abs(ev[2]-y)>12:
+            if abs(ev[1]-x)+abs(ev[2]-y)>T.P(12):
                 self._overflow_press=None
         elif ev[0] == 'up' and self._overflow_press and self.stack:
             (rect,value),x,y = self._overflow_press
             self._overflow_press = None
-            if rect.collidepoint(ev[1],ev[2]) and abs(ev[1]-x)+abs(ev[2]-y) <= 12:
+            if rect.collidepoint(ev[1],ev[2]) and abs(ev[1]-x)+abs(ev[2]-y) <= T.P(12):
                 from .popup import TextPopup, activation
                 screen=self.stack[-1]
                 widget=screen.captured
@@ -159,7 +177,33 @@ class App:
             self.stack[-1].touch_ev(ev)
         self.dirty = True
 
+    def handle_key(self, ev):
+        """Keyboard and D-pad: text entry first, then focus, press, back and scroll."""
+        from .screens.screensaver import ScreensaverScreen
+        name = ev[1]
+        top = self.stack[-1] if self.stack else None
+        if isinstance(top, ScreensaverScreen):
+            self.wake_from_screensaver()
+            return
+        if self.popup is None and top is not None:
+            handler = getattr(top, "key_input", None)
+            if handler is not None and handler(ev):
+                return
+        if name in MOVE:
+            self.focus.move(name)
+        elif name in PRESS:
+            self.focus.press()
+        elif name in BACK:
+            if self.popup is not None:
+                self.popup.dismiss()
+            elif top is not None and top.back and len(self.stack) > 1:
+                top.go_back()
+        elif name in SCROLL:
+            self.focus.scroll(SCROLL[name])
+
     def _track_hold(self, ev):
+        if not self.profile.calibrate:
+            return
         if not self.touch or len(ev) < 5:
             return
         kind = ev[0]
@@ -209,6 +253,7 @@ class App:
             capture_overflow()
         if self.popup is not None:
             self.popup.draw(self.surf)
+        self.focus.draw(self.surf)
         self.display.show(self.surf)
         self.dirty = False
 

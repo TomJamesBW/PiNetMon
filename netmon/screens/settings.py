@@ -2,8 +2,9 @@ import os
 import subprocess
 import time
 
-from .. import netutil
+from .. import netutil, supply
 from .. import theme as T
+from ..theme import P
 from ..widgets import Button, LogView
 from .base import Screen
 
@@ -12,8 +13,10 @@ class SettingsScreen(Screen):
     title = "Settings"
 
     def build(self):
-        m = 6
+        m = P(6)
+        profile = self.app.profile
         specs = [
+            ("name", "Device name", self.edit_name),
             ("iface", "Interface", self.open_interfaces),
             ("country", "Wi-Fi country", self.cycle_country),
             ("bt", "Bluetooth adapter", self.cycle_bt),
@@ -22,10 +25,21 @@ class SettingsScreen(Screen):
             ("cal", "Calibrate touch", self.calibrate),
             ("rot", "Rotate screen", self.rotate),
             ("sys", "System info", self.sysinfo),
+            ("power", "Battery", self.sysinfo),
             ("restart", "Restart app", self.restart),
             ("reboot", "Reboot", lambda: self.confirm("reboot")),
             ("halt", "Shut down", lambda: self.confirm("halt")),
         ]
+        # Capacitive, fixed-orientation hardware has nothing to calibrate or rotate;
+        # it reports its supply state instead.
+        hidden = set()
+        if not profile.calibrate:
+            hidden.add("cal")
+        if not profile.rotate:
+            hidden.add("rot")
+        if not profile.supply_monitor:
+            hidden.add("power")
+        specs = [spec for spec in specs if spec[0] not in hidden]
         cols = 2 if self.portrait else 3
         rows = (len(specs) + cols - 1) // cols
         top = self.hdr + m
@@ -46,6 +60,7 @@ class SettingsScreen(Screen):
 
     def refresh(self):
         b = self.btns
+        b["name"].sub = self.cfg.get("device_name") or "not set"
         b["iface"].sub = (f"Auto ({self.iface})" if self.cfg.get("interface") == "auto"
                           else self.iface)
         b["country"].sub = self.cfg.get("wifi_country")
@@ -54,9 +69,15 @@ class SettingsScreen(Screen):
         b["saver"].sub = f"after {mins} min" if mins else "off"
         srv = self.cfg.get("iperf_server")
         b["iperf"].sub = f"{srv}:{self.cfg.get('iperf_port')}" if srv else "not set"
-        b["cal"].sub = "saved" if self.cfg.get("calibration") else "not calibrated"
-        rotation = self.cfg.get("rotation")
-        b["rot"].sub = "Portrait (auto)" if rotation == "portrait" else ("Landscape (auto)" if rotation == "landscape" else f"{rotation}° (restarts app)")
+        if "cal" in b:
+            b["cal"].sub = "saved" if self.cfg.get("calibration") else "not calibrated"
+        if "rot" in b:
+            rotation = self.cfg.get("rotation")
+            b["rot"].sub = ("Portrait (auto)" if rotation == "portrait" else "Landscape (auto)"
+                            if rotation == "landscape" else
+                            f"{'Portrait' if self.portrait else 'Landscape'} · {rotation}°")
+        if "power" in b:
+            b["power"].sub = supply_summary(self.app.status.get("supply"))
         b["sys"].sub = "temp, power, versions"
         b["restart"].sub = "reload PiNetMon"
         for k in ("reboot", "halt"):
@@ -110,6 +131,13 @@ class SettingsScreen(Screen):
         self.cfg.set("bt_adapter", opts[(opts.index(cur) + 1) % len(opts)] if cur in opts else "auto")
         self.refresh()
 
+    def edit_name(self):
+        def done(value):
+            self.cfg.set("device_name", " ".join(value.split())[:80])
+            self.refresh()
+        self.keyboard("Device name (blank = default)", self.cfg.get("device_name"),
+                      done, allow_empty=True)
+
     def edit_iperf(self):
         def done(v):
             if v.count(":") == 1 and v.split(":")[1].isdigit():
@@ -124,13 +152,8 @@ class SettingsScreen(Screen):
         self.app.push(CalibrateScreen(self.app))
 
     def rotate(self):
-        current = self.cfg.get("rotation")
-        if current in ("portrait", "landscape"):
-            current = getattr(self.app.display, "rotation", 0)
-        rot = (int(current) + 90) % 360
-        self.cfg.set("rotation", rot, save=False)
-        self.cfg.set("calibration", None)
-        self.app.quit(3)
+        from .rotate import RotateScreen
+        self.app.push(RotateScreen(self.app))
 
     def restart(self):
         self.app.quit(3)
@@ -145,6 +168,17 @@ class SettingsScreen(Screen):
         else:
             self.armed[what] = time.time() + 3
             self.refresh()
+
+
+def supply_summary(state):
+    """One line for the supply state; the PocketTerm35 battery has LEDs, not a gauge."""
+    if not state:
+        return "not reported"
+    if state.get("now"):
+        return "low - charge the battery"
+    if state.get("seen"):
+        return "OK · was low earlier"
+    return "OK · see the battery LEDs"
 
 
 THROTTLE_BITS = {0: "under-voltage NOW", 1: "freq capped NOW", 2: "throttled NOW",
@@ -200,6 +234,11 @@ class SystemScreen(Screen):
         st = os.statvfs("/")
         kv("Disk /", f"{(st.f_blocks - st.f_bavail) * st.f_frsize // 2**20} / "
                      f"{st.f_blocks * st.f_frsize // 2**20} MB used")
+        if self.app.profile.supply_monitor:
+            state = supply.read()
+            kv("Battery", supply_summary(state), T.BAD if state.get("now") else
+               T.WARN if state.get("seen") else T.GOOD if state else T.DIM)
+            kv("", "Charge level: the four LEDs beside the screen", T.DIM)
         if netutil.have("vcgencmd"):
             rc, out = netutil.sh(["vcgencmd", "get_throttled"], 3)
             try:
@@ -231,8 +270,11 @@ class SystemScreen(Screen):
         L.append(("", None))
         L.append(("── PiNetMon ──", T.HEAD))
         kv("Version", __version__)
+        kv("Device", self.app.profile.label)
         kv("Display", self.app.display.describe())
         kv("Touch", self.app.touch.describe() if self.app.touch else "none")
+        if self.app.profile.keyboard:
+            kv("Keyboard", self.app.keyboard.describe() if self.app.keyboard else "none")
         kv("Config", self.cfg.path)
         kv("Internet test", "Cloudflare (built in)")
         from ..tools.speedtest import ookla_available

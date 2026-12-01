@@ -26,3 +26,19 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+## Barlow Semi Condensed
+
+The interface font in `netmon/assets/fonts` is Barlow Semi Condensed,
+Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow),
+licensed under the SIL Open Font License, Version 1.1. The full licence text is in
+`netmon/assets/fonts/OFL.txt`.
+
+
+## Waveshare PocketTerm35 touch overlay
+
+`devices/pocketterm35/overlays/waveshare-35dpi-4b.dtbo` is Waveshare's device-tree
+overlay for the PocketTerm35 touch panel (Goodix GT911 on I2C1), taken unchanged from
+Waveshare's `3.5HDMI_E_DTBO` package. It is redistributed with permission; Waveshare also
+publishes it in their open-source repository. Copyright Waveshare Electronics.

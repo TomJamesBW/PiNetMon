@@ -12,6 +12,7 @@ import time
 
 from .. import __version__, netutil
 from .. import theme as T
+from . import publicip as PIP
 
 SO_BINDTODEVICE = getattr(socket, "SO_BINDTODEVICE", 25)
 CF_HOST = "speed.cloudflare.com"
@@ -35,6 +36,9 @@ class SpeedTask(threading.Thread):
         self.error = None
         self.done = False
         self.server = ""
+        self.public_ip = ""
+        self.isp = ""            # 'Provider (ASnnnn)' when known
+        self.place = ""
 
     def emit(self, t, c=None):
         self.lines.append((t, c))
@@ -109,7 +113,16 @@ class CloudflareTask(SpeedTask):
         self.raw_lines.append(json.dumps({"trace": info}))
         self.server = f"Cloudflare {info.get('colo', '?')}"
         self.emit(f"Server: {self.server}  ({info.get('loc', '?')})", T.HEAD)
-        self.emit(f"Public IP: {info.get('ip', '?')}", T.DIM)
+        self.public_ip = info.get("ip", "")
+        meta, meta_raw = PIP.lookup(lambda h: _bound_conn(h, self.iface), UA)
+        self.raw_lines.append(json.dumps({"meta": meta_raw}))
+        if meta:
+            self.public_ip = meta["ip"] or self.public_ip
+            self.isp = PIP.isp_text(meta)
+            self.place = PIP.place_text(meta)
+        self.emit(f"Public IP: {self.public_ip or '?'}", T.DIM)
+        if self.isp:
+            self.emit(f"ISP: {self.isp}" + (f"  ·  {self.place}" if self.place else ""), T.DIM)
         rtts = []
         n = 12
         for i in range(n):
@@ -261,7 +274,11 @@ class OoklaTask(SpeedTask):
                 s = j.get("server", {})
                 self.server = f"{s.get('name', '?')} ({s.get('location', '')})"
                 self.emit(f"Server: {self.server}", T.HEAD)
-                self.emit(f"ISP: {j.get('isp', '?')}", T.DIM)
+                self.isp = j.get("isp") or ""
+                self.public_ip = (j.get("interface") or {}).get("externalIp") or ""
+                if self.public_ip:
+                    self.emit(f"Public IP: {self.public_ip}", T.DIM)
+                self.emit(f"ISP: {self.isp or '?'}", T.DIM)
             elif t == "ping":
                 self.phase = "ping"
                 self.live = j["ping"].get("latency")
@@ -280,9 +297,12 @@ class OoklaTask(SpeedTask):
                 self.emit(f"Upload {self.up:.1f} Mbps", T.GOOD)
                 if j.get("packetLoss") is not None:
                     self.emit(f"Packet loss {j['packetLoss']:.1f}%")
-                ext = j.get("interface", {}).get("externalIp")
-                if ext:
+                ext = (j.get("interface") or {}).get("externalIp")
+                if ext and ext != self.public_ip:
+                    self.public_ip = ext
                     self.emit(f"Public IP: {ext}", T.DIM)
+                if not self.isp and j.get("isp"):
+                    self.isp = j["isp"]
                 url = j.get("result", {}).get("url")
                 if url:
                     self.emit(url, T.DIM)

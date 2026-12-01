@@ -29,11 +29,17 @@ from netmon import __version__, theme as T
 
 parser = argparse.ArgumentParser(description="Render synthetic PiNetMon screenshots")
 parser.add_argument("output", nargs="?", default=os.path.join(ROOT, "docs", "screenshots"))
-parser.add_argument("--size", choices=("320x480", "480x320"), default="480x320")
+parser.add_argument("--size", choices=("320x480", "480x320", "640x480"), default="480x320")
 options = parser.parse_args()
 OUT = options.output
 PREVIEW_SIZE = tuple(int(v) for v in options.size.split("x"))
 os.makedirs(OUT, exist_ok=True)
+POCKET = PREVIEW_SIZE == (640, 480)
+from netmon import device as DEV
+if POCKET:
+    # PocketTerm35: native 640 x 480 panel, interface drawn at its scale.
+    DEV.set_current("pocketterm35")
+    T.set_ui_scale(DEV.current().ui_scale(PREVIEW_SIZE))
 
 # ----------------------------------------------------------------------------- fake system
 IFS = [{"name": "eth0", "kind": "ethernet", "bus": "onboard", "driver": "bcmgenet", "product": "", "label": "Onboard Ethernet"},
@@ -65,9 +71,11 @@ from netmon.app import App
 
 App._status_loop = lambda self: None
 cfg = Config()
-cfg.data.update({"interface": "auto", "calibration": [1, 0, 0, 0, 1, 0]})
+cfg.data.update({"interface": "auto", "device_name": "Field Kit 01", "calibration": [1, 0, 0, 0, 1, 0]})
 STATUS = {"iface": "eth0", "auto": True, "exists": True, "up": True, "speed": 100, "duplex": "full",
           "wireless": False, "ip": "192.168.10.37/24"}
+if POCKET:
+    STATUS["supply"] = {"now": False, "seen": False, "source": "rpi_volt"}
 
 
 def new_app(size=None):
@@ -169,6 +177,7 @@ from netmon.screens.settings import SettingsScreen, SystemScreen
 from netmon.screens.keyboard import KeyboardScreen
 from netmon.screens.calibrate import CalibrateScreen
 from netmon.screens.screensaver import ScreensaverScreen
+from netmon.screens.autotest import AutoTestScreen, AutoTestResultsScreen, ProfileScreen
 from netmon.tools import portinfo as PI, speedtest as ST, wifi as WF, bluetooth as BT
 from netmon.tools import capture as CAP, ipconfig as IPC
 
@@ -210,7 +219,8 @@ def port_info_scan():
     sn.handle(raw(Dot3(dst="01:80:c2:00:00:00", src=SW) / LLC(dsap=0x42, ssap=0x42, ctrl=3) /
                   STP(version=2, bpdutype=2, bpduflags=0x3c, rootid=24576 + 10, rootmac="00:1b:54:00:00:01",
                       pathcost=4, bridgeid=32768 + 10, bridgemac=SW, portid=0x8018)))
-    sn.frames, sn.untagged = 2412, 2412
+    sn.frames, sn.untagged = 2412, 2364
+    sn.vlans = {20:45,30:3}
     sn.macs = {bytes([i]) * 6 for i in range(37)}
 
     class Scan(PI.PortScan):
@@ -231,25 +241,103 @@ def port_info_scan():
     return sc
 
 
+def heatmap_shots(app):
+    """Wi-Fi heat map: setup, a grid survey in progress and a numbered-point survey."""
+    from netmon.screens import heatmap as HS
+    from netmon.tools import heatmap as HMT
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import make_heatmap_example as EX
+    HMT.load_autosave = lambda path=None: None
+    HS.W.wireless_ifaces = lambda: ["wlan0", "wlan1"]
+    cfg.data.update(survey_name="Example office, first floor", survey_grid="4x6",
+                    survey_order="snake", survey_samples=3,
+                    survey_storage=dict(kind="usb", label="USB-STICK", path="/dev/sda1"))
+    setup = HS.HeatmapSetupScreen(app, "wlan0"); app.push(setup)
+    snap(app, "48-heatmap-setup", "Wi-Fi heat map: survey setup"); app.pop()
+    survey = EX.build_survey(grid=True)
+    survey["points"] = [p for p in survey["points"] if p["n"] <= 14]
+    grid = HS.SurveyScreen(app, survey, "wlan0")
+    grid.shown = "OfficeNet"
+    grid.target = HMT.next_cell(survey, survey["points"][-1]["cell"])
+    grid.message = ("C4 saved · 6 networks · -59 dBm", T.GOOD)
+    grid.refresh(); app.push(grid)
+    snap(app, "49-heatmap-survey-grid", "Wi-Fi heat map: grid survey in progress"); app.pop()
+    numbered = EX.build_survey(grid=False)
+    numbered["points"] = numbered["points"][:9]
+    pts = HS.SurveyScreen(app, numbered, "wlan0")
+    pts.shown = "OfficeNet"; pts.saved_points = 9
+    pts.message = ("Saved to USB with heatmap.html. Eject before removing.", T.GOOD)
+    pts.refresh(); app.push(pts)
+    snap(app, "50-heatmap-survey-points", "Wi-Fi heat map: numbered points"); app.pop()
+    cfg.data.update(survey_storage=dict(kind="local"))
+
+
+def pocket_extras():
+    """PocketTerm35 only: D-pad focus ring and the low-power header marker."""
+    app = new_app()
+    menu = MenuScreen(app); app.push(menu)
+    app.focus.visible = True
+    for key in ("right", "down"):
+        app.focus.move(key)
+    snap(app, "45-dpad-focus", "D-pad focus on the main menu")
+    app.focus.visible = False
+    app.status["supply"] = {"now": True, "seen": True, "source": "rpi_volt"}
+    snap(app, "46-low-power", "Low power marker (under-voltage)")
+    st = SettingsScreen(app); app.push(st)
+    snap(app, "47-settings-low-power", "Settings: Battery reports low power")
+
+
 def main():
     print("rendering to", OUT)
     app = new_app()
 
     # Both native orientations, clearly identified as lifecycle previews.
     from netmon.splash import render_splash
+    SIZES = [((640,480),"pocketterm35")] if POCKET else [((480,320),"landscape"),((320,480),"portrait")]
     for state, name in [("boot", "boot"), ("restart", "restarting"),
                         ("stopping", "stopping"), ("safe", "shutdown")]:
-        for size, orientation in [((480,320),"landscape"),((320,480),"portrait")]:
+        for size, orientation in SIZES:
             surface = pygame.Surface(size)
             render_splash(surface, state)
             filename=f"00-{name}-{orientation}"
             pygame.image.save(surface, os.path.join(OUT, filename + ".png"))
             SHOTS.append((filename,state + " screen preview"))
 
+    for size, orientation in SIZES:
+        surface = pygame.Surface(size)
+        render_splash(surface, device_name=cfg.get("device_name"))
+        filename = f"00-boot-named-{orientation}"
+        pygame.image.save(surface, os.path.join(OUT, filename + ".png"))
+        SHOTS.append((filename, "Boot screen with an optional device name"))
+
     menu=MenuScreen(app);app.push(menu)
     for i,name in enumerate(('link','tests','discover','device')):
         menu.select_tab(i)
         snap(app,'01-menu' if i==0 else f'01{chr(97+i)}-menu-{name}',f'Main menu: {name}')
+
+    # AutoTest uses retained synthetic results: never starts probes or mounts storage.
+    from netmon import reports as REPORTS
+    from netmon.tools.autotest import PROFILES
+    from types import SimpleNamespace
+    cfg.data.update(autotest_site="Example Office",autotest_outlet="Floor 2 / Desk 24",
+                    autotest_technician="Example technician",autotest_profile="office")
+    auto=AutoTestScreen(app);app.push(auto);snap(app,"41-autotest-setup","AutoTest: job setup");app.pop()
+    report=REPORTS.new_report("Example Office","Floor 2 / Desk 24","Field Kit 01",
+                             dict(name="eth0",label="Onboard Ethernet"),"Office network",
+                             notes="Simulated documentation example")
+    report.update(status="pass",clock_synchronised=True,duration_seconds=42)
+    report["checks"]=[
+        dict(name="Link",status="pass",value="1000 Mb/s · full",detail="eth0"),
+        dict(name="Advertised VLAN",status="pass",value=10,detail="Observed LLDP native/PVID"),
+        dict(name="Tagged VLANs observed",status="pass",value="20, 30",detail="Passive 802.1Q traffic; independent of CDP"),
+        dict(name="Gateway",status="pass",value="2/2 replies",detail="0% loss"),
+        dict(name="DNS / HTTPS",status="pass",value="Resolved · HTTP 200",detail="Bound to eth0; certificate verified")]
+    auto_results=AutoTestResultsScreen.from_report(app,report)
+    app.push(auto_results);snap(app,"42-autotest-results","AutoTest: results and report");app.pop()
+    profile=ProfileScreen(app,PROFILES[1]);app.push(profile);snap(app,"43-autotest-profile","AutoTest: editable profile");app.pop()
+    wifi_profile=ProfileScreen(app,dict(PROFILES[2],wifi_ssid="Example Office Wi-Fi"))
+    wifi_profile.list.offset=55
+    app.push(wifi_profile);snap(app,"44-autotest-wifi","AutoTest: SSID and session password");app.pop()
     menu.select_tab(0)
 
     # Port Info
@@ -283,6 +371,7 @@ def main():
     app.pop()
 
     # Ping
+    from types import SimpleNamespace
     ps = PingScreen(app); app.push(ps); ps.set_target("192.168.10.1")
     rtts = [0.61, 0.58, 0.72, 0.55, 0.60, 1.42, 0.57, 0.59, None, 0.63, 0.56, 0.71, 0.58, 0.60, 0.62, 0.59]
     ps.log.clear(); ps.log.append("$ ping -n -O -W 2 -I eth0 192.168.10.1", T.DIM)
@@ -291,8 +380,15 @@ def main():
                 else f"no answer yet for icmp_seq={i}")
         ps.on_line(line); ps.log.append(line, ps.color(line))
     ps.btn_go.label, ps.btn_go.style = "■ Stop", "stop"
+    ps.job = SimpleNamespace(running=True, stop=lambda: None, lines=[])
     ps.update = lambda: False
-    snap(app, "04-ping", "Ping"); app.pop()
+    snap(app, "04-ping", "Ping")
+    ps.toggle_result_view(); ps.toggle_result_view()
+    app.render()
+    pygame.image.save(app.display.frame, os.path.join(OUT, '04b-ping-chart.png'))
+    SHOTS.append(('04b-ping-chart', 'Ping: full-screen chart'))
+    ps.toggle_result_view()
+    app.pop()
 
     # Traceroute
     ts = TraceScreen(app); app.push(ts); ts.set_target("1.1.1.1")
@@ -350,7 +446,9 @@ def main():
     sp = SpeedScreen(app); app.push(sp)
     t = ST.SpeedTask(); t.phase = "done"; t.done = True; t.ping, t.jitter, t.down, t.up = 8.4, 0.9, 93.6, 91.8
     t.server = "Cloudflare LHR"
+    t.public_ip, t.isp, t.place = "203.0.113.77", "Example Broadband Ltd (AS64500)", "Maidstone, GB"
     t.lines = [("Server: Cloudflare LHR  (GB)", T.HEAD), ("Public IP: 203.0.113.77", T.DIM),
+               ("ISP: Example Broadband Ltd (AS64500)  ·  Maidstone, GB", T.DIM),
                ("Ping 8.4 ms  jitter 0.9 ms", None), ("Download 93.6 Mbps", T.GOOD), ("Upload 91.8 Mbps", T.GOOD)]
     sp.log.append("eth0 100 Mb/s full  (practical max ≈94 Mbps)", T.DIM)
     sp.task = t; sp.idx = 0; tick(app, 0.1)
@@ -552,6 +650,7 @@ def main():
     ch.toggle(); ch.toggle(); tick(app, 0.1)
     snap(app, "19b-wifi-channels-6ghz", "Wi-Fi: channel analyser (6 GHz)"); app.pop(); app.pop()
     app.status = dict(STATUS)
+    heatmap_shots(app)
 
     # Bluetooth
     U = lambda n: f"0000{n:04x}-0000-1000-8000-00805f9b34fb"
@@ -649,12 +748,16 @@ def main():
 
     # Keyboard, calibration, screensaver
     kb = KeyboardScreen(app, "Ping target", "192.168.10.", lambda v: None); app.push(kb)
-    snap(app, "27-keyboard", "On-screen keyboard"); kb.shift(); kb.sym()
-    snap(app, "28-keyboard-symbols", "On-screen keyboard: symbols"); app.pop()
-    cal = CalibrateScreen(app); app.push(cal); cal.idx = 1
-    snap(app, "29-calibration", "Touch calibration"); app.pop()
-    ss = ScreensaverScreen(app); ss.x, ss.y, ss.vx, ss.vy = 300, 120, 150, 90
-    ss.trail = [(300 - 6 * k, 120 - 4 * k) for k in range(5, -1, -1)]
+    if POCKET:
+        snap(app, "27-keyboard", "Text entry with the built-in keyboard"); app.pop()
+    else:
+        snap(app, "27-keyboard", "On-screen keyboard"); kb.shift(); kb.sym()
+        snap(app, "28-keyboard-symbols", "On-screen keyboard: symbols"); app.pop()
+        cal = CalibrateScreen(app); app.push(cal); cal.idx = 1
+        snap(app, "29-calibration", "Touch calibration"); app.pop()
+    ss = ScreensaverScreen(app); ss.x, ss.y, ss.vx, ss.vy, ss.ci, ss.trail = 120, 230, 150, -110, 0, []
+    for _ in range(70):
+        ss.last -= 1 / 30; ss.update()
     ss.update = lambda: True
     app.push(ss); app.render(); pygame.image.save(app.display.frame, os.path.join(OUT, "30-screensaver.png"))
     SHOTS.append(("30-screensaver", "Screensaver")); print("   30-screensaver")
@@ -696,7 +799,8 @@ def main():
             ("Gateway ICMP", "Replies received", "192.168.10.1", T.GOOD),
             ("DNS / IPv4 target", "198.51.100.80", "Resolver 192.168.10.5", T.GOOD),
             ("TCP 443", "Connected", "198.51.100.80", T.GOOD),
-            ("HTTPS / TLS", "HTTP 200", "Certificate verified; response received", T.GOOD)],
+            ("HTTPS / TLS", "HTTP 200", "Certificate verified; response received", T.GOOD),
+            ("Public IP / ISP", "203.0.113.77", "Example Broadband Ltd (AS64500)", T.GOOD)],
             "$ ping -4 -n -I eth0 -c 2 -W 1 -w 3 192.168.10.1\n2 packets transmitted, 2 received\n$ dig -4 -b 192.168.10.37 +short @192.168.10.5 example.com A\n198.51.100.80\nTCP connect to 198.51.100.80:443 via eth0\nHTTPS / TLS: HTTP 200. Certificate verified; response received")]
     for cls, name, title, rows, raw in examples:
         screen = cls(app)
@@ -704,6 +808,10 @@ def main():
                                        for t, v, d, c in rows], lines=[(line, T.FG) for line in raw.splitlines()])
         app.push(screen); snap(app, name, title); app.pop()
 
+    if POCKET:
+        pocket_extras()
+        print(f"{len(SHOTS)} screenshots")
+        return
     # Portrait examples
     papp = new_app((320, 480))
     papp.push(MenuScreen(papp)); snap(papp, "31-portrait-menu", "Portrait: main menu")

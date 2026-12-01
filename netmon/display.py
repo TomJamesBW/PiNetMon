@@ -31,8 +31,19 @@ def list_framebuffers():
     return out
 
 
-def find_framebuffer(lcd_only=False):
+def find_framebuffer(lcd_only=False, panel=None):
     fbs = list_framebuffers()
+    if panel:
+        # A known built-in panel (PocketTerm35: HDMI, so the KMS framebuffer): match its
+        # resolution, then any DRM framebuffer once the mode has been set.
+        for dev, name, w, h in fbs:
+            if (w, h) in (tuple(panel), tuple(panel)[::-1]):
+                return dev
+        for dev, name, w, h in fbs:
+            if "drm" in name.lower():
+                return dev
+        if lcd_only:
+            return None
     for dev, name, w, h in fbs:
         spi = "/spi" in os.path.realpath("/sys/class/graphics/" + os.path.basename(dev) + "/device")
         if any(k in name.lower() for k in LCD_HINTS) or spi:
@@ -57,17 +68,17 @@ def resolve_rotation(rotation, size):
     return angle
 
 
-def wait_framebuffer(preferred="auto", timeout=10, lcd_only=False):
+def wait_framebuffer(preferred="auto", timeout=10, lcd_only=False, panel=None):
     """Wait for the SPI panel instead of choosing early HDMI while its driver loads."""
     deadline = time.monotonic() + max(0, timeout)
     automatic = not preferred or preferred == "auto"
     while True:
-        dev = find_framebuffer(lcd_only=True) if automatic else preferred
+        dev = find_framebuffer(lcd_only=True, panel=panel) if automatic else preferred
         if dev and os.path.exists(dev):
             return dev
         if time.monotonic() >= deadline:
             if automatic and not lcd_only:
-                dev = find_framebuffer()
+                dev = find_framebuffer(panel=panel)
                 return dev if dev and os.path.exists(dev) else None
             return None
         time.sleep(0.2)
@@ -246,6 +257,11 @@ class WindowDisplay:
                 q.put(("move", e.pos[0] // s, e.pos[1] // s, e.pos[0] // s, e.pos[1] // s))
             elif e.type == pygame.MOUSEBUTTONUP and e.button == 1:
                 q.put(("up", e.pos[0] // s, e.pos[1] // s, e.pos[0] // s, e.pos[1] // s))
+            elif e.type == pygame.KEYDOWN:
+                from .keys import pygame_key_event
+                ev = pygame_key_event(e)
+                if ev:
+                    q.put(ev)
 
     def close(self):
         pygame.display.quit()

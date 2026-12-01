@@ -1,4 +1,5 @@
 from .. import netutil as N, theme as T
+from ..theme import P
 from ..tools.blink import blink
 from ..widgets import Button, LogView
 from .base import Screen
@@ -15,9 +16,9 @@ class BlinkScreen(Screen):
         self.job = None
         self.idx = 0
         m, y = self.m, self.hdr + self.m
-        self.b_go = self.add(Button((m, y, self.W - 2 * m, 36), f"▶ Blink {self.ifc} · 10s",
+        self.b_go = self.add(Button((m, y, self.W - 2 * m, P(36)), f"▶ Blink {self.ifc} · 10s",
                                     self.toggle, style="primary", font_size=15))
-        y += 40
+        y += P(40)
         self.log = self.add(LogView((m, y, self.W - 2 * m, self.H - y - m), size=12))
         self.log.append("Find the switch port by pulsing its activity LED with timed traffic bursts.", T.HEAD)
         self.log.append("Requires a wired link, an IPv4 address and a gateway on this interface. The switch must display traffic activity on its port LED.", T.DIM)

@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="pinetmon-heatmap-version" content="1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PiNetMon · Wi-Fi Heat Map</title>
+<style>
+:root{color-scheme:light;--ink:#132c3d;--muted:#526778;--line:#dce5eb;--teal:#007e83;--navy:#0c1d2b;--paper:#f2f6f8;--good:#176c45;--bad:#b22b3d;--warn:#8a5a00}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--paper);color:var(--ink)}
+button,input,select{font:inherit;color:var(--ink)}
+button,.file-button{cursor:pointer;border:1px solid #a9becb;background:#fff;border-radius:7px;padding:8px 13px;font-weight:600;display:inline-block;position:relative}
+button:hover,.file-button:hover{border-color:var(--teal)}
+.primary{background:var(--teal);color:#fff;border-color:var(--teal)}.primary:hover{background:#00666b}
+.file-button input{position:absolute;width:1px;height:1px;opacity:0}
+header{background:var(--navy);color:#fff;padding:20px 30px;display:flex;gap:20px;align-items:center;justify-content:space-between}
+header strong{font-size:24px;letter-spacing:-1px}header span{color:#a9c8d6}header small{color:#a9c8d6}
+.toolbar{padding:14px 30px;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.toolbar p{margin:0 0 0 auto;color:var(--muted);font-size:13px}
+.layout{display:grid;grid-template-columns:330px minmax(0,1fr);min-height:calc(100vh - 140px)}
+aside{border-right:1px solid var(--line);background:#fff;padding:18px}
+.eyebrow{font-size:13px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin:16px 0 8px}
+.eyebrow:first-child{margin-top:0}
+.survey-row{width:100%;text-align:left;border:1px solid var(--line);border-radius:9px;background:#fff;padding:10px 12px;margin-bottom:8px;font-weight:400}
+.survey-row strong{display:block}.survey-row small{color:var(--muted)}
+.survey-row.selected{border-color:var(--teal);box-shadow:inset 3px 0 0 var(--teal)}
+.field{display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center;margin:7px 0}
+.field label{font-size:14px;color:var(--muted)}
+.field input[type=number],.field select{width:100%;padding:6px 8px;border:1px solid #b8cad5;border-radius:6px;background:#fff}
+.pair{display:flex;gap:6px;align-items:center}.pair input{width:100%}
+.hint{font-size:13px;color:var(--muted);margin:4px 0}
+main{padding:24px 30px 60px;min-width:0}
+h1{font-size:28px;line-height:1.2;margin:4px 0}
+.sub{color:var(--muted);margin:0 0 14px}
+.notice{border:1px solid #dfc17e;border-radius:8px;background:#fff8e7;padding:10px 14px;margin:10px 0}
+.notice[hidden]{display:none}
+.map-wrap{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}
+canvas#map{display:block;max-width:100%;border-radius:6px;touch-action:none;cursor:default}
+.legend{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.legend .bar{height:12px;width:260px;border-radius:6px;background:linear-gradient(90deg,#c62828,#ef6c00,#f9a825,#c0ca33,#43a047,#1b7a3c)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.metric{background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+.metric b{display:block;font-size:20px}.metric span{font-size:13px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f7fafb;font-size:13px;color:var(--muted)}
+tr.point{cursor:pointer}tr.point:hover{background:#f3f9fa}
+tr.detail td{background:#fbfdfe;padding:0 8px 10px 28px}
+tr.detail table{font-size:13px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.empty{color:var(--muted);padding:40px 0;text-align:center}
+.raw-actions{display:flex;gap:8px;align-items:center;margin:26px 0 8px}
+.raw-actions h2{margin:0 auto 0 0;font-size:20px}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:900px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}.metrics{grid-template-columns:1fr 1fr}}
+@media print{header,.toolbar,aside,.raw-actions button{display:none!important}.layout{display:block}main{padding:0}}
+</style>
+</head>
+<body>
+<header><div><strong>▦ PiNetMon</strong> <span> / Wi-Fi Heat Map</span></div><small>Offline · Viewer v1</small></header>
+<div class="toolbar">
+<label class="file-button primary">Open survey JSON<input id="files" type="file" accept=".json,application/json" multiple></label>
+<label class="file-button">Floor plan image<input id="plan" type="file" accept="image/png,image/jpeg"></label>
+<button id="clear-plan" type="button">Remove floor plan</button>
+<button id="export-pdf" type="button" class="primary">Save PDF report</button>
+<button id="export-png" type="button">Save heat map PNG</button>
+<button id="export-csv" type="button">Save raw data CSV</button>
+<p>Surveys and floor plans stay on this computer. No uploads or internet connection.</p>
+</div>
+<div id="messages" class="notice" hidden role="status" aria-live="polite"></div>
+<div class="layout">
+<aside aria-label="Survey and layout">
+<div class="eyebrow">Surveys</div>
+<div id="survey-list"></div>
+
+<div class="eyebrow">Grid and area</div>
+<div class="field"><label for="rows">Grid rows</label><input id="rows" type="number" min="1" max="26" step="1"></div>
+<div class="field"><label for="cols">Grid columns</label><input id="cols" type="number" min="1" max="26" step="1"></div>
+<div class="field"><label for="width">Area width (m)</label><input id="width" type="number" min="1" max="1000" step="0.5"></div>
+<div class="field"><label for="height">Area depth (m)</label><input id="height" type="number" min="1" max="1000" step="0.5"></div>
+<div class="field"><label for="order">Walk order</label><select id="order"><option value="rows">Row by row</option><option value="snake">Snake (alternate rows)</option></select></div>
+<div class="field"><label for="start">First point</label><select id="start"><option value="tl">Top left</option><option value="tr">Top right</option><option value="bl">Bottom left</option><option value="br">Bottom right</option></select></div>
+<p class="hint" id="placement-hint"></p>
+<button id="reset-moves" type="button">Reset moved points</button>
+
+<div class="eyebrow">Network</div>
+<div class="field"><label for="band">Band</label><select id="band"><option value="">All bands</option><option value="2.4 GHz">2.4 GHz</option><option value="5 GHz">5 GHz</option><option value="6 GHz">6 GHz</option></select></div>
+<div class="field"><label for="network">Show</label><select id="network"></select></div>
+
+<div class="eyebrow">Display</div>
+<div class="field"><label for="plan-opacity">Floor plan</label><input id="plan-opacity" type="range" min="0" max="100" value="100"></div>
+<div class="field"><label for="heat-opacity">Heat map</label><input id="heat-opacity" type="range" min="10" max="100" value="60"></div>
+<div class="field"><label for="labels">Point labels</label><select id="labels"><option value="both">Number and dBm</option><option value="dbm">dBm only</option><option value="none">Hidden</option></select></div>
+<p class="hint">Drag a point to another cell to correct where it was taken. Layout choices are remembered in this browser.</p>
+</aside>
+<main id="main" aria-label="Heat map">
+<p class="empty" id="empty">No survey loaded. Open a survey JSON file, or save one from PiNetMon to this drive.</p>
+<div id="view" hidden>
+<div class="eyebrow" id="eyebrow"></div>
+<h1 id="title"></h1>
+<p class="sub" id="subtitle"></p>
+<div class="metrics" id="metrics"></div>
+<div class="map-wrap">
+<canvas id="map" width="900" height="600" aria-label="Signal heat map"></canvas>
+<div class="legend"><span>−90 dBm</span><span class="bar"></span><span>−30 dBm</span><span id="legend-note"></span></div>
+</div>
+<div class="raw-actions"><h2>Raw data</h2><button id="expand" type="button">Expand all</button></div>
+<div id="raw"></div>
+</div>
+</main>
+</div>
+<script id="embedded-surveys" type="application/json">{"viewer_version":1,"surveys":[{"schema":"pinetmon.wifisurvey","schema_version":1,"id":"00000000000000000000000000000001","name":"Example office, first floor","device_name":"Field Kit 01","app_version":"1.2","created_at":"2026-11-30T10:00:00Z","updated_at":"2026-11-30T10:30:00Z","adapter":{"iface":"wlan0"},"samples_per_point":3,"order":"snake","grid":{"rows":4,"cols":6},"points":[{"at":"2026-11-30T10:00:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-50,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-50.0,"signal_min":-51.0,"signal_max":-49.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-55.0,"signal_min":-57.0,"signal_max":-53.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-71.0,"signal_min":-73.0,"signal_max":-69.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-84.3,"signal_min":-85.0,"signal_max":-84.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-87.7,"signal_min":-88.0,"signal_max":-87.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-91.5,"signal_min":-92.0,"signal_max":-91.0,"seen":2}],"n":1,"cell":[0,0]},{"at":"2026-11-30T10:01:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-48,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-47.7,"signal_min":-48.0,"signal_max":-47.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-51.7,"signal_min":-52.0,"signal_max":-51.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-62.0,"signal_min":-62.0,"signal_max":-62.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-87.7,"signal_min":-89.0,"signal_max":-86.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-89.0,"signal_min":-90.0,"signal_max":-87.0,"seen":3}],"n":2,"cell":[0,1]},{"at":"2026-11-30T10:02:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-67,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-41.0,"signal_min":-42.0,"signal_max":-40.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-67.3,"signal_min":-68.0,"signal_max":-67.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-71.3,"signal_min":-72.0,"signal_max":-71.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-76.0,"signal_min":-77.0,"signal_max":-75.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-77.7,"signal_min":-79.0,"signal_max":-77.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-84.3,"signal_min":-85.0,"signal_max":-84.0,"seen":3}],"n":3,"cell":[0,2]},{"at":"2026-11-30T10:03:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-75,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-38.7,"signal_min":-40.0,"signal_max":-37.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-71.3,"signal_min":-73.0,"signal_max":-70.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-74.7,"signal_min":-77.0,"signal_max":-72.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-76.3,"signal_min":-78.0,"signal_max":-75.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-77.7,"signal_min":-78.0,"signal_max":-77.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-81.0,"signal_min":-83.0,"signal_max":-79.0,"seen":3}],"n":4,"cell":[0,3]},{"at":"2026-11-30T10:04:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-74,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-53.7,"signal_min":-56.0,"signal_max":-52.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-60.7,"signal_min":-61.0,"signal_max":-60.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-73.7,"signal_min":-75.0,"signal_max":-72.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-79.3,"signal_min":-82.0,"signal_max":-78.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-80.0,"signal_min":-82.0,"signal_max":-79.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-83.7,"signal_min":-86.0,"signal_max":-82.0,"seen":3}],"n":5,"cell":[0,4]},{"at":"2026-11-30T10:05:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-76,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-39.0,"signal_min":-40.0,"signal_max":-38.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-61.3,"signal_min":-62.0,"signal_max":-60.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-76.3,"signal_min":-78.0,"signal_max":-75.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-78.0,"signal_min":-80.0,"signal_max":-77.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-82.7,"signal_min":-84.0,"signal_max":-82.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-88.7,"signal_min":-90.0,"signal_max":-87.0,"seen":3}],"n":6,"cell":[0,5]},{"at":"2026-11-30T10:06:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-69,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-60.7,"signal_min":-62.0,"signal_max":-60.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-63.0,"signal_min":-65.0,"signal_max":-61.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-68.7,"signal_min":-70.0,"signal_max":-67.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-71.7,"signal_min":-73.0,"signal_max":-71.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-81.0,"signal_min":-81.0,"signal_max":-81.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-87.7,"signal_min":-88.0,"signal_max":-87.0,"seen":3}],"n":7,"cell":[1,5]},{"at":"2026-11-30T10:07:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-66,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-56.3,"signal_min":-58.0,"signal_max":-55.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-66.0,"signal_min":-66.0,"signal_max":-66.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-67.3,"signal_min":-70.0,"signal_max":-66.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-69.7,"signal_min":-70.0,"signal_max":-69.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-78.7,"signal_min":-80.0,"signal_max":-76.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-82.7,"signal_min":-83.0,"signal_max":-82.0,"seen":3}],"n":8,"cell":[1,4]},{"at":"2026-11-30T10:08:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-70,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-50.3,"signal_min":-51.0,"signal_max":-49.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-70.3,"signal_min":-71.0,"signal_max":-70.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-72.3,"signal_min":-74.0,"signal_max":-71.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-74.7,"signal_min":-79.0,"signal_max":-71.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-75.0,"signal_min":-76.0,"signal_max":-74.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-79.0,"signal_min":-80.0,"signal_max":-78.0,"seen":3}],"n":9,"cell":[1,3]},{"at":"2026-11-30T10:09:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-66,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-51.0,"signal_min":-53.0,"signal_max":-49.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-66.3,"signal_min":-67.0,"signal_max":-66.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-68.0,"signal_min":-72.0,"signal_max":-66.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-71.0,"signal_min":-72.0,"signal_max":-70.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-71.7,"signal_min":-74.0,"signal_max":-70.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-77.7,"signal_min":-79.0,"signal_max":-77.0,"seen":3}],"n":10,"cell":[1,2]},{"at":"2026-11-30T10:10:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-47,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-47.3,"signal_min":-49.0,"signal_max":-46.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-49.3,"signal_min":-51.0,"signal_max":-47.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-64.3,"signal_min":-65.0,"signal_max":-64.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-72.0,"signal_min":-74.0,"signal_max":-70.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-76.3,"signal_min":-78.0,"signal_max":-75.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-89.0,"signal_min":-90.0,"signal_max":-88.0,"seen":3}],"n":11,"cell":[1,1]},{"at":"2026-11-30T10:11:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-51,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-51.0,"signal_min":-54.0,"signal_max":-49.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-54.7,"signal_min":-56.0,"signal_max":-53.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-70.7,"signal_min":-72.0,"signal_max":-69.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-73.3,"signal_min":-74.0,"signal_max":-73.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-81.0,"signal_min":-82.0,"signal_max":-80.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-89.0,"signal_min":-89.0,"signal_max":-89.0,"seen":1}],"n":12,"cell":[1,0]},{"at":"2026-11-30T10:12:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-70,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-69.7,"signal_min":-72.0,"signal_max":-67.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-71.3,"signal_min":-72.0,"signal_max":-71.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-81.7,"signal_min":-84.0,"signal_max":-80.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-82.7,"signal_min":-84.0,"signal_max":-81.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-86.7,"signal_min":-87.0,"signal_max":-86.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-90.5,"signal_min":-91.0,"signal_max":-90.0,"seen":2}],"n":13,"cell":[2,0]},{"at":"2026-11-30T10:13:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-68,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-68.3,"signal_min":-71.0,"signal_max":-66.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-71.0,"signal_min":-72.0,"signal_max":-70.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-73.0,"signal_min":-75.0,"signal_max":-72.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-77.0,"signal_min":-78.0,"signal_max":-76.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-80.7,"signal_min":-82.0,"signal_max":-80.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-83.0,"signal_min":-84.0,"signal_max":-81.0,"seen":3}],"n":14,"cell":[2,1]},{"at":"2026-11-30T10:14:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-66,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-58.7,"signal_min":-60.0,"signal_max":-57.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-65.7,"signal_min":-68.0,"signal_max":-64.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-69.7,"signal_min":-71.0,"signal_max":-68.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-72.0,"signal_min":-73.0,"signal_max":-71.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-76.7,"signal_min":-79.0,"signal_max":-75.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-77.7,"signal_min":-79.0,"signal_max":-77.0,"seen":3}],"n":15,"cell":[2,2]},{"at":"2026-11-30T10:15:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-59,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-59.0,"signal_min":-61.0,"signal_max":-58.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-59.3,"signal_min":-61.0,"signal_max":-58.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-62.3,"signal_min":-63.0,"signal_max":-61.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-70.7,"signal_min":-71.0,"signal_max":-70.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-74.0,"signal_min":-76.0,"signal_max":-72.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-83.7,"signal_min":-84.0,"signal_max":-83.0,"seen":3}],"n":16,"cell":[2,3]},{"at":"2026-11-30T10:16:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-42,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-42.3,"signal_min":-43.0,"signal_max":-41.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-46.0,"signal_min":-48.0,"signal_max":-44.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-68.3,"signal_min":-69.0,"signal_max":-67.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-80.0,"signal_min":-81.0,"signal_max":-79.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-81.3,"signal_min":-83.0,"signal_max":-79.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-85.0,"signal_min":-88.0,"signal_max":-83.0,"seen":3}],"n":17,"cell":[2,4]},{"at":"2026-11-30T10:17:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-51,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-51.0,"signal_min":-52.0,"signal_max":-50.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-54.0,"signal_min":-56.0,"signal_max":-52.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-72.0,"signal_min":-73.0,"signal_max":-71.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-77.7,"signal_min":-78.0,"signal_max":-77.0,"seen":3}],"n":18,"cell":[2,5]},{"at":"2026-11-30T10:18:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-53,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-53.3,"signal_min":-55.0,"signal_max":-52.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-57.3,"signal_min":-59.0,"signal_max":-56.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-75.0,"signal_min":-77.0,"signal_max":-73.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-75.0,"signal_min":-76.0,"signal_max":-74.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-82.0,"signal_min":-84.0,"signal_max":-80.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-84.0,"signal_min":-88.0,"signal_max":-81.0,"seen":3}],"n":19,"cell":[3,5]},{"at":"2026-11-30T10:19:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-49,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-48.7,"signal_min":-50.0,"signal_max":-48.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-51.7,"signal_min":-53.0,"signal_max":-51.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-74.7,"signal_min":-77.0,"signal_max":-72.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-75.3,"signal_min":-76.0,"signal_max":-74.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-77.3,"signal_min":-81.0,"signal_max":-75.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-85.0,"signal_min":-86.0,"signal_max":-83.0,"seen":3}],"n":20,"cell":[3,4]},{"at":"2026-11-30T10:20:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-58,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-58.0,"signal_min":-59.0,"signal_max":-57.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-62.3,"signal_min":-63.0,"signal_max":-62.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-64.7,"signal_min":-65.0,"signal_max":-64.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-80.3,"signal_min":-81.0,"signal_max":-80.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-84.0,"signal_min":-85.0,"signal_max":-83.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-86.7,"signal_min":-88.0,"signal_max":-86.0,"seen":3}],"n":21,"cell":[3,3]},{"at":"2026-11-30T10:21:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-65,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-64.7,"signal_min":-66.0,"signal_max":-64.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-65.0,"signal_min":-66.0,"signal_max":-64.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-72.3,"signal_min":-74.0,"signal_max":-71.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-86.0,"signal_min":-88.0,"signal_max":-84.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-89.3,"signal_min":-91.0,"signal_max":-88.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-89.3,"signal_min":-91.0,"signal_max":-88.0,"seen":3}],"n":22,"cell":[3,2]},{"at":"2026-11-30T10:22:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-74,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-72.7,"signal_min":-73.0,"signal_max":-72.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-74.3,"signal_min":-76.0,"signal_max":-73.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-78.0,"signal_min":-79.0,"signal_max":-77.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-79.3,"signal_min":-80.0,"signal_max":-79.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-82.0,"signal_min":-82.0,"signal_max":-82.0,"seen":3}],"n":23,"cell":[3,1]},{"at":"2026-11-30T10:23:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-74,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-74.0,"signal_min":-74.0,"signal_max":-74.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-79.7,"signal_min":-80.0,"signal_max":-79.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-83.0,"signal_min":-83.0,"signal_max":-83.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-84.0,"signal_min":-85.0,"signal_max":-82.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-84.3,"signal_min":-85.0,"signal_max":-83.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-84.3,"signal_min":-86.0,"signal_max":-83.0,"seen":3}],"n":24,"cell":[3,0]}]},{"schema":"pinetmon.wifisurvey","schema_version":1,"id":"00000000000000000000000000000002","name":"Example office, first floor (numbered points)","device_name":"Field Kit 01","app_version":"1.2","created_at":"2026-11-30T09:00:00Z","updated_at":"2026-11-30T10:30:00Z","adapter":{"iface":"wlan0"},"samples_per_point":3,"order":"snake","grid":null,"points":[{"at":"2026-11-30T10:00:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-50,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-50.0,"signal_min":-51.0,"signal_max":-49.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-55.0,"signal_min":-57.0,"signal_max":-53.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-71.0,"signal_min":-73.0,"signal_max":-69.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-84.3,"signal_min":-85.0,"signal_max":-84.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-87.7,"signal_min":-88.0,"signal_max":-87.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-91.5,"signal_min":-92.0,"signal_max":-91.0,"seen":2}],"n":1,"cell":null},{"at":"2026-11-30T10:01:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-48,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-47.7,"signal_min":-48.0,"signal_max":-47.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-51.7,"signal_min":-52.0,"signal_max":-51.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-62.0,"signal_min":-62.0,"signal_max":-62.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-87.7,"signal_min":-89.0,"signal_max":-86.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-89.0,"signal_min":-90.0,"signal_max":-87.0,"seen":3}],"n":2,"cell":null},{"at":"2026-11-30T10:02:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-67,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-41.0,"signal_min":-42.0,"signal_max":-40.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-67.3,"signal_min":-68.0,"signal_max":-67.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-71.3,"signal_min":-72.0,"signal_max":-71.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-76.0,"signal_min":-77.0,"signal_max":-75.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-77.7,"signal_min":-79.0,"signal_max":-77.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-84.3,"signal_min":-85.0,"signal_max":-84.0,"seen":3}],"n":3,"cell":null},{"at":"2026-11-30T10:03:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-75,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-38.7,"signal_min":-40.0,"signal_max":-37.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-71.3,"signal_min":-73.0,"signal_max":-70.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-74.7,"signal_min":-77.0,"signal_max":-72.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-76.3,"signal_min":-78.0,"signal_max":-75.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-77.7,"signal_min":-78.0,"signal_max":-77.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-81.0,"signal_min":-83.0,"signal_max":-79.0,"seen":3}],"n":4,"cell":null},{"at":"2026-11-30T10:04:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-74,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-53.7,"signal_min":-56.0,"signal_max":-52.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-60.7,"signal_min":-61.0,"signal_max":-60.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-73.7,"signal_min":-75.0,"signal_max":-72.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-79.3,"signal_min":-82.0,"signal_max":-78.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-80.0,"signal_min":-82.0,"signal_max":-79.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-83.7,"signal_min":-86.0,"signal_max":-82.0,"seen":3}],"n":5,"cell":null},{"at":"2026-11-30T10:05:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-76,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-39.0,"signal_min":-40.0,"signal_max":-38.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-61.3,"signal_min":-62.0,"signal_max":-60.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-76.3,"signal_min":-78.0,"signal_max":-75.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-78.0,"signal_min":-80.0,"signal_max":-77.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-82.7,"signal_min":-84.0,"signal_max":-82.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-88.7,"signal_min":-90.0,"signal_max":-87.0,"seen":3}],"n":6,"cell":null},{"at":"2026-11-30T10:06:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-69,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-60.7,"signal_min":-62.0,"signal_max":-60.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-63.0,"signal_min":-65.0,"signal_max":-61.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-68.7,"signal_min":-70.0,"signal_max":-67.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-71.7,"signal_min":-73.0,"signal_max":-71.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-81.0,"signal_min":-81.0,"signal_max":-81.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-87.7,"signal_min":-88.0,"signal_max":-87.0,"seen":3}],"n":7,"cell":null},{"at":"2026-11-30T10:07:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-66,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-56.3,"signal_min":-58.0,"signal_max":-55.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-66.0,"signal_min":-66.0,"signal_max":-66.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-67.3,"signal_min":-70.0,"signal_max":-66.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-69.7,"signal_min":-70.0,"signal_max":-69.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-78.7,"signal_min":-80.0,"signal_max":-76.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-82.7,"signal_min":-83.0,"signal_max":-82.0,"seen":3}],"n":8,"cell":null},{"at":"2026-11-30T10:08:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-70,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-50.3,"signal_min":-51.0,"signal_max":-49.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-70.3,"signal_min":-71.0,"signal_max":-70.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-72.3,"signal_min":-74.0,"signal_max":-71.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-74.7,"signal_min":-79.0,"signal_max":-71.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-75.0,"signal_min":-76.0,"signal_max":-74.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-79.0,"signal_min":-80.0,"signal_max":-78.0,"seen":3}],"n":9,"cell":null},{"at":"2026-11-30T10:09:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-66,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-51.0,"signal_min":-53.0,"signal_max":-49.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-66.3,"signal_min":-67.0,"signal_max":-66.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-68.0,"signal_min":-72.0,"signal_max":-66.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-71.0,"signal_min":-72.0,"signal_max":-70.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-71.7,"signal_min":-74.0,"signal_max":-70.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-77.7,"signal_min":-79.0,"signal_max":-77.0,"seen":3}],"n":10,"cell":null},{"at":"2026-11-30T10:10:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-47,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-47.3,"signal_min":-49.0,"signal_max":-46.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-49.3,"signal_min":-51.0,"signal_max":-47.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-64.3,"signal_min":-65.0,"signal_max":-64.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-72.0,"signal_min":-74.0,"signal_max":-70.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-76.3,"signal_min":-78.0,"signal_max":-75.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-89.0,"signal_min":-90.0,"signal_max":-88.0,"seen":3}],"n":11,"cell":null},{"at":"2026-11-30T10:11:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-51,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-51.0,"signal_min":-54.0,"signal_max":-49.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-54.7,"signal_min":-56.0,"signal_max":-53.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-70.7,"signal_min":-72.0,"signal_max":-69.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-73.3,"signal_min":-74.0,"signal_max":-73.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-81.0,"signal_min":-82.0,"signal_max":-80.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-89.0,"signal_min":-89.0,"signal_max":-89.0,"seen":1}],"n":12,"cell":null},{"at":"2026-11-30T10:12:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-70,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-69.7,"signal_min":-72.0,"signal_max":-67.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-71.3,"signal_min":-72.0,"signal_max":-71.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-81.7,"signal_min":-84.0,"signal_max":-80.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-82.7,"signal_min":-84.0,"signal_max":-81.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-86.7,"signal_min":-87.0,"signal_max":-86.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-90.5,"signal_min":-91.0,"signal_max":-90.0,"seen":2}],"n":13,"cell":null},{"at":"2026-11-30T10:13:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-68,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-68.3,"signal_min":-71.0,"signal_max":-66.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-71.0,"signal_min":-72.0,"signal_max":-70.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-73.0,"signal_min":-75.0,"signal_max":-72.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-77.0,"signal_min":-78.0,"signal_max":-76.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-80.7,"signal_min":-82.0,"signal_max":-80.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-83.0,"signal_min":-84.0,"signal_max":-81.0,"seen":3}],"n":14,"cell":null},{"at":"2026-11-30T10:14:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-66,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-58.7,"signal_min":-60.0,"signal_max":-57.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-65.7,"signal_min":-68.0,"signal_max":-64.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-69.7,"signal_min":-71.0,"signal_max":-68.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-72.0,"signal_min":-73.0,"signal_max":-71.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-76.7,"signal_min":-79.0,"signal_max":-75.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-77.7,"signal_min":-79.0,"signal_max":-77.0,"seen":3}],"n":15,"cell":null},{"at":"2026-11-30T10:15:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-59,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-59.0,"signal_min":-61.0,"signal_max":-58.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-59.3,"signal_min":-61.0,"signal_max":-58.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-62.3,"signal_min":-63.0,"signal_max":-61.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-70.7,"signal_min":-71.0,"signal_max":-70.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-74.0,"signal_min":-76.0,"signal_max":-72.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-83.7,"signal_min":-84.0,"signal_max":-83.0,"seen":3}],"n":16,"cell":null},{"at":"2026-11-30T10:16:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-42,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-42.3,"signal_min":-43.0,"signal_max":-41.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-46.0,"signal_min":-48.0,"signal_max":-44.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-68.3,"signal_min":-69.0,"signal_max":-67.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-80.0,"signal_min":-81.0,"signal_max":-79.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-81.3,"signal_min":-83.0,"signal_max":-79.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-85.0,"signal_min":-88.0,"signal_max":-83.0,"seen":3}],"n":17,"cell":null},{"at":"2026-11-30T10:17:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-51,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-51.0,"signal_min":-52.0,"signal_max":-50.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-54.0,"signal_min":-56.0,"signal_max":-52.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-72.0,"signal_min":-73.0,"signal_max":-71.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-77.7,"signal_min":-78.0,"signal_max":-77.0,"seen":3}],"n":18,"cell":null},{"at":"2026-11-30T10:18:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-53,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-53.3,"signal_min":-55.0,"signal_max":-52.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-57.3,"signal_min":-59.0,"signal_max":-56.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-75.0,"signal_min":-77.0,"signal_max":-73.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-75.0,"signal_min":-76.0,"signal_max":-74.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-82.0,"signal_min":-84.0,"signal_max":-80.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-84.0,"signal_min":-88.0,"signal_max":-81.0,"seen":3}],"n":19,"cell":null},{"at":"2026-11-30T10:19:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-49,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-48.7,"signal_min":-50.0,"signal_max":-48.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-51.7,"signal_min":-53.0,"signal_max":-51.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-74.7,"signal_min":-77.0,"signal_max":-72.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-75.3,"signal_min":-76.0,"signal_max":-74.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-77.3,"signal_min":-81.0,"signal_max":-75.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-85.0,"signal_min":-86.0,"signal_max":-83.0,"seen":3}],"n":20,"cell":null},{"at":"2026-11-30T10:20:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-58,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-58.0,"signal_min":-59.0,"signal_max":-57.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-62.3,"signal_min":-63.0,"signal_max":-62.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-64.7,"signal_min":-65.0,"signal_max":-64.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-80.3,"signal_min":-81.0,"signal_max":-80.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-84.0,"signal_min":-85.0,"signal_max":-83.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-86.7,"signal_min":-88.0,"signal_max":-86.0,"seen":3}],"n":21,"cell":null},{"at":"2026-11-30T10:21:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","signal":-65,"freq":2462,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-64.7,"signal_min":-66.0,"signal_max":-64.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-65.0,"signal_min":-66.0,"signal_max":-64.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-72.3,"signal_min":-74.0,"signal_max":-71.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-86.0,"signal_min":-88.0,"signal_max":-84.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-89.3,"signal_min":-91.0,"signal_max":-88.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-89.3,"signal_min":-91.0,"signal_max":-88.0,"seen":3}],"n":22,"cell":null},{"at":"2026-11-30T10:22:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-74,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-72.7,"signal_min":-73.0,"signal_max":-72.0,"seen":3},{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-74.3,"signal_min":-76.0,"signal_max":-73.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-78.0,"signal_min":-79.0,"signal_max":-77.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-79.3,"signal_min":-80.0,"signal_max":-79.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-82.0,"signal_min":-82.0,"signal_max":-82.0,"seen":3}],"n":23,"cell":null},{"at":"2026-11-30T10:23:30Z","scans":3,"connected":{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","signal":-74,"freq":2412,"tx_rate":"866.7 MBit/s"},"readings":[{"bssid":"10:00:00:00:00:11","ssid":"OfficeNet","freq":2412,"channel":1,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-74.0,"signal_min":-74.0,"signal_max":-74.0,"seen":3},{"bssid":"10:00:00:00:00:01","ssid":"OfficeNet","freq":5180,"channel":36,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-79.7,"signal_min":-80.0,"signal_max":-79.0,"seen":3},{"bssid":"10:00:00:00:00:12","ssid":"OfficeNet","freq":2462,"channel":11,"band":"2.4 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":20,"signal":-83.0,"signal_min":-83.0,"signal_max":-83.0,"seen":3},{"bssid":"20:00:00:00:00:31","ssid":"DIRECT-Printer","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 4","width":20,"signal":-84.0,"signal_min":-85.0,"signal_max":-82.0,"seen":3},{"bssid":"10:00:00:00:00:02","ssid":"OfficeNet","freq":5220,"channel":44,"band":"5 GHz","security":"WPA2/WPA3","std":"Wi-Fi 6","width":80,"signal":-84.3,"signal_min":-85.0,"signal_max":-83.0,"seen":3},{"bssid":"10:00:00:00:00:21","ssid":"OfficeNet-Guest","freq":2437,"channel":6,"band":"2.4 GHz","security":"WPA2","std":"Wi-Fi 6","width":20,"signal":-84.3,"signal_min":-86.0,"signal_max":-83.0,"seen":3}],"n":24,"cell":null}]}],"warnings":[]}</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const SCHEMA = 'pinetmon.wifisurvey';
+const surveys = new Map();
+let current = null, planImage = null, dragging = null, expanded = new Set(), allExpanded = false;
+let layout = null;
+
+function node(tag, value, className) {
+  const el = document.createElement(tag);
+  if (value !== undefined && value !== null) el.textContent = String(value);
+  if (className) el.className = className;
+  return el;
+}
+function message(text) { const m = $('messages'); m.textContent = text || ''; m.hidden = !text; }
+function store(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {} }
+function recall(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (_) { return null; } }
+
+function valid(s) {
+  return s && typeof s === 'object' && s.schema === SCHEMA && s.schema_version === 1 &&
+    /^[0-9a-f]{32}$/.test(String(s.id || '')) && Array.isArray(s.points) &&
+    s.points.every(p => p && Number.isInteger(p.n) && Array.isArray(p.readings));
+}
+function add(s) { if (valid(s)) { surveys.set(s.id, s); return true; } return false; }
+
+// ---------------------------------------------------------------- grid geometry
+function cellLabel(c) { return c ? String.fromCharCode(65 + c[0]) + (c[1] + 1) : ''; }
+function walk(rows, cols, order, start) {
+  const out = [];
+  for (let r = 0; r < rows; r++) {
+    let cs = [...Array(cols).keys()];
+    if (order === 'snake' && r % 2) cs.reverse();
+    for (const c of cs) out.push([r, c]);
+  }
+  return out.map(([r, c]) => [start[0] === 'b' ? rows - 1 - r : r, start[1] === 'r' ? cols - 1 - c : c]);
+}
+function defaults(s) {
+  const n = s.points.length || 1;
+  const g = s.grid || {rows: Math.max(1, Math.round(Math.sqrt(n))), cols: Math.max(1, Math.ceil(n / Math.max(1, Math.round(Math.sqrt(n)))))};
+  return {rows: g.rows, cols: g.cols, width: 20, height: 20 * g.rows / g.cols, order: s.order || 'rows',
+          start: 'tl', band: '', network: '*', moves: {}, planOpacity: 100, heatOpacity: 60, labels: 'both'};
+}
+function placements() {
+  // Returns [{point, cell}] for every point that fits on the grid, plus the unplaced ones.
+  const s = current, L = layout, placed = [], unplaced = [];
+  const order = walk(L.rows, L.cols, L.order, L.start);
+  const inGrid = c => c && c[0] >= 0 && c[1] >= 0 && c[0] < L.rows && c[1] < L.cols;
+  const fromUnit = s.grid && s.grid.rows === L.rows && s.grid.cols === L.cols;
+  let seq = 0;
+  s.points.forEach(p => {
+    let cell = L.moves[p.n] || (fromUnit && p.cell ? p.cell : null);
+    if (!cell && !fromUnit && p.cell) cell = p.cell;
+    if (!cell) cell = order[seq];
+    seq++;
+    if (inGrid(cell)) placed.push({point: p, cell}); else unplaced.push(p);
+  });
+  return {placed, unplaced};
+}
+
+// ---------------------------------------------------------------- networks and values
+function readingsFor(p) {
+  return p.readings.filter(r => !layout.band || r.band === layout.band);
+}
+function valueAt(p) {
+  const net = layout.network, rs = readingsFor(p);
+  let pick;
+  if (net === '*') pick = rs;
+  else if (net.startsWith('ssid:')) pick = rs.filter(r => r.ssid === net.slice(5));
+  else pick = rs.filter(r => r.bssid === net.slice(6));
+  if (!pick.length) return null;
+  return pick.reduce((a, b) => (b.signal > a.signal ? b : a));
+}
+function networkOptions() {
+  const ssid = new Map(), ap = new Map();
+  current.points.forEach(p => readingsFor(p).forEach(r => {
+    if (r.ssid) ssid.set(r.ssid, Math.max(ssid.get(r.ssid) ?? -200, r.signal));
+    const prev = ap.get(r.bssid);
+    if (!prev || r.signal > prev.signal) ap.set(r.bssid, r);
+  }));
+  const sel = $('network');
+  sel.replaceChildren();
+  const add = (value, label, group) => { const o = node('option', label); o.value = value; (group || sel).appendChild(o); };
+  add('*', 'Strongest signal from any network');
+  const g1 = node('optgroup'); g1.label = 'Network (strongest access point)';
+  [...ssid.entries()].sort((a, b) => b[1] - a[1]).forEach(([s]) => add('ssid:' + s, s, g1));
+  const g2 = node('optgroup'); g2.label = 'Single access point (BSSID)';
+  [...ap.values()].sort((a, b) => (a.ssid || '').localeCompare(b.ssid || '') || b.signal - a.signal)
+    .forEach(r => add('bssid:' + r.bssid, `${r.ssid || '(hidden)'} · ${r.bssid} · ch ${r.channel} ${r.band}`, g2));
+  if (g1.children.length) sel.appendChild(g1);
+  if (g2.children.length) sel.appendChild(g2);
+  const values = [...sel.querySelectorAll('option')].map(o => o.value);
+  if (!values.includes(layout.network)) layout.network = '*';
+  sel.value = layout.network;
+}
+
+// ---------------------------------------------------------------- colours
+const STOPS = [[-90, [198, 40, 40]], [-80, [239, 108, 0]], [-72, [249, 168, 37]], [-67, [192, 202, 51]], [-55, [67, 160, 71]], [-30, [27, 122, 60]]];
+function colour(dbm) {
+  if (dbm <= STOPS[0][0]) return STOPS[0][1];
+  for (let i = 1; i < STOPS.length; i++) {
+    if (dbm <= STOPS[i][0]) {
+      const [a, ca] = STOPS[i - 1], [b, cb] = STOPS[i], t = (dbm - a) / (b - a);
+      return ca.map((v, k) => Math.round(v + (cb[k] - v) * t));
+    }
+  }
+  return STOPS[STOPS.length - 1][1];
+}
+function quality(dbm) {
+  return dbm >= -55 ? 'Excellent' : dbm >= -67 ? 'Good' : dbm >= -72 ? 'Fair' : dbm >= -80 ? 'Weak' : 'Poor';
+}
+
+// ---------------------------------------------------------------- drawing
+function geometry(canvas) {
+  const pad = 34;
+  const maxW = Math.min(1100, Math.max(320, canvas.parentElement.clientWidth - 28));
+  const aspect = layout.height / layout.width;
+  let w = maxW - pad * 2, h = w * aspect;
+  if (h > 760) { h = 760; w = h / aspect; }
+  return {pad, w, h, cw: w / layout.cols, ch: h / layout.rows};
+}
+function cellCentre(G, cell) { return [G.pad + (cell[1] + .5) * G.cw, G.pad + (cell[0] + .5) * G.ch]; }
+
+function draw(target, forExport) {
+  const canvas = target || $('map');
+  const G = geometry($('map'));
+  const extra = forExport ? 96 : 0;
+  canvas.width = Math.round(G.w + G.pad * 2);
+  canvas.height = Math.round(G.h + G.pad * 2 + extra);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (planImage && layout.planOpacity > 0) {
+    ctx.globalAlpha = layout.planOpacity / 100;
+    ctx.drawImage(planImage, G.pad, G.pad, G.w, G.h);
+    ctx.globalAlpha = 1;
+  }
+  const {placed, unplaced} = placements();
+  const samples = placed.map(({point, cell}) => ({point, cell, r: valueAt(point), xy: cellCentre(G, cell)}))
+                        .filter(s => s.r);
+  // Inverse-distance-weighted heat field, drawn at low resolution and smoothed when scaled.
+  if (samples.length) {
+    const step = 6, nx = Math.ceil(G.w / step), ny = Math.ceil(G.h / step);
+    const off = document.createElement('canvas'); off.width = nx; off.height = ny;
+    const octx = off.getContext('2d'), img = octx.createImageData(nx, ny);
+    const reach = Math.max(G.cw, G.ch) * 2.2;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const x = G.pad + (i + .5) * step, y = G.pad + (j + .5) * step;
+      let num = 0, den = 0, near = Infinity, exact = null;
+      for (const s of samples) {
+        const dx = x - s.xy[0], dy = y - s.xy[1], d2 = dx * dx + dy * dy;
+        if (d2 < 1) { exact = s.r.signal; break; }
+        const wgt = 1 / (d2 * d2 / 1e4);
+        num += wgt * s.r.signal; den += wgt; near = Math.min(near, Math.sqrt(d2));
+      }
+      const v = exact ?? num / den;
+      const fade = exact !== null ? 1 : Math.max(0, Math.min(1, 1.25 - near / reach));
+      const c = colour(v), k = (j * nx + i) * 4;
+      img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2];
+      img.data[k + 3] = Math.round(255 * fade * layout.heatOpacity / 100);
+    }
+    octx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(off, G.pad, G.pad, G.w, G.h);
+  }
+  // Grid, cell names and outline.
+  ctx.strokeStyle = 'rgba(12,29,43,.25)'; ctx.lineWidth = 1;
+  for (let r = 0; r <= layout.rows; r++) { ctx.beginPath(); ctx.moveTo(G.pad, G.pad + r * G.ch); ctx.lineTo(G.pad + G.w, G.pad + r * G.ch); ctx.stroke(); }
+  for (let c = 0; c <= layout.cols; c++) { ctx.beginPath(); ctx.moveTo(G.pad + c * G.cw, G.pad); ctx.lineTo(G.pad + c * G.cw, G.pad + G.h); ctx.stroke(); }
+  ctx.fillStyle = '#526778'; ctx.font = '12px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let c = 0; c < layout.cols; c++) ctx.fillText(String(c + 1), G.pad + (c + .5) * G.cw, G.pad - 12);
+  for (let r = 0; r < layout.rows; r++) ctx.fillText(String.fromCharCode(65 + r), G.pad - 14, G.pad + (r + .5) * G.ch);
+  // Scale: metres along the bottom edge.
+  ctx.textAlign = 'left';
+  ctx.fillText(`${fmt(layout.width)} m × ${fmt(layout.height)} m · cell ${fmt(layout.width / layout.cols)} × ${fmt(layout.height / layout.rows)} m`, G.pad, G.pad + G.h + 16);
+  // Points.
+  const radius = Math.max(9, Math.min(17, Math.min(G.cw, G.ch) * .22));
+  placed.forEach(({point, cell}) => {
+    const r = valueAt(point);
+    const [x, y] = dragging && dragging.point === point ? dragging.xy : cellCentre(G, cell);
+    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = r ? `rgb(${colour(r.signal).join(',')})` : '#9aa9b4';
+    ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(radius * .85)}px system-ui,sans-serif`; ctx.textAlign = 'center';
+    if (layout.labels !== 'none') {
+      ctx.fillText(layout.labels === 'both' ? String(point.n) : (r ? Math.round(r.signal) : '–'), x, y + 1);
+      if (layout.labels === 'both') {
+        const label = r ? `${Math.round(r.signal)} dBm` : 'not seen';
+        ctx.font = '12px system-ui,sans-serif';
+        const tw = ctx.measureText(label).width + 8;
+        ctx.fillStyle = 'rgba(12,29,43,.78)'; ctx.fillRect(x - tw / 2, y + radius + 2, tw, 16);
+        ctx.fillStyle = '#fff'; ctx.fillText(label, x, y + radius + 10);
+      }
+    }
+  });
+  if (forExport) {
+    const y0 = G.pad * 2 + G.h + 8;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#132c3d';
+    ctx.font = 'bold 16px system-ui,sans-serif';
+    ctx.fillText(`${current.name} · ${$('network').selectedOptions[0]?.textContent || ''}${layout.band ? ' · ' + layout.band : ''}`, G.pad, y0);
+    const grad = ctx.createLinearGradient(G.pad, 0, G.pad + 260, 0);
+    STOPS.forEach(([d, c]) => grad.addColorStop((d + 90) / 60, `rgb(${c.join(',')})`));
+    ctx.fillStyle = grad; ctx.fillRect(G.pad + 60, y0 + 16, 260, 12);
+    ctx.fillStyle = '#526778'; ctx.font = '12px system-ui,sans-serif';
+    ctx.fillText('−90 dBm', G.pad, y0 + 27); ctx.fillText('−30 dBm', G.pad + 330, y0 + 27);
+    ctx.fillText(`PiNetMon survey ${current.created_at} · ${current.points.length} points`, G.pad, y0 + 52);
+  }
+  return {G, placed, unplaced, samples};
+}
+function fmt(v) { return Number(v.toFixed(1)).toString(); }
+
+// ---------------------------------------------------------------- page sections
+function render() {
+  if (!current) { $('empty').hidden = false; $('view').hidden = true; return; }
+  $('empty').hidden = true; $('view').hidden = false;
+  const s = current;
+  $('eyebrow').textContent = 'Wi-Fi survey' + (s.device_name ? ' · ' + s.device_name : '');
+  $('title').textContent = s.name;
+  $('subtitle').textContent = `${s.created_at} · adapter ${s.adapter?.iface || '?'} · ${s.samples_per_point} scans per point` +
+    (s.grid ? ` · grid ${s.grid.rows} × ${s.grid.cols} chosen on the unit` : ' · points numbered in walk order');
+  const {placed, unplaced, samples} = draw();
+  const vals = samples.map(x => x.r.signal);
+  const metrics = $('metrics'); metrics.replaceChildren();
+  const metric = (value, label) => { const d = node('div', null, 'metric'); d.append(node('b', value), node('span', label)); metrics.append(d); };
+  metric(s.points.length, 'points recorded');
+  metric(vals.length ? Math.round(Math.max(...vals)) + ' dBm' : '–', 'strongest');
+  metric(vals.length ? Math.round(Math.min(...vals)) + ' dBm' : '–', 'weakest');
+  metric(vals.length ? Math.round(100 * vals.filter(v => v >= -67).length / vals.length) + '%' : '–', 'points at −67 dBm or better');
+  const missing = placed.length - samples.length;
+  $('legend-note').textContent = missing > 0 ? `${missing} point(s) did not hear the selected network (grey).` : '';
+  $('placement-hint').textContent = unplaced.length ?
+    `${unplaced.length} point(s) do not fit this grid: points ${unplaced.map(p => p.n).join(', ')}. Add rows or columns.` :
+    `${placed.length} point(s) placed on ${layout.rows * layout.cols} cells.`;
+  renderRaw(placed);
+}
+function renderRaw(placed) {
+  const cells = new Map(placed.map(x => [x.point.n, x.cell]));
+  const table = node('table'), head = node('tr');
+  ['#', 'Cell', 'Time (UTC)', 'Shown network', 'dBm', 'Quality', 'Networks heard', 'Connected to'].forEach(h => head.append(node('th', h)));
+  table.append(head);
+  current.points.forEach(p => {
+    const r = valueAt(p), tr = node('tr', null, 'point');
+    const conn = p.connected ? [p.connected.ssid || '(hidden)', p.connected.signal != null ? p.connected.signal + ' dBm' : ''].filter(Boolean).join(' · ') : 'not connected';
+    [p.n, cellLabel(cells.get(p.n)) || 'not placed', (p.at || '').replace('T', ' ').replace('Z', ''),
+     r ? `${r.ssid || '(hidden)'} · ch ${r.channel}` : 'not heard', r ? r.signal : '–', r ? quality(r.signal) : '–',
+     readingsFor(p).length, conn].forEach(v => tr.append(node('td', v)));
+    tr.addEventListener('click', () => { expanded.has(p.n) ? expanded.delete(p.n) : expanded.add(p.n); renderRaw(placed); });
+    table.append(tr);
+    if (allExpanded || expanded.has(p.n)) {
+      const dr = node('tr', null, 'detail'), td = node('td'); td.colSpan = 8;
+      const inner = node('table'), h2 = node('tr');
+      ['SSID', 'BSSID', 'Band', 'Ch', 'Avg dBm', 'Min', 'Max', 'Heard', 'Security', 'Standard'].forEach(h => h2.append(node('th', h)));
+      inner.append(h2);
+      readingsFor(p).forEach(x => {
+        const row = node('tr');
+        [x.ssid || '(hidden)', x.bssid, x.band, x.channel, x.signal, x.signal_min, x.signal_max,
+         `${x.seen}/${p.scans}`, x.security || '', x.std || ''].forEach((v, i) => row.append(node('td', v, i === 1 ? 'mono' : null)));
+        inner.append(row);
+      });
+      td.append(inner); dr.append(td); table.append(dr);
+    }
+  });
+  $('raw').replaceChildren(table);
+  $('expand').textContent = allExpanded ? 'Collapse all' : 'Expand all';
+}
+function renderList() {
+  const list = $('survey-list'); list.replaceChildren();
+  if (!surveys.size) { list.append(node('p', 'No surveys yet.', 'hint')); return; }
+  [...surveys.values()].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).forEach(s => {
+    const b = node('button', null, 'survey-row' + (current && current.id === s.id ? ' selected' : ''));
+    b.type = 'button';
+    b.append(node('strong', s.name), node('small', `${s.created_at} · ${s.points.length} points`));
+    b.addEventListener('click', () => select(s.id));
+    list.append(b);
+  });
+}
+function select(id) {
+  current = surveys.get(id) || null;
+  expanded.clear();
+  if (current) {
+    layout = Object.assign(defaults(current), recall('pinetmon-heatmap:' + current.id) || {});
+    syncInputs();
+    networkOptions();
+  }
+  renderList(); render();
+}
+function syncInputs() {
+  for (const k of ['rows', 'cols', 'width', 'height', 'order', 'start', 'band']) $(k).value = layout[k];
+  $('plan-opacity').value = layout.planOpacity; $('heat-opacity').value = layout.heatOpacity; $('labels').value = layout.labels;
+}
+function save() { if (current) store('pinetmon-heatmap:' + current.id, layout); }
+
+// ---------------------------------------------------------------- inputs
+function number(id, lo, hi, integer) {
+  let v = Number($(id).value);
+  if (!Number.isFinite(v)) return null;
+  v = Math.min(hi, Math.max(lo, integer ? Math.round(v) : v));
+  return v;
+}
+['rows', 'cols', 'width', 'height'].forEach(id => $(id).addEventListener('change', () => {
+  if (!current) return;
+  const integer = id === 'rows' || id === 'cols';
+  const v = number(id, 1, integer ? 26 : 1000, integer);
+  if (v === null) { $(id).value = layout[id]; return; }
+  layout[id] = v; $(id).value = v;
+  if (integer) layout.moves = {};
+  if (id === 'height') layout.depthManual = true;
+  save(); render();
+}));
+['order', 'start'].forEach(id => $(id).addEventListener('change', () => { if (!current) return; layout[id] = $(id).value; save(); render(); }));
+$('band').addEventListener('change', () => { if (!current) return; layout.band = $('band').value; networkOptions(); save(); render(); });
+$('network').addEventListener('change', () => { if (!current) return; layout.network = $('network').value; save(); render(); });
+$('plan-opacity').addEventListener('input', () => { if (!current) return; layout.planOpacity = Number($('plan-opacity').value); save(); draw(); });
+$('heat-opacity').addEventListener('input', () => { if (!current) return; layout.heatOpacity = Number($('heat-opacity').value); save(); draw(); });
+$('labels').addEventListener('change', () => { if (!current) return; layout.labels = $('labels').value; save(); draw(); });
+$('reset-moves').addEventListener('click', () => { if (!current) return; layout.moves = {}; save(); render(); });
+$('expand').addEventListener('click', () => { allExpanded = !allExpanded; expanded.clear(); render(); });
+window.addEventListener('resize', () => { if (current) draw(); });
+
+$('files').addEventListener('change', event => {
+  const files = [...event.target.files]; let added = 0, failed = [];
+  Promise.all(files.map(f => f.text().then(t => { try { if (add(JSON.parse(t))) added++; else failed.push(f.name); } catch (_) { failed.push(f.name); } })))
+    .then(() => {
+      message(failed.length ? `Not a PiNetMon survey: ${failed.join(', ')}` : '');
+      renderList();
+      if (added && !current) select([...surveys.keys()][0]);
+      event.target.value = '';
+    });
+});
+$('plan').addEventListener('change', event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!/^image\/(png|jpeg)$/.test(file.type)) { message('Choose a PNG or JPG floor plan.'); return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      planImage = img; message('');
+      // Match the area's proportions to the plan when the depth has not been set by hand.
+      if (current && !layout.depthManual) {
+        layout.height = Number((layout.width * img.naturalHeight / img.naturalWidth).toFixed(1));
+        syncInputs(); save();
+      }
+      render();
+    };
+    img.onerror = () => message('That image could not be read.');
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+});
+$('clear-plan').addEventListener('click', () => { planImage = null; render(); });
+
+function download(name, href) { const a = node('a'); a.href = href; a.download = name; document.body.append(a); a.click(); a.remove(); }
+function safeName(s) { return (s || 'survey').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'survey'; }
+$('export-png').addEventListener('click', () => {
+  if (!current) return;
+  const c = document.createElement('canvas'); draw(c, true);
+  download(safeName(current.name) + '-heatmap.png', c.toDataURL('image/png'));
+});
+$('export-csv').addEventListener('click', () => {
+  if (!current) return;
+  const {placed} = placements(), cells = new Map(placed.map(x => [x.point.n, x.cell]));
+  const q = v => { const t = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(t) || /^[=+\-@]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const rows = [['point', 'cell', 'time_utc', 'ssid', 'bssid', 'band', 'channel', 'freq_mhz', 'signal_avg_dbm', 'signal_min_dbm', 'signal_max_dbm', 'heard', 'scans', 'security', 'standard']];
+  current.points.forEach(p => p.readings.forEach(r => rows.push([p.n, cellLabel(cells.get(p.n)), p.at, r.ssid, r.bssid, r.band, r.channel, r.freq,
+    r.signal, r.signal_min, r.signal_max, r.seen, p.scans, r.security, r.std])));
+  const csv = rows.map(r => r.map(q).join(',')).join('\r\n');
+  download(safeName(current.name) + '-raw.csv', 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv));
+});
+
+// Drag a point to the cell where it was really taken.
+function canvasXY(event) {
+  const c = $('map'), rect = c.getBoundingClientRect();
+  return [(event.clientX - rect.left) * c.width / rect.width, (event.clientY - rect.top) * c.height / rect.height];
+}
+$('map').addEventListener('pointerdown', event => {
+  if (!current) return;
+  const G = geometry($('map')), [x, y] = canvasXY(event);
+  const hit = placements().placed.find(({cell}) => { const [cx, cy] = cellCentre(G, cell); return Math.hypot(cx - x, cy - y) < Math.max(14, Math.min(G.cw, G.ch) * .3); });
+  if (!hit) return;
+  dragging = {point: hit.point, from: hit.cell, xy: [x, y]};
+  $('map').setPointerCapture(event.pointerId);
+  $('map').style.cursor = 'grabbing';
+});
+$('map').addEventListener('pointermove', event => {
+  if (!dragging) return;
+  dragging.xy = canvasXY(event); draw();
+});
+$('map').addEventListener('pointerup', event => {
+  if (!dragging) return;
+  const G = geometry($('map')), [x, y] = canvasXY(event);
+  const cell = [Math.floor((y - G.pad) / G.ch), Math.floor((x - G.pad) / G.cw)];
+  const moved = dragging; dragging = null; $('map').style.cursor = 'default';
+  if (cell[0] >= 0 && cell[1] >= 0 && cell[0] < layout.rows && cell[1] < layout.cols &&
+      (cell[0] !== moved.from[0] || cell[1] !== moved.from[1])) {
+    // Swap with whatever point already sits in the target cell.
+    const other = placements().placed.find(p => p.cell[0] === cell[0] && p.cell[1] === cell[1]);
+    if (other) layout.moves[other.point.n] = moved.from;
+    layout.moves[moved.point.n] = cell;
+    save();
+  }
+  render();
+});
+
+// ---------------------------------------------------------------- PDF report
+// A small PDF writer: A4 pages, the built-in Helvetica fonts and one JPEG image, so the
+// report needs no library, no network and no print dialog.
+const WIN = {'–': 150, '—': 151, '‘': 145, '’': 146, '“': 147, '”': 148, '•': 149, '…': 133, '−': 45, '€': 128};
+function winBytes(text) {
+  const out = [];
+  for (const ch of String(text)) {
+    const c = ch.codePointAt(0);
+    if (WIN[ch]) out.push(WIN[ch]);
+    else if (c < 128 || (c >= 160 && c < 256)) out.push(c);
+    else out.push(63);                                   // '?' for characters Helvetica lacks
+  }
+  return out;
+}
+function pdfString(text) {
+  let s = '(';
+  for (const b of winBytes(text)) {
+    if (b === 40 || b === 41 || b === 92) s += '\\' + String.fromCharCode(b);
+    else if (b < 32 || b > 126) s += '\\' + b.toString(8).padStart(3, '0');
+    else s += String.fromCharCode(b);
+  }
+  return s + ')';
+}
+// Helvetica advance widths (1/1000 em) for ASCII; other characters use an average.
+const HW = (() => {
+  const w = {};
+  const set = (chars, v) => { for (const c of chars) w[c] = v; };
+  set(' !,./:;I[\\]ijl|', 278); set('"', 355); set('#$0123456789?L_abcdeghknopqsuvxyz', 556);
+  set('%', 889); set('&ABEKPSVXY', 667); set("'", 191); set('()-`r{}', 333); set('*', 389); set('+<=>~', 584);
+  set('@', 1015); set('CDHNRUw', 722); set('FTZ', 611); set('GOQ', 778); set('J', 500); set('M', 833); set('W', 944);
+  set('^', 469); set('cfmt', 500); w.f = 278; w.t = 278; w.m = 833; w.c = 500;
+  return w;
+})();
+function textWidth(text, size, bold) {
+  let n = 0;
+  for (const ch of String(text)) n += HW[ch] || 556;
+  return n * size / 1000 * (bold ? 1.06 : 1);
+}
+function clip(text, size, width, bold) {
+  text = String(text ?? '');
+  if (textWidth(text, size, bold) <= width) return text;
+  while (text && textWidth(text + '…', size, bold) > width) text = text.slice(0, -1);
+  return text + '…';
+}
+
+class PdfDoc {
+  constructor() { this.W = 595.28; this.H = 841.89; this.M = 40; this.pages = []; this.image = null; this.newPage(); }
+  newPage() { this.ops = []; this.pages.push(this.ops); this.y = this.M; }
+  rgb(c) { return c.map(v => (v / 255).toFixed(3)).join(' '); }
+  text(x, y, value, size = 9, bold = false, colour = [19, 44, 61]) {
+    this.ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${this.rgb(colour)} rg ${x.toFixed(2)} ${(this.H - y).toFixed(2)} Td ${pdfString(value)} Tj ET`);
+  }
+  rect(x, y, w, h, colour) { this.ops.push(`${this.rgb(colour)} rg ${x.toFixed(2)} ${(this.H - y - h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`); }
+  line(x1, y1, x2, y2, colour = [220, 229, 235], width = .6) {
+    this.ops.push(`${this.rgb(colour)} RG ${width} w ${x1.toFixed(2)} ${(this.H - y1).toFixed(2)} m ${x2.toFixed(2)} ${(this.H - y2).toFixed(2)} l S`);
+  }
+  drawImage(x, y, w, h) { this.ops.push(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${(this.H - y - h).toFixed(2)} cm /Im1 Do Q`); }
+  ensure(height) { if (this.y + height > this.H - this.M - 18) { this.newPage(); return true; } return false; }
+  wrap(value, size, width) {
+    const words = String(value).split(/\s+/), lines = [];
+    let cur = '';
+    for (const w of words) {
+      const trial = cur ? cur + ' ' + w : w;
+      if (textWidth(trial, size) <= width || !cur) cur = trial; else { lines.push(cur); cur = w; }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  paragraph(value, size = 9, colour = [82, 103, 120]) {
+    for (const l of this.wrap(value, size, this.W - 2 * this.M)) { this.ensure(size * 1.4); this.text(this.M, this.y + size, l, size, false, colour); this.y += size * 1.4; }
+  }
+  table(columns, rows, opts = {}) {
+    const size = opts.size || 8, rowH = size + 6, x0 = this.M;
+    const header = () => {
+      this.rect(x0, this.y, this.W - 2 * this.M, rowH, [247, 250, 251]);
+      let x = x0;
+      columns.forEach(c => { this.text(x + 3, this.y + size + 1.5, clip(c.title, size, c.w - 6, true), size, true, [82, 103, 120]); x += c.w; });
+      this.y += rowH;
+    };
+    header();
+    rows.forEach(row => {
+      if (this.ensure(rowH)) header();
+      let x = x0;
+      columns.forEach((c, i) => {
+        const v = row[i];
+        if (v && typeof v === 'object' && v.dot) {
+          this.rect(x + 3, this.y + 2.5, 6, 6, v.dot);
+          this.text(x + 12, this.y + size + 1.5, clip(v.text, size, c.w - 15), size, false);
+        } else this.text(x + 3, this.y + size + 1.5, clip(v ?? '', size, c.w - 6), size, false);
+        x += c.w;
+      });
+      this.line(x0, this.y + rowH, this.W - this.M, this.y + rowH);
+      this.y += rowH;
+    });
+  }
+  footer(title) {
+    const n = this.pages.length;
+    this.pages.forEach((ops, i) => {
+      this.ops = ops;
+      this.line(this.M, this.H - this.M + 4, this.W - this.M, this.H - this.M + 4);
+      this.text(this.M, this.H - this.M + 16, clip('PiNetMon Wi-Fi survey · ' + title, 7.5, 380), 7.5, false, [82, 103, 120]);
+      const label = `Page ${i + 1} of ${n}`;
+      this.text(this.W - this.M - textWidth(label, 7.5), this.H - this.M + 16, label, 7.5, false, [82, 103, 120]);
+    });
+  }
+  bytes(title) {
+    const enc = s => Array.from(s, c => c.charCodeAt(0) & 255);
+    const chunks = [], offsets = [];
+    let length = 0;
+    const push = arr => { chunks.push(arr instanceof Uint8Array ? arr : Uint8Array.from(arr)); length += arr.length; };
+    const object = (n, body, stream) => {
+      offsets[n] = length;
+      push(enc(`${n} 0 obj\n`));
+      push(enc(body));
+      if (stream) { push(enc('\nstream\n')); push(stream); push(enc('\nendstream')); }
+      push(enc('\nendobj\n'));
+    };
+    push(enc('%PDF-1.4\n%âãÏÓ\n'));
+    const pageCount = this.pages.length, firstPage = 6;
+    const kids = Array.from({length: pageCount}, (_, i) => `${firstPage + i * 2} 0 R`).join(' ');
+    object(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    object(2, `<< /Type /Pages /Kids [${kids}] /Count ${pageCount} >>`);
+    object(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    object(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    const img = this.image;
+    object(5, `<< /Type /XObject /Subtype /Image /Width ${img.w} /Height ${img.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.data.length} >>`, img.data);
+    this.pages.forEach((ops, i) => {
+      const content = Uint8Array.from(enc(ops.join('\n')));
+      object(firstPage + i * 2, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.W} ${this.H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 5 0 R >> >> /Contents ${firstPage + i * 2 + 1} 0 R >>`);
+      object(firstPage + i * 2 + 1, `<< /Length ${content.length} >>`, content);
+    });
+    const count = firstPage + pageCount * 2;
+    object(count, `<< /Title ${pdfString(title)} /Producer (PiNetMon heatmap.html) >>`);
+    const xref = length;
+    let table = `xref\n0 ${count + 1}\n0000000000 65535 f \n`;
+    for (let n = 1; n <= count; n++) table += String(offsets[n]).padStart(10, '0') + ' 00000 n \n';
+    push(enc(table + `trailer\n<< /Size ${count + 1} /Root 1 0 R /Info ${count} 0 R >>\nstartxref\n${xref}\n%%EOF\n`));
+    const out = new Uint8Array(length);
+    let at = 0;
+    for (const c of chunks) { out.set(c, at); at += c.length; }
+    return out;
+  }
+}
+
+function buildReport() {
+  const s = current, doc = new PdfDoc(), M = doc.M, width = doc.W - 2 * M;
+  const shown = $('network').selectedOptions[0]?.textContent || 'Strongest signal from any network';
+  // Heat map picture: rendered with its title and legend, then stored as a JPEG.
+  const c = document.createElement('canvas');
+  const {placed, samples} = draw(c, true);
+  draw();
+  const jpeg = c.toDataURL('image/jpeg', 0.92), raw = atob(jpeg.split(',')[1]);
+  doc.image = {w: c.width, h: c.height, data: Uint8Array.from(raw, ch => ch.charCodeAt(0))};
+  // Title block.
+  doc.text(M, doc.y + 10, 'WI-FI SURVEY' + (s.device_name ? ' · ' + s.device_name.toUpperCase() : ''), 8, true, [0, 126, 131]);
+  doc.text(M, doc.y + 32, clip(s.name, 20, width, true), 20, true);
+  doc.y += 44;
+  doc.paragraph(`Surveyed ${String(s.created_at).replace('T', ' ').replace('Z', ' UTC')} · adapter ${s.adapter?.iface || '?'} · ${s.samples_per_point} scans per point · ${s.points.length} points` +
+    ` · report ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`);
+  doc.paragraph(`Showing: ${shown}${layout.band ? ' · ' + layout.band : ''} · grid ${layout.rows} × ${layout.cols} over ${fmt(layout.width)} × ${fmt(layout.height)} m` +
+    (planImage ? ' · with floor plan' : ''));
+  doc.y += 6;
+  // Summary figures.
+  const vals = samples.map(x => x.r.signal);
+  const figures = [[s.points.length, 'points recorded'],
+                   [vals.length ? Math.round(Math.max(...vals)) + ' dBm' : '–', 'strongest'],
+                   [vals.length ? Math.round(Math.min(...vals)) + ' dBm' : '–', 'weakest'],
+                   [vals.length ? Math.round(100 * vals.filter(v => v >= -67).length / vals.length) + '%' : '–', 'at −67 dBm or better']];
+  const fw = (width - 18) / 4;
+  figures.forEach(([v, l], i) => {
+    const x = M + i * (fw + 6);
+    doc.rect(x, doc.y, fw, 40, [242, 246, 248]);
+    doc.text(x + 8, doc.y + 18, String(v), 14, true);
+    doc.text(x + 8, doc.y + 32, l, 8, false, [82, 103, 120]);
+  });
+  doc.y += 52;
+  // The map, as large as fits on the first page.
+  let iw = width, ih = iw * c.height / c.width;
+  const room = doc.H - M - 24 - doc.y;
+  if (ih > room) { ih = room; iw = ih * c.width / c.height; }
+  doc.drawImage(M + (width - iw) / 2, doc.y, iw, ih);
+  doc.y += ih + 10;
+  // Raw data: one row per point.
+  doc.newPage();
+  doc.text(M, doc.y + 14, 'Raw data', 15, true); doc.y += 24;
+  doc.paragraph('One row per point for the network shown in the heat map. Signal is the average of the scans at that point.');
+  doc.y += 4;
+  const cells = new Map(placed.map(x => [x.point.n, x.cell]));
+  const cols = [{title: '#', w: 24}, {title: 'Cell', w: 34}, {title: 'Time (UTC)', w: 84}, {title: 'Network shown', w: 140},
+                {title: 'dBm', w: 52}, {title: 'Quality', w: 56}, {title: 'Heard', w: 38}, {title: 'Connected to', w: width - 428}];
+  doc.table(cols, s.points.map(p => {
+    const r = valueAt(p);
+    const conn = p.connected ? [p.connected.ssid || '(hidden)', p.connected.signal != null ? p.connected.signal + ' dBm' : ''].filter(Boolean).join(' · ') : 'not connected';
+    return [p.n, cellLabel(cells.get(p.n)) || '–', String(p.at || '').slice(0, 19).replace('T', ' '),
+            r ? `${r.ssid || '(hidden)'} · ch ${r.channel}` : 'not heard',
+            r ? {dot: colour(r.signal), text: String(Math.round(r.signal * 10) / 10)} : '–',
+            r ? quality(r.signal) : '–', readingsFor(p).length, conn];
+  }));
+  // Every network heard at every point.
+  doc.y += 14;
+  doc.ensure(60);
+  doc.text(M, doc.y + 14, 'Point details', 15, true); doc.y += 24;
+  doc.paragraph('Every access point heard at each point' + (layout.band ? ` on ${layout.band}` : '') + ': average, minimum and maximum signal, and how many of the scans heard it.');
+  const dcols = [{title: 'SSID', w: 118}, {title: 'BSSID', w: 92}, {title: 'Band', w: 44}, {title: 'Ch', w: 26}, {title: 'Avg dBm', w: 54},
+                 {title: 'Min', w: 30}, {title: 'Max', w: 30}, {title: 'Heard', w: 34}, {title: 'Security', w: width - 428}];
+  s.points.forEach(p => {
+    doc.y += 8;
+    doc.ensure(44);
+    const cell = cellLabel(cells.get(p.n));
+    doc.text(M, doc.y + 10, `Point ${p.n}${cell ? ' · cell ' + cell : ''} · ${String(p.at || '').slice(0, 19).replace('T', ' ')} UTC · ${p.scans} scans`, 9.5, true);
+    doc.y += 15;
+    doc.table(dcols, readingsFor(p).map(x => [x.ssid || '(hidden)', x.bssid, x.band, x.channel,
+      {dot: colour(x.signal), text: String(x.signal)}, x.signal_min ?? x.signal, x.signal_max ?? x.signal,
+      `${x.seen ?? 1}/${p.scans}`, x.security || '']), {size: 7.5});
+  });
+  doc.footer(s.name);
+  return doc.bytes(s.name);
+}
+$('export-pdf').addEventListener('click', () => {
+  if (!current) return;
+  try {
+    const bytes = buildReport();
+    const url = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
+    download(safeName(current.name) + '-report.pdf', url);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (error) {
+    message('The PDF could not be created: ' + error.message);
+  }
+});
+
+// ---------------------------------------------------------------- start
+let embedded = {surveys: [], warnings: []};
+try { embedded = JSON.parse($('embedded-surveys').textContent); } catch (_) {}
+(embedded.surveys || []).forEach(add);
+if ((embedded.warnings || []).length) message(embedded.warnings.join(' · '));
+renderList();
+if (surveys.size) select([...surveys.values()].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0].id);
+</script>
+</body>
+</html>
