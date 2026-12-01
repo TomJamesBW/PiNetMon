@@ -1,5 +1,19 @@
 # Release history
 
+## 1.2.1 — 1 December 2026
+
+- **Smoother screensaver.** Animated screens now run on a steady frame clock (30 fps)
+  instead of waiting out the 50 ms input poll between frames, which held the screensaver
+  to an uneven ~13–15 fps. The cable keeps its length at any frame rate.
+- **No more tearing on HDMI/DPI panels (PocketTerm35).** Frames are written just after
+  the panel's vertical blank, so it never shows half of one frame and half of the next.
+  SPI panels don't support this and are unaffected. New `fb_vsync` setting to turn it off.
+- **Faster frame output.** Pixel conversion to the panel's format is done by SDL in C rather
+  than numpy (2–3× faster), and only the changed row ranges are copied.
+- **Ping chart:** bars now sit on a whole-pixel pitch. The gaps between bars used to vary
+  between 1 and 2 px, which showed as stray dark vertical lines that moved as the
+  chart scrolled.
+
 ## 1.2 — 30 November 2026
 
 - New install option **`--device pocketterm35`** builds PiNetMon for the Waveshare

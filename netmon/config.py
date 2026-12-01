@@ -20,6 +20,7 @@ DEFAULTS = {
     "device_name": "",            # optional boot-screen label; blank keeps the tagline
     "interface": "auto",          # auto | eth0 | eth1 | enx... | wlan0
     "framebuffer": "auto",        # auto | /dev/fb1 ...
+    "fb_vsync": True,             # wait for vertical blank before drawing (HDMI/DPI panels)
     "rotation": "landscape",       # landscape / portrait (auto) | 0 / 90 / 180 / 270
     "touch_device": "auto",       # auto | /dev/input/eventX
     "calibration": None,          # affine [a,b,c,d,e,f]: x=a*rx+b*ry+c, y=d*rx+e*ry+f

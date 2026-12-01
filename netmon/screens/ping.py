@@ -277,11 +277,13 @@ class PingScreen(ResultViews, ToolScreen):
             pygame.draw.line(s, T.BORDER, (plot.x, y), (plot.right, y))
             text(s, f'{top*fraction:.1f}', (plot.x-P(6), y), 9, T.DIM, anchor='midright', max_w=P(36))
         if hist:
-            step = plot.w / max(len(hist), 12)
+            # Whole-pixel pitch: a fractional step made gaps alternate between 1 and 2 px,
+            # which showed as stray dark vertical lines that crawled as the chart scrolled.
+            step = max(P(4), plot.w // max(len(hist), 12))
             gap = P(2) if step >= P(6) else P(1)
             for i, value in enumerate(hist):
-                x0 = plot.right - int((len(hist) - i) * step)
-                width = max(P(2), int(step) - gap)
+                x0 = plot.right - (len(hist) - i) * step
+                width = max(P(2), step - gap)
                 if value is None:
                     pygame.draw.rect(s, T.BAD, (x0, plot.y, width, plot.h))
                     continue

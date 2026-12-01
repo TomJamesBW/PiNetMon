@@ -23,6 +23,7 @@ class ScreensaverScreen(Screen):
     back = False
     title = ""
     TRAIL = 64
+    fps = 30          # every second refresh on a 60 Hz panel; SPI panels cap lower
 
     def build(self):
         self.r = P(20) if not self.portrait else P(19)
@@ -33,6 +34,7 @@ class ScreensaverScreen(Screen):
         self.vx, self.vy = speed * math.cos(ang), speed * math.sin(ang)
         self.ci = 0
         self.trail = []
+        self.seg = 11.0 * T.UI                 # cable point spacing (px)
         self.last = time.monotonic()
         self.waking = False
         self.started = time.time()
@@ -63,7 +65,11 @@ class ScreensaverScreen(Screen):
             self.y, self.vy, bounced = floor - self.r, -abs(self.vy), True
         if bounced:
             self.ci = (self.ci + 1) % len(COLOURS)
-        self.trail = (self.trail + [(self.x, self.y, self.ci)])[-self.TRAIL:]
+        # Space trail points by distance, not by frame, so the cable keeps the same
+        # length whatever the frame rate. Bounces always add a point (sharp corners).
+        tx, ty = self.trail[-1][:2] if self.trail else (None, None)
+        if bounced or tx is None or math.hypot(self.x - tx, self.y - ty) >= self.seg:
+            self.trail = (self.trail + [(self.x, self.y, self.ci)])[-self.TRAIL:]
         return True
 
     # --- drawing ---------------------------------------------------------
@@ -83,7 +89,7 @@ class ScreensaverScreen(Screen):
         return self._clock
 
     def _cable(self, s):
-        pts = self.trail
+        pts = self.trail + [(self.x, self.y, self.ci)]    # always reach the plug
         n = len(pts)
         for i in range(1, n):
             (x0, y0), (x1, y1) = pts[i - 1][:2], pts[i][:2]
