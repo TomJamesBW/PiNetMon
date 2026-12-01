@@ -1,5 +1,16 @@
 # Release history
 
+## 1.2.2 — 1 December 2026
+
+- **Updates now come from GitHub.** `netmon-update` downloads the release from the `dist/`
+  folder of the public repository, so publishing is just a commit and push. The
+  thevarietyshow.co.uk folder is still tried if GitHub can't be reached, and
+  `PINETMON_UPDATE_BASE` still points the updater at a single location of your own.
+- **`netmon-update --check`** finds, downloads and verifies the latest package and reports
+  its version without installing anything (no sudo needed).
+- If the checksum doesn't match just after a release was pushed, the updater explains that
+  GitHub can serve an older copy for up to 5 minutes.
+
 ## 1.2.1 — 1 December 2026
 
 - **Smoother screensaver.** Animated screens now run on a steady frame clock (30 fps)

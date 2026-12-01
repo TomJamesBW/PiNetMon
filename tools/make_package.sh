@@ -4,7 +4,9 @@
 #   ./tools/make_package.sh            writes dist/PiNetMon-<version>.tar.gz,
 #                                      dist/PiNetMon-latest.tar.gz and a .sha256 for each
 #
-# Upload all four files to https://thevarietyshow.co.uk/PiNetMon/ to publish an update.
+# To publish: commit dist/ and push to GitHub (main). netmon-update downloads from the
+# repository's dist/ folder. Uploading the four files to https://thevarietyshow.co.uk/PiNetMon/
+# as well keeps the fallback mirror current.
 # Works on macOS and Linux.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -37,4 +39,5 @@ for file in "$NAME.tar.gz" PiNetMon-latest.tar.gz; do
 done
 echo "Built:"
 ls -l "$DIST/$NAME.tar.gz" "$DIST/PiNetMon-latest.tar.gz" "$DIST"/*.sha256
-echo "Upload these four files to https://thevarietyshow.co.uk/PiNetMon/"
+echo "Publish: commit dist/ and push to GitHub (main). Optionally upload the same files to"
+echo "https://thevarietyshow.co.uk/PiNetMon/ to keep the fallback mirror current."

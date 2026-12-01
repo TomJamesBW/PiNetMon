@@ -2,6 +2,7 @@
 # PiNetMon updater: download the latest release package, unpack it and run its install.sh.
 #
 #   sudo ./update.sh                       update from the default release location
+#   sudo ./update.sh --check               find, download and verify the package; install nothing
 #   sudo ./update.sh --force               reinstall even if the version is unchanged
 #   sudo ./update.sh --url <package-url>   use a specific .tar.gz
 #   sudo ./update.sh --drivers extended    pass an Ethernet driver choice to install.sh
@@ -11,24 +12,35 @@
 #
 # The package is found in this order:
 #   1. --url, or the PINETMON_UPDATE_URL environment variable
-#   2. $BASE_URL/PiNetMon-latest.tar.gz
-#   3. the newest PiNetMon*.tar.gz / .tgz linked from the $BASE_URL directory listing
+#   2. PiNetMon-latest.tar.gz in each release location, in turn:
+#        the dist/ folder of the public GitHub repository (published by git push), then
+#        the mirror at thevarietyshow.co.uk
+#      PINETMON_UPDATE_BASE replaces both with a single location of your own.
+#   3. the newest PiNetMon*.tar.gz / .tgz linked from a location's directory listing
+#      (web servers that list folders; GitHub doesn't)
 # If a matching "<package>.sha256" file is published beside the package it is verified.
 set -euo pipefail
 
-BASE_URL="${PINETMON_UPDATE_BASE:-https://thevarietyshow.co.uk/PiNetMon}"
-BASE_URL="${BASE_URL%/}"
+GITHUB_URL="https://raw.githubusercontent.com/TomJamesBW/PiNetMon/main/dist"
+MIRROR_URL="https://thevarietyshow.co.uk/PiNetMon"
+if [ -n "${PINETMON_UPDATE_BASE:-}" ]; then
+  SOURCES=("${PINETMON_UPDATE_BASE%/}")
+else
+  SOURCES=("$GITHUB_URL" "$MIRROR_URL")
+fi
 PACKAGE_URL="${PINETMON_UPDATE_URL:-}"
+CHECK=0
 FORCE=0
 DRIVERS=""
 DEVICE=""
 ORIGINAL_ARGS=("$@")
 
 usage() {
-  echo "Usage: sudo $0 [--force] [--url <package.tar.gz>] [--drivers standard|extended] [--device standard|pocketterm35]"
+  echo "Usage: sudo $0 [--check] [--force] [--url <package.tar.gz>] [--drivers standard|extended] [--device standard|pocketterm35]"
 }
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --check) CHECK=1; shift ;;
     --force) FORCE=1; shift ;;
     --url)
       [ "$#" -ge 2 ] || { usage; exit 1; }
@@ -54,7 +66,7 @@ case "$DEVICE" in
   ""|standard|pocketterm35) ;;
   *) echo "Device must be standard or pocketterm35"; exit 1 ;;
 esac
-[ "$(id -u)" -eq 0 ] || exec sudo "$0" "${ORIGINAL_ARGS[@]}"
+[ "$CHECK" -eq 1 ] || [ "$(id -u)" -eq 0 ] || exec sudo "$0" "${ORIGINAL_ARGS[@]}"
 
 for tool in curl tar gzip; do
   command -v "$tool" >/dev/null 2>&1 || { echo "$tool is required (sudo apt-get install $tool)"; exit 1; }
@@ -65,22 +77,32 @@ trap 'rm -rf "$WORK"' EXIT
 CURL=(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 600)
 
 # --- find the package ---------------------------------------------------------------
+find_package() {   # print the package URL found at location $1, or fail
+  local base="$1" listing name
+  if "${CURL[@]}" -o /dev/null -r 0-0 "$base/PiNetMon-latest.tar.gz" 2>/dev/null; then
+    echo "$base/PiNetMon-latest.tar.gz"
+    return 0
+  fi
+  listing="$("${CURL[@]}" "$base/" 2>/dev/null || true)"
+  name="$(printf '%s' "$listing" \
+    | grep -oiE 'href="[^"]*(pinetmon|netmon)[^"/]*\.(tar\.gz|tgz)"' \
+    | sed -E 's/^href="//I; s/"$//; s#.*/##' \
+    | sort -uV | tail -n 1 || true)"
+  [ -n "$name" ] || return 1
+  echo "$base/$name"
+}
+
 if [ -z "$PACKAGE_URL" ]; then
-  echo "==> Looking for the latest PiNetMon package at $BASE_URL/"
-  if "${CURL[@]}" -o /dev/null -r 0-0 "$BASE_URL/PiNetMon-latest.tar.gz" 2>/dev/null; then
-    PACKAGE_URL="$BASE_URL/PiNetMon-latest.tar.gz"
-  else
-    listing="$("${CURL[@]}" "$BASE_URL/" 2>/dev/null || true)"
-    name="$(printf '%s' "$listing" \
-      | grep -oiE 'href="[^"]*(pinetmon|netmon)[^"/]*\.(tar\.gz|tgz)"' \
-      | sed -E 's/^href="//I; s/"$//; s#.*/##' \
-      | sort -uV | tail -n 1 || true)"
-    if [ -z "$name" ]; then
-      echo "No PiNetMon .tar.gz package found at $BASE_URL/"
-      echo "Publish PiNetMon-latest.tar.gz there, or run: sudo $0 --url <package-url>"
-      exit 1
+  for base in "${SOURCES[@]}"; do
+    echo "==> Looking for the latest PiNetMon package at $base/"
+    if PACKAGE_URL="$(find_package "$base")"; then
+      break
     fi
-    PACKAGE_URL="$BASE_URL/$name"
+    echo "    Not available there"
+  done
+  if [ -z "$PACKAGE_URL" ]; then
+    echo "No PiNetMon package found. Check the network, or run: sudo $0 --url <package-url>"
+    exit 1
   fi
 fi
 case "$PACKAGE_URL" in
@@ -99,6 +121,11 @@ if "${CURL[@]}" -o "$WORK/package.sha256" "$PACKAGE_URL.sha256" 2>/dev/null; the
   actual="$(sha256sum "$PACKAGE" | cut -d' ' -f1)"
   if [ -z "$expected" ] || [ "${expected,,}" != "$actual" ]; then
     echo "Checksum mismatch: the package does not match $PACKAGE_URL.sha256. Nothing was installed."
+    case "$PACKAGE_URL" in
+      https://raw.githubusercontent.com/*)
+        echo "If a release was pushed in the last few minutes, GitHub may still be serving an older"
+        echo "copy of one of the files. Try again in 5 minutes." ;;
+    esac
     exit 1
   fi
   echo "    Checksum verified"
@@ -134,6 +161,14 @@ tree_hash() {   # fingerprint of an app folder, ignoring Python caches
 NEW_VERSION="$(version_of "$SRC/netmon/__init__.py" || true)"
 OLD_VERSION="$(version_of /opt/netmon/netmon/__init__.py || true)"
 echo "    Installed: ${OLD_VERSION:-none}   Package: ${NEW_VERSION:-unknown}"
+if [ "$CHECK" -eq 1 ]; then
+  if [ "$(tree_hash "$SRC")" = "$(tree_hash /opt/netmon)" ]; then
+    echo "Check only: the installed PiNetMon already matches this package."
+  else
+    echo "Check only: an update is available. Run sudo netmon-update to install it."
+  fi
+  exit 0
+fi
 CURRENT_DEVICE="$(tr -d '[:space:]' < /etc/netmon/device 2>/dev/null || true)"
 if [ -n "$DEVICE" ] && [ "$DEVICE" != "${CURRENT_DEVICE:-standard}" ]; then
   FORCE=1          # switching device builds always reinstalls
