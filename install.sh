@@ -1,15 +1,19 @@
 #!/bin/bash
 # NetMon installer for Raspberry Pi OS Lite / Debian (Bookworm or Trixie).
-#   sudo ./install.sh              install app + dependencies + service
-#   sudo ./install.sh --piscreen   also enable the common ILI9486/XPT2046 3.5" overlay
+#   sudo ./install.sh                         install app + dependencies + service
+#   sudo ./install.sh --piscreen              also enable the common ILI9486/XPT2046 3.5" overlay
+#   sudo ./install.sh --device pocketterm35   build for the Waveshare PocketTerm35 (Pi 4B)
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
 ORIGINAL_ARGS=("$@")
 PISCREEN=0
 DRIVER_PROFILE=""
+DEVICE=""
+DEVICE_FILE="${NETMON_DEVICE_FILE:-/etc/netmon/device}"
 usage() {
-  echo "Usage: sudo ./install.sh [--piscreen] [--drivers standard|extended]"
+  echo "Usage: sudo ./install.sh [--device standard|pocketterm35] [--piscreen] [--drivers standard|extended]"
   echo "Without --drivers, interactive installs prompt; unattended installs use standard."
+  echo "Without --device, the device chosen at the last install is kept (standard on a new install)."
 }
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -18,6 +22,10 @@ while [ "$#" -gt 0 ]; do
       [ "$#" -ge 2 ] || { usage; exit 1; }
       DRIVER_PROFILE="$2"; shift 2 ;;
     --drivers=*) DRIVER_PROFILE="${1#*=}"; shift ;;
+    --device)
+      [ "$#" -ge 2 ] || { usage; exit 1; }
+      DEVICE="$2"; shift 2 ;;
+    --device=*) DEVICE="${1#*=}"; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown option $1"; usage; exit 1 ;;
   esac
@@ -26,7 +34,27 @@ case "$DRIVER_PROFILE" in
   ""|standard|extended) ;;
   *) echo "Driver profile must be standard or extended"; exit 1 ;;
 esac
+if [ -z "$DEVICE" ]; then
+  DEVICE="$(tr -d '[:space:]' < "$DEVICE_FILE" 2>/dev/null || true)"
+  DEVICE="${DEVICE:-standard}"
+fi
+case "$DEVICE" in
+  standard|pocketterm35) ;;
+  *) echo "Device must be standard or pocketterm35"; exit 1 ;;
+esac
+if [ "$DEVICE" = pocketterm35 ] && [ "$PISCREEN" -eq 1 ]; then
+  echo "--piscreen is for the SPI 3.5\" panel; the PocketTerm35 uses its own HDMI panel."
+  exit 1
+fi
 [ "$(id -u)" -eq 0 ] || exec sudo "$0" "${ORIGINAL_ARGS[@]}"
+if [ "$DEVICE" = pocketterm35 ]; then
+  MODEL="$(tr -d '\0' < /proc/device-tree/model 2>/dev/null || true)"
+  case "$MODEL" in
+    "Raspberry Pi 4"*|"") ;;
+    *) echo "The PocketTerm35 build supports the Raspberry Pi 4B only (this is: $MODEL)."
+       exit 1 ;;
+  esac
+fi
 if [ -z "$DRIVER_PROFILE" ]; then
   if [ -t 0 ]; then
     echo "Ethernet driver support:"
@@ -55,6 +83,10 @@ apt-get install -y -q --no-install-recommends \
   python3 python3-pygame python3-numpy python3-evdev fonts-dejavu-core \
   iputils-ping iputils-arping curl ca-certificates traceroute dnsutils iperf3 lldpd ethtool iproute2 iw rfkill ieee-data coreutils \
   bluez python3-dbus tcpdump kmod
+if [ "$DEVICE" = pocketterm35 ]; then
+  # I2C tools let a future battery-gauge check (i2cdetect) run without another install.
+  apt-get install -y -q --no-install-recommends i2c-tools || true
+fi
 
 # Extended support uses the running kernel's modules; never replaces a working NIC driver.
 # Debian / Raspberry Pi OS normally include these in the kernel image package.
@@ -132,15 +164,65 @@ cat > /usr/local/bin/netmon <<'EOF'
 cd /opt/netmon && exec /usr/bin/python3 -m netmon "$@"
 EOF
 chmod 755 /usr/local/bin/netmon
+if [ -f "$SRC/update.sh" ]; then
+  install -m 755 "$SRC/update.sh" /usr/local/bin/netmon-update
+fi
 install -m 644 "$SRC/netmon-console.service" /etc/systemd/system/netmon-console.service
 install -m 644 "$SRC/netmon.service" /etc/systemd/system/netmon.service
 install -m 644 "$SRC/netmon-splash.service" /etc/systemd/system/netmon-splash.service
 mkdir -p /usr/lib/systemd/system-shutdown
 install -m 755 "$SRC/tools/netmon-shutdown" /usr/lib/systemd/system-shutdown/netmon-screen
 
+CFG=/boot/firmware/config.txt
+[ -f "$CFG" ] || CFG=/boot/config.txt
+OVERLAYS="$(dirname "$CFG")/overlays"
+PT_BEGIN="# >>> PiNetMon PocketTerm35 (managed by install.sh)"
+PT_END="# <<< PiNetMon PocketTerm35"
+
+# Remove the managed PocketTerm35 block; prints whether anything was removed.
+remove_pocketterm_block() {
+  [ -f "$CFG" ] && grep -qF "$PT_BEGIN" "$CFG" || return 1
+  awk -v b="$PT_BEGIN" -v e="$PT_END" '$0==b{skip=1;next} skip&&$0==e{skip=0;next} !skip' \
+    "$CFG" > "$CFG.netmon.tmp"
+  mv "$CFG.netmon.tmp" "$CFG"
+  return 0
+}
+
+mkdir -p "$(dirname "$DEVICE_FILE")"
+echo "$DEVICE" > "$DEVICE_FILE"
+if [ "$DEVICE" = pocketterm35 ]; then
+  echo "==> Configuring the Waveshare PocketTerm35"
+  DTBO="$SRC/devices/pocketterm35/overlays/waveshare-35dpi-4b.dtbo"
+  if [ ! -f "$DTBO" ]; then
+    echo "Missing $DTBO - the package is incomplete."
+    exit 1
+  fi
+  mkdir -p "$OVERLAYS"
+  if ! cmp -s "$DTBO" "$OVERLAYS/waveshare-35dpi-4b.dtbo"; then
+    install -m 644 "$DTBO" "$OVERLAYS/waveshare-35dpi-4b.dtbo"
+    NEED_REBOOT=1
+  fi
+  if [ -f "$CFG" ]; then
+    [ -f "$CFG.netmon.bak" ] || cp "$CFG" "$CFG.netmon.bak"
+    BEFORE="$(cat "$CFG")"
+    remove_pocketterm_block || true
+    # Touch (Goodix GT911 on I2C1) and USB host mode for the keyboard, as Waveshare documents.
+    # [all] keeps the lines active even if config.txt ends inside a model-specific section.
+    printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$PT_BEGIN" "[all]" "dtparam=i2c_arm=on" \
+      "dtoverlay=waveshare-35dpi-4b" "dtoverlay=dwc2,dr_mode=host" "$PT_END" >> "$CFG"
+    [ "$BEFORE" = "$(cat "$CFG")" ] || NEED_REBOOT=1
+    if grep -q '^dtoverlay=piscreen' "$CFG"; then
+      echo "Note: $CFG still enables the SPI piscreen overlay; remove it if no SPI panel is fitted."
+    fi
+  else
+    echo "Could not find config.txt; add the PocketTerm35 lines by hand (see README)."
+  fi
+elif remove_pocketterm_block; then
+  echo "==> Removed the PocketTerm35 settings from $CFG"
+  NEED_REBOOT=1
+fi
+
 if [ "$PISCREEN" -eq 1 ]; then
-  CFG=/boot/firmware/config.txt
-  [ -f "$CFG" ] || CFG=/boot/config.txt
   if ! grep -q '^dtoverlay=piscreen' "$CFG"; then
     echo "==> Adding piscreen overlay to $CFG"
     cp "$CFG" "$CFG.netmon.bak"
@@ -157,13 +239,14 @@ systemctl enable netmon
 systemctl restart netmon || true
 
 echo
+echo "Installed for device: $DEVICE"
 echo "Done. Useful commands:"
 echo "  sudo netmon --info           # show detected framebuffer + touch device"
 echo "  journalctl -u netmon -f      # live log"
 echo "  journalctl -u netmon-console   # framebuffer console protection"
-echo "  journalctl -u netmon-splash  # SPI boot screen log"
+echo "  journalctl -u netmon-splash  # boot screen log"
 echo "  sudo systemctl restart netmon"
 if [ "${NEED_REBOOT:-0}" -eq 1 ]; then
   echo
-  echo "Reboot required for the display overlay:  sudo reboot"
+  echo "Reboot required for the display/touch settings:  sudo reboot"
 fi

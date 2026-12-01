@@ -8,8 +8,10 @@ import struct
 import subprocess
 import threading
 import time
+import uuid
 
 from .. import netutil as N
+from ..storage import USB_IO_LOCK, EJECTED_PATHS
 
 CAPTURE_DIRS = ["/var/lib/netmon/captures", os.path.expanduser("~/.local/share/netmon/captures")]
 MOUNT_POINT = "/media/netmon-usb"
@@ -94,7 +96,7 @@ class Capture(threading.Thread):
         self.dest_dir = dest_dir or capture_dir()
         os.makedirs(self.dest_dir, exist_ok=True)
         self.path = os.path.join(self.dest_dir,
-                                 f"capture-{time.strftime('%Y%m%d-%H%M%S')}-{iface}.pcap")
+                                 f"capture-{time.strftime('%Y%m%d-%H%M%S')}-{iface}-{uuid.uuid4().hex[:8]}.pcap")
         self.lines = []
         self.bytes = 0
         self.counter = PcapCounter()
@@ -107,6 +109,7 @@ class Capture(threading.Thread):
         self.finished = False
         self.version = 0
         self.p1 = self.p2 = None
+        self._readers = []
 
     @property
     def packets(self):
@@ -133,11 +136,42 @@ class Capture(threading.Thread):
             self.stop("write error")
         except Exception as e:
             self.error = str(e)
+        finally:
+            self._finish_processes()
         self.ended = time.time()
         self.finished = True
         self.version += 1
 
+    def _finish_processes(self):
+        """Reap both tcpdump children even if opening/writing the USB file fails."""
+        if self.p1 and self.p1.poll() is None and not self.cancel:
+            self.stop(self.stop_reason or "capture ended")
+        if self.p2 and self.p2.stdin:
+            try:
+                self.p2.stdin.close()
+            except (OSError, ValueError):
+                pass
+        for process in (self.p1, self.p2):
+            if process is None:
+                continue
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            except OSError:
+                pass
+        for reader in self._readers:
+            reader.join(timeout=1)
+        for process in (self.p1, self.p2):
+            if process is not None:
+                for stream in (process.stdout, process.stderr):
+                    if stream is not None:
+                        stream.close()
+
     def _run(self):
+        if self.cancel:
+            return
         cmd = ["tcpdump", "-i", self.iface, "-U", "-s", "0", "-w", "-"]
         if self.expr:
             cmd.append(self.expr)
@@ -149,11 +183,15 @@ class Capture(threading.Thread):
         self.p2 = subprocess.Popen(["tcpdump", "-n", "-l", "-q", "-t", "-r", "-"],
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=subprocess.DEVNULL)
+        if self.cancel:
+            self.stop(self.stop_reason)
         # (names avoid threading.Thread's own private attributes such as _stderr)
-        threading.Thread(target=self._read_decoded, daemon=True).start()
-        threading.Thread(target=self._read_errors, daemon=True).start()
+        self._readers = [threading.Thread(target=target, daemon=True)
+                         for target in (self._read_decoded, self._read_errors)]
+        for reader in self._readers:
+            reader.start()
         fd = self.p1.stdout.fileno()
-        with open(self.path, "wb") as f:
+        with open(self.path, "xb") as f:
             while True:
                 chunk = os.read(fd, 65536)
                 if not chunk:
@@ -244,7 +282,12 @@ def drive_label(part):
 
 def mount_drive(part):
     """Make sure the partition is mounted. Returns (mountpoint, mounted_by_us). Raises OSError."""
-    if part.get("mountpoint"):
+    with USB_IO_LOCK:
+        return _mount_drive(part)
+
+
+def _mount_drive(part):
+    if part.get("mountpoint") and not part["mountpoint"].startswith("/run/netmon/report-usb/"):
         return part["mountpoint"], False
     os.makedirs(MOUNT_POINT, exist_ok=True)
     if os.path.ismount(MOUNT_POINT):
@@ -261,6 +304,15 @@ def mount_drive(part):
 
 def eject_drive(mountpoint):
     """sync + unmount. Returns (ok, message)."""
+    with USB_IO_LOCK:
+        paths = [p["path"] for p in usb_partitions() if p.get("mountpoint") == mountpoint]
+        result = _eject_drive(mountpoint)
+        if result[0]:
+            EJECTED_PATHS.update(paths)
+        return result
+
+
+def _eject_drive(mountpoint):
     N.sh(["sync"], 60)
     rc, out = N.sh(["umount", mountpoint], 30)
     if rc == 0:

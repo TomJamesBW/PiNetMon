@@ -1,6 +1,7 @@
 import pygame
 
 from .. import theme as T
+from ..theme import P
 from ..widgets import Button
 from .base import Screen
 
@@ -14,15 +15,19 @@ LAYERS = {
 class KeyboardScreen(Screen):
     back = False
 
-    def __init__(self, app, title, value, on_done, allow_empty=False):
+    def __init__(self, app, title, value, on_done, allow_empty=False, secret=False):
         self.title = title
         self.value = value or ""
         self.on_done = on_done
         self.allow_empty = allow_empty
+        self.secret = secret
         self.layer = "abc"
         super().__init__(app)
 
     def build(self):
+        self.physical = self.app.profile.keyboard
+        if self.physical:
+            return self.build_physical()
         m, W, H = 3, self.W, self.H
         y = self.hdr + m
         self.field = pygame.Rect(m, y, W - 2 * m, 40)
@@ -52,7 +57,42 @@ class KeyboardScreen(Screen):
             x += w + m
         self.apply_layer()
 
+    def build_physical(self):
+        """Built-in keyboard: a large field to type into, with Cancel and OK below it."""
+        m, W = P(8), self.W
+        y = self.hdr + m
+        self.field = pygame.Rect(m, y, W - 2 * m, P(48))
+        self.keys, self.mod = [], {}
+        bh, bw = P(40), (W - 4 * m) // 3
+        y = self.H - m - bh
+        self.mod["Cancel"] = self.add(Button((m, y, bw, bh), "Cancel", self.cancel,
+                                             style="danger", font_size=15))
+        self.mod["Clr"] = self.add(Button((2 * m + bw, y, bw, bh), "Clear", self.clear,
+                                          style="key", font_size=15))
+        self.mod["OK"] = self.add(Button((W - m - bw, y, bw, bh), "OK", self.ok,
+                                         style="primary", font_size=15))
+        self._focus_key = ("w", id(self.mod["OK"]))
+
+    def key_input(self, ev):
+        """Typing goes into the field; Start/Enter saves and Select/Esc cancels."""
+        _, name, char = ev
+        if name in ("enter", "pause"):
+            self.ok()
+        elif name in ("esc", "sysrq"):
+            self.cancel()
+        elif name == "backspace":
+            self.bksp()
+        elif name == "delete":
+            self.clear()
+        elif char:
+            self.key(char)
+        else:
+            return False          # arrows move between Cancel, Clear and OK
+        return True
+
     def apply_layer(self):
+        if not self.keys:
+            return
         rows = LAYERS[self.layer]
         for b in self.keys:
             r, i = b.pos
@@ -80,21 +120,37 @@ class KeyboardScreen(Screen):
         self.value = ""
 
     def cancel(self):
+        if self.secret:
+            self.value = ""
         self.app.pop()
 
     def ok(self):
-        v = self.value if self.allow_empty else self.value.strip()
+        v = self.value if self.allow_empty or self.secret else self.value.strip()
+        if self.secret:
+            self.value = ""
         self.app.pop()
         if v or self.allow_empty:
             self.on_done(v)
 
     def draw_body(self, s):
         r = self.field
-        pygame.draw.rect(s, (6, 8, 12), r, border_radius=6)
-        pygame.draw.rect(s, T.ACCENT, r, 2, border_radius=6)
+        pygame.draw.rect(s, T.LOG_BG, r, border_radius=P(7))
+        pygame.draw.rect(s, T.CAT, r, P(2), border_radius=P(7))
         f = T.font(20, mono=True)
-        txt = self.value.replace(" ", "␣") if self.value.strip() != self.value else self.value
-        while txt and f.size(txt + "_")[0] > r.w - 16:
+        txt = ("•" * len(self.value)) if self.secret else (
+            self.value.replace(" ", "␣") if self.value.strip() != self.value else self.value)
+        while txt and f.size(txt + "_")[0] > r.w - P(16):
             txt = txt[1:]
         img = f.render(txt + "_", True, T.FG)
-        s.blit(img, img.get_rect(midleft=(r.x + 8, r.centery)))
+        s.blit(img, img.get_rect(midleft=(r.x + P(8), r.centery)))
+        if self.physical:
+            from ..widgets import text
+            y = r.bottom + P(14)
+            for line, colour in (("Type on the keyboard.", T.FG),
+                                 ("Start or Enter saves · Select or Esc cancels", T.DIM),
+                                 ("Backspace deletes · Del clears", T.DIM)):
+                text(s, line, (r.x + P(4), y), 13, colour, max_w=r.w - P(8))
+                y += P(22)
+            if self.secret:
+                text(s, "Hidden as you type; never saved in profiles or reports.",
+                     (r.x + P(4), y + P(6)), 12, T.FAINT, max_w=r.w - P(8))

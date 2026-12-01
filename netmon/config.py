@@ -3,10 +3,21 @@ import copy
 import json
 import os
 import threading
+import tempfile
 
 DEFAULT_PATH = "/etc/netmon/config.json"
 
 DEFAULTS = {
+    "autotest_site": "",
+    "autotest_outlet": "",
+    "autotest_technician": "",
+    "autotest_notes": "",
+    "autotest_interface": "auto",
+    "autotest_profile": "quick",
+    "autotest_profiles": [],
+    "autotest_storage": {"kind": "local"},
+    "usb_report_reader": True,
+    "device_name": "",            # optional boot-screen label; blank keeps the tagline
     "interface": "auto",          # auto | eth0 | eth1 | enx... | wlan0
     "framebuffer": "auto",        # auto | /dev/fb1 ...
     "rotation": "landscape",       # landscape / portrait (auto) | 0 / 90 / 180 / 270
@@ -39,6 +50,11 @@ DEFAULTS = {
     "wol_targets": [],            # [{"name", "mac", "ip"}] recently woken
     "screensaver_minutes": 5,     # 0 = off
     "bt_adapter": "auto",         # auto (USB dongle if present, else onboard) | adapter MAC
+    "survey_name": "",            # Wi-Fi heat map survey
+    "survey_grid": "",            # "rows x cols", blank = numbered points
+    "survey_order": "snake",      # rows | snake
+    "survey_samples": 3,          # scans averaged per point
+    "survey_storage": {"kind": "local"},
 }
 
 
@@ -70,14 +86,31 @@ class Config:
     def save(self):
         with self._lock:
             for p in (self.path, os.path.expanduser("~/.config/netmon/config.json")):
+                tmp = None
                 try:
-                    os.makedirs(os.path.dirname(p), exist_ok=True)
-                    tmp = p + ".tmp"
-                    with open(tmp, "w") as f:
+                    directory = os.path.dirname(p) or "."
+                    os.makedirs(directory, exist_ok=True)
+                    # Each writer owns its temporary file; persist its contents
+                    # before replacing the last complete configuration.
+                    fd, tmp = tempfile.mkstemp(prefix=".netmon-", suffix=".json", dir=directory)
+                    with os.fdopen(fd, "w") as f:
                         json.dump(self.data, f, indent=2)
+                        f.flush()
+                        os.fsync(f.fileno())
                     os.replace(tmp, p)
+                    directory_fd = os.open(directory, os.O_RDONLY)
+                    try:
+                        os.fsync(directory_fd)
+                    finally:
+                        os.close(directory_fd)
                     self.path = p
                     return True
                 except OSError:
                     continue
+                finally:
+                    if tmp is not None:
+                        try:
+                            os.unlink(tmp)
+                        except OSError:
+                            pass
         return False

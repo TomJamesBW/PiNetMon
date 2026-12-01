@@ -16,15 +16,22 @@ SHOTS=ROOT/'docs/screenshots'
 OUT=Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT/'output/pdf/PiNetMon-Installation-and-User-Guide.pdf'
 OUT.parent.mkdir(parents=True, exist_ok=True)
 FONT=Path('/System/Library/Fonts/Supplemental')
+# macOS fonts first; on Linux, Liberation Sans (metric-compatible with Arial) and DejaVu Sans Mono.
+LINUX={'Arial.ttf':'/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
+       'Arial Bold.ttf':'/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+       'Arial Italic.ttf':'/usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf',
+       'Andale Mono.ttf':'/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'}
 for name,file in [('Body','Arial.ttf'),('Bold','Arial Bold.ttf'),('Italic','Arial Italic.ttf'),('Mono','Andale Mono.ttf')]:
-    pdfmetrics.registerFont(TTFont(name,str(FONT/file)))
+    path=FONT/file
+    if not path.exists():path=Path(LINUX[file])
+    pdfmetrics.registerFont(TTFont(name,str(path)))
 pdfmetrics.registerFontFamily('Body',normal='Body',bold='Bold',italic='Italic',boldItalic='Bold')
 W,H=595.276,841.89
 NAVY=colors.HexColor('#10263C'); TEAL=colors.HexColor('#007E87'); INK=colors.HexColor('#263C50'); GREY=colors.HexColor('#617589'); PALE=colors.HexColor('#EDF4F7'); LINE=colors.HexColor('#D7E3E9')
 c=canvas.Canvas(str(OUT),pagesize=(W,H))
 c.setTitle('PiNetMon | Installation and User Guide')
 c.setAuthor('PiNetMon')
-c.setSubject('Requirements, features, installation and touchscreen operation for Raspberry Pi 3 and 4')
+c.setSubject('Requirements, features, installation and touchscreen operation for Raspberry Pi 3 and 4, and the Waveshare PocketTerm35')
 page_no=0
 page_context=None
 def p(text,x,y,w,size=10.2,color=INK,leading=None,font='Body'):
@@ -114,10 +121,10 @@ c.setFillColor(TEAL);c.rect(0,H-10,W,10,fill=1,stroke=0)
 label('NETWORK DIAGNOSTICS  /  FIELD TOOLKIT',44,778,colors.HexColor('#73D8D0'),10)
 p('PiNetMon',42,718,510,54,colors.white,60,'Bold')
 p('Installation &amp;<br/>User Guide',44,642,500,30,colors.white,37,'Bold')
-p('Raspberry Pi 3 minimum. Raspberry Pi 4 recommended.<br/>A network toolkit with a 3.5-inch Waveshare touchscreen.',44,541,500,13,colors.HexColor('#C6D8E6'),19)
+p('Raspberry Pi 3 minimum. Raspberry Pi 4 recommended.<br/>A network toolkit with a 3.5-inch Waveshare touchscreen,<br/>or the Waveshare PocketTerm35 handheld.',44,553,500,13,colors.HexColor('#C6D8E6'),19)
 shot('01-menu.png',97,453,400)
 label('IDENTIFY  /  TEST  /  DISCOVER  /  CAPTURE',44,129,colors.HexColor('#73D8D0'),10)
-p('Requirements, features, installation and illustrated workflows.<br/>Prepared 27 November 2026 | Edition 1.0',44,105,490,10,colors.HexColor('#C6D8E6'),15)
+p('Requirements, features, installation and illustrated workflows.<br/>Prepared 30 November 2026 | Edition 1.2',44,105,490,10,colors.HexColor('#C6D8E6'),15)
 c.bookmarkPage('page1');c.addOutlineEntry('PiNetMon', 'page1',0);end()
 
 # 02
@@ -133,13 +140,14 @@ for a,b,h in [
 note('Naming convention','PiNetMon is the product name. Existing screenshots, command names, service names and filesystem paths retain the documented netmon identifiers.',100);end()
 
 # 03
-page('02 / Features','One toolkit. Eighteen tools.','Choose the tool that answers the next diagnostic question.')
-entries=[('Port Info / Cable','Switch, VLANs, PoE, Blink; experimental Pi 4 onboard cable diagnostics.','Link'),('Ping / Traceroute','Reachability, latency, loss and the routed path to a destination.','Tests'),('DNS Lookup','Record queries, resolver comparison, DoH and diagnosis of inconsistent answers.','Tests'),('Speed Test','Internet download/upload plus LAN iperf3 client and server modes.','Tests'),('Network / Port Scan','Host discovery, names and vendors; open TCP ports, banners and TLS certificates.','Discover'),('DHCP Test','Inspect DHCP offers, compare responding servers and optionally test full DORA.','Link'),('Packet Capture','Record to USB, inspect traffic summaries and reopen earlier captures.','Discover'),('Wake-on-LAN','Wake a target by MAC address and optionally wait for a ping response.','Discover'),('Wi-Fi / Bluetooth','Wireless surveys, channels and connection stats; device and beacon discovery.','Discover'),('IPv4 diagnostics','MTU limits, duplicate-IP observations and staged connectivity checks.','Link+Tests'),('Interfaces / Settings','Select adapters, set IP addressing, calibrate touch and manage the system.','Device')]
+page('02 / Features','One toolkit. Nineteen tools.','Choose the tool that answers the next diagnostic question.')
+entries=[('Port Info / Cable','Switch, VLANs, PoE, Blink; experimental Pi 4 onboard cable diagnostics.','Link'),('Ping / Traceroute','Reachability, latency, loss and the routed path to a destination.','Tests'),('DNS Lookup','Record queries, resolver comparison, DoH and diagnosis of inconsistent answers.','Tests'),('Speed Test','Internet download/upload plus LAN iperf3 client and server modes.','Tests'),('Network / Port Scan','Host discovery, names and vendors; open TCP ports, banners and TLS certificates.','Discover'),('DHCP Test','Inspect DHCP offers, compare responding servers and optionally test full DORA.','Link'),('Packet Capture','Record to USB, inspect traffic summaries and reopen earlier captures.','Discover'),('Wake-on-LAN','Wake a target by MAC address and optionally wait for a ping response.','Discover'),('Wi-Fi / Bluetooth','Wireless surveys, channels, connection stats and coverage heat maps; device and beacon discovery.','Discover'),('IPv4 diagnostics','MTU limits, duplicate-IP observations and staged connectivity checks.','Link+Tests'),('Interfaces / Settings','Select adapters, set IP addressing, calibrate touch and manage the system.','Device')]
+entries.insert(0,('AutoTest / Reports','Saved profiles, adapter-bound checks, Wi-Fi authentication and portable JSON/HTML reports.','Link'))
 y=650
 for a,b,pg in entries:
-    c.setStrokeColor(LINE);c.line(42,y-44,553,y-44)
+    c.setStrokeColor(LINE);c.line(42,y-42,553,y-42)
     p(a,42,y,133,10,TEAL,14,'Bold');p(b,185,y,318,9.7,INK,13)
-    label(pg,508,y-10,GREY,8);y-=46
+    label(pg,508,y-10,GREY,8);y-=44
 note('Find your way','Use the PDF bookmarks to jump to a workflow. The right column identifies its menu tab. Link, Tests, Discover and Device use pastel magenta, orange, cyan and green.',101);end()
 
 # 04
@@ -163,9 +171,40 @@ y=bodyblock('Service and configuration reference','Use the commands below to ins
 y=code(['systemctl status netmon','journalctl -u netmon -f','sudo systemctl restart netmon'],y)
 note('Service behaviour','The documented service runs as root for raw network access and system controls. lldpd also advertises the Pi to the switch; Port Info can capture discovery frames itself.',100);end()
 
+# Updating an existing installation.
+page('03 / Installation','Update PiNetMon','Download the latest version and run the installer from the Pi.')
+y=bodyblock('1. Open the project folder','Connect to the Pi over SSH or open a terminal. Change to the PiNetMon project folder containing <b>update.sh</b>. The Pi needs Internet access to download the update.',651)
+y=bodyblock('2. Run the updater','Run the following command from that folder. It downloads the latest version and runs the installer.',y)
+y=code(['sudo ./update.sh'],y)
+y=bodyblock('3. Follow the installer','Let the download and installation finish, then follow any instructions shown in the terminal.',y)
+note('Installed command','On an installed Pi, you can also run <b>sudo netmon-update</b> without changing to the project folder. The device build chosen at install time is kept.',100);end()
+
+# Waveshare PocketTerm35 build.
+page('03 / Installation','Install on a PocketTerm35','A build for the Waveshare PocketTerm35 handheld with a Raspberry Pi 4B.')
+y=bodyblock('What changes','The PocketTerm35 has a 640 x 480 IPS panel over HDMI, capacitive touch, a built-in keyboard with a D-pad and a battery. Every tool works the same. Fonts and spacing are drawn natively at 4/3 scale, so text is sharper at the same physical size and result pages hold more. Touch needs no calibration, and the screen stays in landscape. <b>Raspberry Pi 4B only.</b>',651)
+y=bodyblock('1. Install with the device option','Flash Raspberry Pi OS Lite as usual, copy the project folder across, then run the installer with <b>--device pocketterm35</b> and reboot.',y)
+y=code(['sudo ./install.sh --device pocketterm35','sudo reboot'],y)
+y=bodyblock('2. What the installer configures','It copies Waveshare\'s touch overlay into the boot partition and adds a marked block to <b>config.txt</b>: I2C for the Goodix touch controller, the touch overlay, and USB host mode for the keyboard. Re-running replaces the block; <b>--device standard</b> removes it.',y)
+y=code(['dtparam=i2c_arm=on','dtoverlay=waveshare-35dpi-4b','dtoverlay=dwc2,dr_mode=host'],y)
+note('Kept on update','The choice is stored in /etc/netmon/device. Re-installs and sudo netmon-update keep it; netmon-update --device standard or pocketterm35 switches builds.',100);end()
+
+page('04 / How to use','PocketTerm35 keyboard and D-pad','Every screen can be used without touching the screen.')
+module('Move, press and go back','pocketterm35/45-dpad-focus.png',[
+('D-pad:','moves the white focus ring between buttons, tiles, list rows and result cards. The first press shows where the focus is.'),
+('Start, A or X:','presses the focused control. <b>Select, B or Y</b> goes back. <b>L / R</b> scroll lists and logs or turn result pages.'),
+('Typing:','fields open a large text box for the built-in keyboard. Start or Enter saves; Select or Esc cancels. A, B, X and Y type letters while a text box is open.')],caption='PocketTerm35 build - illustrative sample data')
+note('Keyboard shortcuts','The keyboard handles brightness (Fn + - / =), volume (Fn + E / R / W) and screen off (Fn + C) itself; they keep working as usual. Any key wakes the screensaver.',100);end()
+
+page('04 / How to use','PocketTerm35 battery and power','A low power warning, and a power button to finish.')
+module('Low power warning','pocketterm35/46-low-power.png',[
+('No charge gauge:','the battery board drives the four LEDs beside the screen; the Pi cannot read the charge level.'),
+('Low power:','an amber marker appears in every header while the Pi reports under-voltage, which happens when the battery is nearly flat. A weak USB-C charger causes it too.'),
+('Switching off:','use Settings > Shut down, wait for <b>Safe to switch off</b>, then double-press the power button.')],caption='PocketTerm35 build - illustrative sample data')
+note('Settings differences','Settings shows a Battery tile instead of Calibrate touch and Rotate screen. System info repeats the battery state and lists the keyboard.',100);end()
+
 # Current tabbed navigation and common controls.
 gallery('Navigate Link and Tests','Tap a tab for an immediate jump. Back returns to the same tab.',[
-    ('01-menu.png','Link - pastel magenta','Port Info, Cable Test, DHCP Test, Duplicate IP and Connectivity.'),
+    ('01-menu.png','Link - pastel magenta','AutoTest, Port Info, Cable Test, DHCP Test, Duplicate IP and Connectivity.'),
     ('01b-menu-tests.png','Tests - pastel orange','Ping, Traceroute, DNS Lookup, Speed Test and MTU / Path MTU.')])
 gallery('Discover and manage the Pi','Every menu tab fits on one screen; no dragging or animation is needed.',[
     ('01c-menu-discover.png','Discover - pastel cyan','Network Scan, Port Scan, Capture, Wake-on-LAN, Wi-Fi and Bluetooth.'),
@@ -201,6 +240,37 @@ module('Apply a static address','24-ip-settings.png',[
 ('Return to DHCP.','Use DHCP removes PiNetMon static settings. The last static values are remembered per port.')],y=370)
 note('Addressing detail','With NetworkManager, static settings use a separate netmon-&lt;port&gt; profile. Older dhcpcd systems use a marked configuration block; without either manager, changes last until reboot.',100);end()
 
+# AutoTest workflows
+page('04 / How to use','Run a repeatable outlet test','Link > AutoTest remembers the job, profile and report destination.')
+module('Set up AutoTest','41-autotest-setup.png',[
+('Label the job.','Enter the site and optional outlet, technician and notes. Device name and date/time are included automatically. Auto resolves to one specific adapter at the start.'),
+('Choose checks and expectations.','Quick, Office and Wi-Fi profiles are available. Profile edits create a saved custom copy. Set expected speed, subnet, gateway, VLAN and service targets.'),
+('Choose storage and run.','Save locally or to a selected USB partition. The test freezes these choices for this run; Next outlet keeps the site/profile/storage and clears outlet-specific notes.')])
+note('Scope','Quick and Office inspect existing IPv4 configuration. Wi-Fi connection explicitly switches the Wi-Fi adapter temporarily. AutoTest does not change VLANs or run disruptive cable diagnostics.',100);end()
+
+page('04 / How to use','Interpret AutoTest evidence','Cards and RAW show the same running test and retained measurements.')
+module('Read results and save reports','42-autotest-results.png',[
+('Read each outcome.','Pass, Fail, Warning, Unknown and Skipped retain their meaning. Missing advertisements, ICMP silence and unsupported counters remain inconclusive. Tap cards for expected values and evidence.'),
+('Separate VLAN observations.','Advertised VLAN is LLDP/CDP native/PVID information. Tagged VLANs are observed 802.1Q/QinQ traffic and do not require CDP. No observed tags does not prove an untagged port.'),
+('Keep partial results.','Stop or Back cancels probes and saves a Cancelled report. Save / copy report retries a failed write or exports a local record to USB. Reports / storage also opens the local library.')])
+note('Adapter isolation','DNS binds both source address and device; TCP/HTTPS bind the selected adapter. Gateway checks never fall back to another interface. A failed/lost target Wi-Fi connection skips later checks.',100);end()
+
+page('04 / How to use','Test a chosen Wi-Fi network','Choose SSID and credentials without putting the password into the report.')
+module('Configure the Wi-Fi connection check','44-autotest-wifi.png',[
+('Select the network.','Choose Wi-Fi SSID to scan and select an AP, or enter a hidden SSID manually. Pick the Wi-Fi adapter and security mode. Open and WPA2/WPA3 Personal are supported through NetworkManager.'),
+('Enter a session password.','The keyboard masks the value. Credentials stay in RAM for this app session and are excluded from configuration, persistent network profiles, JSON, HTML and RAW. Re-enter after restart.'),
+('Read the stages.','Visibility/freshness, authentication, connect time and IPv4 readiness are separate. BSSID, signal and channel are recorded. Previous connection recovery is attempted and its outcome reported.')])
+note('Interpret failures carefully','Authentication failure is not proof of a wrong password: RF, AP policy and security support also matter. Enterprise/802.1X, WEP and OWE connection tests are not implemented in this workflow.',100);end()
+
+page('04 / How to use','Take the reports with you','Double-click reportreader.html on the USB stick to browse reports offline.')
+y=bodyblock('Save once; read on another computer','Each completed or cancelled run writes a unique versioned JSON record. The USB root reader is refreshed on supported drive insertion and after exports, with a snapshot of the stick reports embedded in the HTML.',652)
+y=code(['reportreader.html','PiNetMon/reports/<UTC>_<site>_<outlet>_<unique-id>.json'],y)
+y=bodyblock('Browse and share','Search site/outlet/device, filter outcomes, expand evidence, download JSON, or use Print / Save PDF in the laptop browser. Open JSON files / Open reports folder loads records added manually after the snapshot. Nothing is uploaded.',y)
+y=bodyblock('Keep timestamps honest','UTC start/end, Pi timezone and elapsed duration are recorded automatically. An unconfirmed clock is labelled Time unverified. Local clock synchronisation status is audited; that is not an NTP server reachability test.',y)
+y=bodyblock('Recover and eject','Local storage uses /var/lib/netmon/report-library, with a user-directory fallback and 100 MB cap. Browse saved reports and Save / copy to USB. Failed writes leave the last result in memory. Use AutoTest > Eject; automatic remounts are suppressed until removal.',y)
+p('The embedded snapshot is limited to 500 reports / 25 MB; original JSON remains. Each report is limited to 2 MB. JSON records are editable evidence, not signed certificates. The sample reader under docs/report-examples contains simulated data only.',42,y,511,9.8,INK,14)
+note('Power-loss limits','Atomic writes and file/directory flushing reduce interrupted-save risk but cannot guarantee survival of sudden power loss. Use safe shutdown and eject storage before removing it.',100);end()
+
 # 08
 page('04 / How to use','Identify the switch connection','Port Info starts listening as soon as it opens.')
 module('Read the summary first','02-port-info.png',[
@@ -224,6 +294,13 @@ module('Traceroute: follow each hop','05-traceroute.png',[
 ('Read the route.','Each row represents a responding router. Latency colours highlight slower hops.'),
 ('Treat gaps in context.','Asterisks mean no reply. Some routers suppress replies while still forwarding traffic; later responding hops help interpret the gap.')],y=370)
 note('Compare like for like','Check the selected interface before repeating a test. A successful public-IP ping with a failing hostname lookup points you towards DNS rather than basic IP reachability.',100);end()
+
+page('04 / How to use','Enlarge the ping history','The third Ping view makes loss and latency easier to follow.')
+module('Cards, RAW, then Chart','04b-ping-chart.png',[
+('Cycle the view.','Tap the view control to move through Cards, RAW and Chart. Switching retains the running job and RAW page position. Start/Stop remains available.'),
+('Read the expanded chart.','Loss percentage, average and last round-trip time appear above the bar chart. Each bar represents one ping: green for a reply, amber for a latency spike and red for no reply. The chart retains the latest 200 outcomes.'),
+('Use the right units.','Average response time is latency in milliseconds, not throughput. Summary statistics cover the whole test even when older graph points leave the visible window.')])
+note('No reply is inconclusive','Routers and endpoints can suppress ICMP while forwarding other traffic. Compare targets and inspect RAW evidence before concluding that the network is down.',100);end()
 
 # 10
 page('04 / How to use','Query and compare DNS','Inspect individual records or compare the network view with public DNS.')
@@ -321,6 +398,20 @@ module('Survey 6 GHz with suitable hardware','19b-wifi-channels-6ghz.png',[
 ('Read support messages.','The chart explains unavailable bands. 6 GHz uses WPA3 or Enhanced Open (OWE), depending on the network.')],y=370)
 note('Adapter setup','The README identifies MediaTek MT7921AU-based adapters as a supported option and suggests firmware-mediatek if not detected. Actual availability depends on the OS, driver, firmware and configured country.',100);end()
 
+# Wi-Fi heat map survey.
+page('04 / How to use','Map Wi-Fi coverage','Take a reading at each spot, then view the heat map on any computer.')
+module('Record a reading at each spot','49-heatmap-survey-grid.png',[
+('Set up.','Wi-Fi > Heat map. Name the survey, optionally enter a grid such as 4x6, and choose the walk order, scans per point and where to save. A USB drive also gets heatmap.html.'),
+('Record.','Stand at the highlighted cell, or tap the cell you are in, and press Record. Every network heard is scanned and averaged. Without a grid, points are simply numbered in walk order.'),
+('Correct and save.','Undo last removes a reading; recording a cell again replaces it. Save & export writes the survey; saving again updates the same file.')])
+note('Positions come from you','The unit cannot tell where it is. Use the grid on the unit, or numbered points that heatmap.html places in walk order. Drag a point there if one was taken in the wrong spot.',100);end()
+page('04 / How to use','Read the heat map','heatmap.html runs offline in any browser; nothing is uploaded.')
+module('Lay the survey over a floor plan','51-heatmap-viewer.png',[
+('Grid and area.','Set rows, columns and the area in metres. Add a PNG or JPG floor plan; the depth follows its proportions.'),
+('Choose the network.','Map the strongest signal from any network, one network name, one access point, or one band.'),
+('Raw data and export.','The table lists every point and every network heard. Save PDF report gives the map, summary and all readings in one A4 PDF; PNG and CSV are also available.')],caption='heatmap.html with the example survey in docs/heatmap-example')
+note('Reading the colours','Green is -67 dBm or better (the usual target for voice and video); red is below -80 dBm. Between points the heat is estimated, so take readings where people work.',100);end()
+
 # 18
 page('04 / How to use','Discover Bluetooth devices','Scan BLE and classic Bluetooth, decode beacons and inspect signal history.')
 module('Scan, filter and sort','20-bluetooth.png',[
@@ -340,7 +431,7 @@ note('Discovery and performance','Classic devices usually need discoverable/pair
 # 19
 page('04 / How to use','Manage the system','Keep interface choices, screen behaviour and system health within reach.')
 module('Settings','25-settings.png',[
-('Set preferences.','Choose interface, Wi-Fi country, Bluetooth adapter, screensaver delay and the LAN iperf3 server.'),
+('Set preferences.','Set Device name for the boot graphic; blank restores the tagline. Choose interface, Wi-Fi country, Bluetooth adapter, screensaver delay and LAN iperf3 server.'),
 ('Adjust the display.','Calibrate touch or Rotate screen. Rotation restarts the app and prompts for calibration.'),
 ('Restart or power off.','Restart app reloads PiNetMon. Reboot and Shut down require a second tap within 3 seconds to confirm.')])
 module('System info','26-system-info.png',[
@@ -469,7 +560,7 @@ for a,b,h in [
 y=bodyblock('Configuration and removal','Advanced settings are saved in <b>/etc/netmon/config.json</b>. Examples include interface, wifi_country, framebuffer, rotation, port_listen_seconds and capture_max_mb. Remove the application with <b>sudo ./uninstall.sh</b> from the supplied project folder.',y-10)
 label('DOCUMENT BASIS',42,y,NAVY,11)
 p('Prepared from the current <b>README.md</b>, <b>docs/SCREENSHOTS.md</b> and application source, with regenerated landscape and portrait screenshots, including all current menu and result modes. The visible app is PiNetMon; backend netmon process, service, command and configuration names remain unchanged. Screenshot names, addresses and results are fictional sample data; this guide does not certify physical hardware testing.',42,y-14,511,9.4,INK,13)
-p('Optional Ookla CLI: <link href="https://www.speedtest.net/apps/cli" color="#007E87">speedtest.net/apps/cli</link>.<br/>Edition 1.0 | 27 November 2026',42,100,511,8.8,GREY,12)
+p('Optional Ookla CLI: <link href="https://www.speedtest.net/apps/cli" color="#007E87">speedtest.net/apps/cli</link>.<br/>Edition 1.0 | 30 November 2026',42,100,511,8.8,GREY,12)
 end()
 c.save()
 print(OUT)

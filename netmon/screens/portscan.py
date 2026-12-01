@@ -5,6 +5,7 @@ import pygame
 
 from .. import netutil
 from .. import theme as T
+from ..theme import P
 from ..tools import portscan as PS
 from ..widgets import LogView, text
 from .ping import ToolScreen
@@ -38,8 +39,8 @@ class PortScanScreen(ResultViews, ToolScreen):
                                        ("Banners on", self.toggle_banners),
                                        ("GW", lambda: self.set_target("gateway"))])
         self.b_set, self.b_to, self.b_ban, _ = chips
-        self.sum_r = pygame.Rect(m, y, self.W - 2 * m, 30)
-        y += 30 + m
+        self.sum_r = pygame.Rect(m, y, self.W - 2 * m, P(30))
+        y += P(30) + m
         self.log = self.add(LogView((m, y, self.W - 2 * m, self.H - y - m), size=12,
                                     cont_indent=16))
         self.log.append("Scans TCP ports with a full connect. Only scan hosts you manage.",
@@ -150,9 +151,9 @@ class PortScanScreen(ResultViews, ToolScreen):
     def draw_body(self, s):
         r = self.sum_r
         sc = self.scan
-        pygame.draw.rect(s, T.PANEL, r, border_radius=5)
+        pygame.draw.rect(s, T.PANEL, r, border_radius=P(5))
         if not sc:
-            text(s, f"{len(self.ports_safe())} ports selected", (r.x + 8, r.centery), 13,
+            text(s, f"{len(self.ports_safe())} ports selected", (r.x + P(8), r.centery), 13,
                  T.DIM, anchor="midleft")
             return
         n = len(sc.ports)
@@ -167,13 +168,13 @@ class PortScanScreen(ResultViews, ToolScreen):
             msg, col = f"{sc.done_count}/{n}  ·  {el:.0f}s" + (f"  ·  ~{eta:.0f}s left" if eta > 2 else ""), T.ACCENT
         else:
             msg, col = "Done", T.GOOD
-        text(s, msg, (r.x + 8, r.y + 3), 12, col, True, max_w=r.w - 110)
-        text(s, f"{len(sc.open)} open", (r.right - 8, r.y + 3), 13,
+        text(s, msg, (r.x + P(8), r.y + P(3)), 12, col, True, max_w=r.w - P(110))
+        text(s, f"{len(sc.open)} open", (r.right - P(8), r.y + P(3)), 13,
              T.GOOD if sc.open else T.DIM, True, anchor="topright")
-        bar = pygame.Rect(r.x + 8, r.bottom - 8, r.w - 16, 4)
-        pygame.draw.rect(s, T.PANEL2, bar, border_radius=2)
+        bar = pygame.Rect(r.x + P(8), r.bottom - P(8), r.w - P(16), P(4))
+        pygame.draw.rect(s, T.PANEL2, bar, border_radius=P(2))
         pygame.draw.rect(s, T.ACCENT if not sc.finished else T.GOOD,
-                         (bar.x, bar.y, int(bar.w * frac), bar.h), border_radius=2)
+                         (bar.x, bar.y, int(bar.w * frac), bar.h), border_radius=P(2))
 
     def ports_safe(self):
         try:

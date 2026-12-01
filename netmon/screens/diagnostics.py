@@ -1,5 +1,6 @@
 """Field tools with shared controls and Graphical/RAW evidence views."""
 from .. import netutil as N, theme as T
+from ..theme import P
 from ..tools import diagnostics as D
 from ..widgets import LogView
 from .ping import ToolScreen
@@ -57,4 +58,4 @@ class ConnectivityScreen(DiagnosticScreen):
     title = 'Connectivity'
     cfg_key = 'connectivity_target'
     kind = 'connectivity'
-    intro = 'IPv4 checks: gateway ICMP, DNS, TCP 443, then HTTPS with certificate verification. Enter a hostname only. HTTP error statuses still show a working HTTPS connection.'
+    intro = 'IPv4 checks: gateway ICMP, DNS, TCP 443, then HTTPS with certificate verification, and finally the public IP and ISP this link reaches the internet through. Enter a hostname only. HTTP error statuses still show a working HTTPS connection.'

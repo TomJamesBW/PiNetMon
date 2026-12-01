@@ -1,0 +1,97 @@
+{
+  "schema": "pinetmon.report",
+  "schema_version": 1,
+  "id": "00000000000000000000000000000003",
+  "site": "Example Office",
+  "outlet": "Reception / Desk 01",
+  "started_at": "2026-11-29T20:43:00Z",
+  "finished_at": "2026-11-29T20:43:42Z",
+  "duration_seconds": 42,
+  "status": "unknown",
+  "clock_synchronised": false,
+  "local_timezone": "GMT",
+  "device": {
+    "name": "Field Kit 01",
+    "version": "1.0"
+  },
+  "adapter": {
+    "name": "eth0",
+    "label": "Onboard Ethernet",
+    "driver": "bcmgenet"
+  },
+  "profile": "Office network",
+  "notes": "SIMULATED EXAMPLE \u2014 generated for documentation. No physical tests were performed.",
+  "technician": "Example technician",
+  "checks": [
+    {
+      "name": "Link",
+      "status": "pass",
+      "value": "1000 Mb/s \u00b7 full",
+      "expected": "At least 1000 Mb/s",
+      "detail": "eth0 \u00b7 onboard Ethernet"
+    },
+    {
+      "name": "IPv4 address",
+      "status": "pass",
+      "value": "192.0.2.37/24",
+      "expected": "192.0.2.0/24"
+    },
+    {
+      "name": "Switch / port",
+      "status": "pass",
+      "value": "EXAMPLE-SW01 / Gi1/0/24",
+      "detail": "Observed LLDP/CDP information"
+    },
+    {
+      "name": "Advertised VLAN",
+      "status": "pass",
+      "value": 10,
+      "expected": 10,
+      "detail": "Advertised native/PVID, not an active VLAN test"
+    },
+    {
+      "name": "Tagged VLANs observed",
+      "status": "pass",
+      "value": "20, 30",
+      "tagged_vlans": [
+        20,
+        30
+      ],
+      "detail": "Observed 802.1Q frames; separate from advertised native/PVID information"
+    },
+    {
+      "name": "DHCP offers",
+      "status": "pass",
+      "value": "192.0.2.5",
+      "detail": "DISCOVER only; existing lease unchanged"
+    },
+    {
+      "name": "Gateway reachability",
+      "status": "pass",
+      "value": "2/2 replies \u00b7 0.0% loss",
+      "metrics": {
+        "loss_percent": 0,
+        "average_ms": 0.68
+      },
+      "evidence": "2 packets transmitted, 2 received, 0% packet loss"
+    },
+    {
+      "name": "DNS \u00b7 example.com",
+      "status": "pass",
+      "value": "198.51.100.10",
+      "detail": "2.4 ms \u00b7 resolver 192.0.2.5"
+    },
+    {
+      "name": "HTTPS / TLS",
+      "status": "unknown",
+      "value": "Time unverified",
+      "detail": "Check clock before diagnosing certificates"
+    },
+    {
+      "name": "Interface health",
+      "status": "pass",
+      "value": "No counter increase",
+      "evidence": "{\"rx_errors\":0,\"tx_errors\":0,\"carrier_changes\":0}"
+    }
+  ]
+}

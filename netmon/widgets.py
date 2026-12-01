@@ -2,6 +2,7 @@
 import pygame
 
 from . import theme as T
+from .theme import P
 
 
 _overflow_surface = None
@@ -15,7 +16,7 @@ def capture_overflow(surface=None, regions=None):
 
 def register_overflow(surface, rect, full):
     if surface is _overflow_surface and _overflow_regions is not None:
-        visible = pygame.Rect(rect).inflate(8,6).clip(surface.get_clip())
+        visible = pygame.Rect(rect).inflate(P(8),P(6)).clip(surface.get_clip())
         if visible.w and visible.h:
             _overflow_regions.append((visible,str(full)))
 
@@ -57,6 +58,24 @@ def text(s, txt, pos, size=14, color=T.FG, bold=False, mono=False, anchor="tople
     return r
 
 
+ACRONYMS = {"DHCP", "VLAN", "LLDP", "HTTPS", "HTTP", "ICMP", "IPV4", "IPV6", "SSID", "RSSI",
+            "PCAP", "DORA", "IEEE", "NBNS", "MDNS", "SNMP", "UUID", "EDDYSTONE"}
+
+
+def nice_title(title):
+    """Sentence case for shouted card labels, keeping protocol acronyms intact."""
+    title = str(title)
+    words = title.split(" ")
+    out = []
+    for w in words:
+        core = "".join(ch for ch in w if ch.isalnum())
+        if core.isupper() and len(core) >= 4 and core.upper() not in ACRONYMS and core.isalpha():
+            w = w.lower()
+        out.append(w)
+    title = " ".join(out)
+    return title[:1].upper() + title[1:] if title else title
+
+
 def lighten(c, n=40):
     return tuple(min(255, v + n) for v in c)
 
@@ -74,22 +93,60 @@ class Widget:
 
 
 STYLES = {
-    #          bg              fg        border
+    #          bg              fg
     "normal": (T.PANEL2, T.FG, None),
-    "primary": (T.ACCENT_DK, T.WHITE, None),
-    "stop": ((150, 46, 46), T.WHITE, None),
-    "danger": ((110, 36, 36), T.WHITE, None),
-    "chip": (T.PANEL, T.FG, T.BORDER),
-    "active": (T.ACCENT_DK, T.WHITE, T.ACCENT),
-    "field": ((6, 8, 12), T.FG, T.BORDER),
+    "primary": (None, T.INK_ON_ACCENT, None),      # filled with the screen's category colour
+    "stop": (T.BAD, T.INK_ON_ACCENT, None),
+    "danger": ((86, 38, 36), T.FG, None),
+    "chip": (T.PANEL, T.FG, None),
+    "active": (None, T.FG, None),                 # selected option: tinted, accent outline
+    "field": (T.LOG_BG, T.FG, T.BORDER),
     "tile": (T.PANEL, T.FG, None),
     "key": (T.PANEL2, T.FG, None),
+    "segment": (T.PANEL, T.FG, None),
+    "back": (T.PANEL, T.FG, None),
 }
+
+
+def button_colours(style, enabled=True, pressed=False):
+    bg, fg, line = STYLES.get(style, STYLES["normal"])
+    if style == "primary":
+        bg = T.CAT
+    elif style == "active":
+        bg, line = T.tint(T.CAT, .28), T.CAT
+    if not enabled:
+        bg, fg = (T.PANEL if style not in ("field",) else T.LOG_BG), T.FAINT
+        line = T.BORDER if style in ("field", "active") else None
+    elif pressed:
+        bg = lighten(bg, 28)
+        if line:
+            line = lighten(line, 24)
+    return bg, fg, line
+
+
+def draw_segments(s, r, labels, active, enabled=True, pressed=False, size=None):
+    """Two-way view switch drawn as a segmented control inside one tap target."""
+    pygame.draw.rect(s, lighten(T.PANEL, 10) if pressed else T.PANEL, r, border_radius=P(7))
+    n = len(labels)
+    inset = P(2)
+    w = (r.w - 2 * inset) // n
+    f = T.font(size or 12, True)
+    for i, label in enumerate(labels):
+        seg = pygame.Rect(r.x + inset + i * w, r.y + inset,
+                          w if i < n - 1 else r.right - inset - (r.x + inset + i * w), r.h - 2 * inset)
+        on = i == active
+        if on:
+            pygame.draw.rect(s, T.PANEL2, seg, border_radius=P(5))
+            pygame.draw.rect(s, T.CAT, (seg.x + P(6), seg.bottom - P(3), seg.w - P(12), P(2)), border_radius=1)
+        col = (T.FG if on else T.DIM) if enabled else T.FAINT
+        shown = ellipsize(f, label, seg.w - P(8))
+        img = f.render(shown, True, col)
+        s.blit(img, img.get_rect(center=(seg.centerx, seg.centery - (P(1) if on else 0))))
 
 
 class Button(Widget):
     def __init__(self, rect, label, on_tap=None, style="normal", sub=None,
-                 font_size=None, align="center", radius=6):
+                 font_size=None, align="center", radius=7):
         super().__init__(rect)
         self.label = label
         self.sub = sub
@@ -97,32 +154,28 @@ class Button(Widget):
         self.style = style
         self.font_size = font_size
         self.align = align
-        self.radius = radius
+        self.radius = P(radius)
         self.pressed = False
         self.enabled = True
+        self.segments = None      # (labels, active index) draws a segmented view switch
 
     def draw(self, s):
-        bg, fg, _ = STYLES.get(self.style, STYLES["normal"])
-        if not self.enabled:
-            fg = T.DIM
-        if self.pressed:
-            bg = lighten(bg)
         r = self.rect
+        if self.segments:
+            labels, active = self.segments
+            draw_segments(s, r, labels, active, self.enabled, self.pressed, self.font_size)
+            return
+        bg, fg, line = button_colours(self.style, self.enabled, self.pressed)
         pygame.draw.rect(s, bg, r, border_radius=self.radius)
-        accents = {"primary": T.ACCENT, "active": T.ACCENT, "stop": T.BAD, "danger": T.BAD,
-                   "field": T.BUTTON_BORDER, "key": T.BUTTON_BORDER}
-        outline = accents.get(self.style, T.BUTTON_BORDER) if self.enabled else T.BORDER
-        if self.pressed:
-            outline = lighten(outline, 24)
-        pygame.draw.rect(s, outline, r, 2 if self.style in ("primary","active") else 1,
-                         border_radius=self.radius)
+        if line:
+            pygame.draw.rect(s, line, r, 2 if self.style == "active" else 1, border_radius=self.radius)
         if self.style == "tile":
-            pygame.draw.rect(s, T.ACCENT, (r.x, r.y + 6, 3, r.h - 12), border_radius=2)
-        pad = 11 if self.style == "tile" else 6
-        size = self.font_size or max(11, min(18, int(r.h * 0.42)))
+            pygame.draw.rect(s, T.CAT, (r.x, r.y + P(6), P(3), r.h - P(12)), border_radius=P(2))
+        pad = P(11) if self.style in ("tile", "field") else P(6)
+        size = self.font_size or max(11, min(18, int(T.U(r.h) * 0.42)))
         label = str(self.label)
         if self.sub:
-            size = self.font_size or max(12, min(20, int(r.h * 0.26)))
+            size = self.font_size or max(12, min(20, int(T.U(r.h) * 0.26)))
             f1 = fit_font(label, r.w - 2 * pad, size, bold=True)
             f2 = T.font(max(11, size - 4))
             sub = ellipsize(f2, self.sub, r.w - 2 * pad)
@@ -132,15 +185,20 @@ class Button(Widget):
             if shown != label:
                 register_overflow(s,r,label + "\n\n" + self.sub)
             i1 = f1.render(shown, True, fg)
-            i2 = f2.render(sub, True, T.DIM if self.enabled else fg)
-            th = i1.get_height() + 2 + i2.get_height()
+            i2 = f2.render(sub, True, (T.DIM if self.style not in ("primary", "stop") else fg) if self.enabled else fg)
+            gap = -1
+            th = i1.get_height() + gap + i2.get_height()
             y = r.centery - th // 2
             if self.align == "left" or self.style == "tile":
                 s.blit(i1, (r.x + pad, y))
-                s.blit(i2, (r.x + pad, y + i1.get_height() + 2))
+                s.blit(i2, (r.x + pad, y + i1.get_height() + gap))
             else:
                 s.blit(i1, i1.get_rect(midtop=(r.centerx, y)))
-                s.blit(i2, i2.get_rect(midtop=(r.centerx, y + i1.get_height() + 2)))
+                s.blit(i2, i2.get_rect(midtop=(r.centerx, y + i1.get_height() + gap)))
+            return
+        if self.style == "back":
+            from .icons import draw_glyph
+            draw_glyph(s, "←", pygame.Rect(r.centerx - P(8), r.centery - P(7), P(16), P(14)), fg)
             return
         bold = self.style not in ("field",)
         f = fit_font(label, r.w - 2 * pad, size, bold=bold)
@@ -149,7 +207,7 @@ class Button(Widget):
         if label != full_label:
             register_overflow(s,r,full_label)
         img = f.render(label, True, fg)
-        if self.align == "left":
+        if self.align == "left" or self.style == "field":
             s.blit(img, img.get_rect(midleft=(r.x + pad, r.centery)))
         else:
             s.blit(img, img.get_rect(center=r.center))
@@ -162,7 +220,7 @@ class Button(Widget):
             return False
         if not self.pressed:
             return False
-        inside = self.rect.inflate(20, 20).collidepoint(x, y)
+        inside = self.rect.inflate(P(20), P(20)).collidepoint(x, y)
         if kind == "move":
             return True
         if kind == "up":
@@ -183,8 +241,8 @@ class LogView(Widget):
         self.font = T.font(size, mono=True)
         self.lh = self.font.get_linesize()
         self.cw = max(1, self.font.size("M" * 10)[0] // 10)
-        self.pad = 4
-        self.cols = max(12, (self.rect.w - 2 * self.pad - 6) // self.cw)
+        self.pad = P(4)
+        self.cols = max(12, (self.rect.w - 2 * self.pad - P(6)) // self.cw)
         self.rows = max(1, (self.rect.h - 2 * self.pad) // self.lh)
         self.cont_indent = cont_indent
         self.src = []
@@ -259,7 +317,7 @@ class LogView(Widget):
 
     def draw(self, s):
         r = self.rect
-        pygame.draw.rect(s, T.LOG_BG, r, border_radius=4)
+        pygame.draw.rect(s, T.LOG_BG, r, border_radius=P(4))
         clip = s.get_clip()
         s.set_clip(r.inflate(-2, -2))
         y = r.y + self.pad
@@ -271,16 +329,16 @@ class LogView(Widget):
         s.set_clip(clip)
         n = len(self.wrapped)
         if n > self.rows:
-            track = pygame.Rect(r.right - 5, r.y + 3, 3, r.h - 6)
+            track = pygame.Rect(r.right - P(5), r.y + P(3), P(3), r.h - P(6))
             pygame.draw.rect(s, T.PANEL, track)
-            th = max(12, int(track.h * self.rows / n))
+            th = max(P(12), int(track.h * self.rows / n))
             ty = track.y + int((track.h - th) * (self.top / max(1, self.max_top())))
-            pygame.draw.rect(s, T.DIM, (track.x, ty, 3, th))
+            pygame.draw.rect(s, T.DIM, (track.x, ty, track.w, th))
             if not self.follow and self.top < self.max_top():
                 f = T.font(11, True)
                 img = f.render(" ▼ more ", True, T.WHITE)
-                b = img.get_rect(bottomright=(r.right - 8, r.bottom - 3))
-                pygame.draw.rect(s, T.ACCENT_DK, b, border_radius=4)
+                b = img.get_rect(bottomright=(r.right - P(8), r.bottom - P(3)))
+                pygame.draw.rect(s, T.ACCENT_DK, b, border_radius=P(4))
                 s.blit(img, b)
 
     def touch(self, kind, x, y):
@@ -293,7 +351,7 @@ class LogView(Widget):
             return False
         if kind == "move":
             dy = y - self.drag[0]
-            if abs(dy) > 6:
+            if abs(dy) > P(6):
                 self.drag[2] = True
             if self.drag[2]:
                 self.top = min(max(0, self.drag[1] - int(dy / self.lh)), self.max_top())
@@ -335,9 +393,9 @@ class ListView(Widget):
 
     def draw(self, s):
         r = self.rect
-        pygame.draw.rect(s, T.LOG_BG, r, border_radius=4)
+        pygame.draw.rect(s, T.LOG_BG, r, border_radius=P(4))
         if not self.items:
-            text(s, self.empty, r.center, 13, T.DIM, anchor="center", max_w=r.w - 12)
+            text(s, self.empty, r.center, 13, T.DIM, anchor="center", max_w=r.w - P(12))
             return
         clip = s.get_clip()
         s.set_clip(r.inflate(-2, -2))
@@ -346,17 +404,17 @@ class ListView(Widget):
         for i in range(first, len(self.items)):
             if y > r.bottom:
                 break
-            row = pygame.Rect(r.x + 2, y + 1, r.w - 10, self.row_h - 2)
+            row = pygame.Rect(r.x + P(2), y + 1, r.w - P(10), self.row_h - 2)
             self.render(s, row, self.items[i], i == self.pressed)
             y += self.row_h
         s.set_clip(clip)
         total = len(self.items) * self.row_h
         if total > r.h:
-            track = pygame.Rect(r.right - 5, r.y + 3, 3, r.h - 6)
+            track = pygame.Rect(r.right - P(5), r.y + P(3), P(3), r.h - P(6))
             pygame.draw.rect(s, T.PANEL, track)
-            th = max(12, int(track.h * r.h / total))
+            th = max(P(12), int(track.h * r.h / total))
             ty = track.y + int((track.h - th) * self.offset / max(1, self.max_offset()))
-            pygame.draw.rect(s, T.DIM, (track.x, ty, 3, th))
+            pygame.draw.rect(s, T.DIM, (track.x, ty, track.w, th))
 
     def touch(self, kind, x, y):
         if kind == "down":
@@ -369,7 +427,7 @@ class ListView(Widget):
             return False
         if kind == "move":
             dy = y - self.drag[0]
-            if abs(dy) > 8:
+            if abs(dy) > P(8):
                 self.drag[2] = True
                 self.pressed = None
             if self.drag[2]:
@@ -377,7 +435,7 @@ class ListView(Widget):
             return True
         if kind == "up":
             idx = self.pressed
-            moved = self.drag[2] or abs(y - self.drag[0]) > 8
+            moved = self.drag[2] or abs(y - self.drag[0]) > P(8)
             self.drag = None
             self.pressed = None
             if (not moved and idx is not None and self.on_tap
@@ -389,13 +447,14 @@ class ListView(Widget):
 
 def signal_bars(s, x, y, dbm, h=12):
     """Draw 4 signal bars for a dBm value; returns width used."""
+    h = P(h)
     level = 0 if dbm is None else (4 if dbm >= -55 else 3 if dbm >= -65 else 2 if dbm >= -72
                                    else 1 if dbm >= -80 else 0)
     col = T.GOOD if level >= 3 else (T.WARN if level == 2 else T.BAD)
     for i in range(4):
         bh = int(h * (i + 1) / 4)
-        pygame.draw.rect(s, col if i < level else T.PANEL2, (x + i * 4, y + h - bh, 3, bh))
-    return 16
+        pygame.draw.rect(s, col if i < level else T.PANEL2, (x + i * P(4), y + h - bh, P(3), bh))
+    return P(16)
 
 
 class PagedGrid(Widget):
@@ -407,10 +466,10 @@ class PagedGrid(Widget):
         self.page = 0
         self.pressed = None
         self.origin = None
-        self.rows = max(1, (self.rect.h-27)//68)
+        self.rows = max(1, (self.rect.h-P(27))//P(68))
         self.capacity = self.rows*columns
-        self.prev = Button((self.rect.x,self.rect.bottom-27,82,27),'‹ Previous',lambda:self.turn(-1),style='chip',font_size=11)
-        self.next = Button((self.rect.right-82,self.rect.bottom-27,82,27),'Next ›',lambda:self.turn(1),style='chip',font_size=11)
+        self.prev = Button((self.rect.x,self.rect.bottom-P(27),P(82),P(27)),'‹ Previous',lambda:self.turn(-1),style='chip',font_size=11)
+        self.next = Button((self.rect.right-P(82),self.rect.bottom-P(27),P(82),P(27)),'Next ›',lambda:self.turn(1),style='chip',font_size=11)
 
     @property
     def offset(self):
@@ -434,9 +493,9 @@ class PagedGrid(Widget):
         self.page=min(max(0,self.page+delta),self.pages()-1)
 
     def boxes(self):
-        gap=6
+        gap=P(6)
         width=(self.rect.w-(self.columns-1)*gap)//self.columns
-        height=(self.rect.h-33-(self.rows-1)*gap)//self.rows
+        height=(self.rect.h-P(33)-(self.rows-1)*gap)//self.rows
         for local in range(self.capacity):
             index=self.page*self.capacity+local
             if index>=len(self.items):
@@ -447,7 +506,7 @@ class PagedGrid(Widget):
     def draw(self,s):
         old=s.get_clip();s.set_clip(self.rect)
         if not self.items:
-            text(s,"Ready when you are",(self.rect.centerx,self.rect.centery-24),14,T.FG,True,anchor="center")
+            text(s,"Ready when you are",(self.rect.centerx,self.rect.centery-P(24)),14,T.FG,True,anchor="center")
             text(s,"Start a test to see results",(self.rect.centerx,self.rect.centery),11,T.DIM,anchor="center")
         for index,r in self.boxes():
             self.render(s,r,self.items[index],self.pressed==index)
@@ -455,9 +514,9 @@ class PagedGrid(Widget):
         self.next.enabled=self.page<self.pages()-1
         if self.pages()>1:
             self.prev.draw(s);self.next.draw(s)
-            text(s,f'{self.page+1} / {self.pages()}',(self.rect.centerx,self.rect.bottom-14),10,T.DIM,anchor='center')
+            text(s,f'{self.page+1} / {self.pages()}',(self.rect.centerx,self.rect.bottom-P(14)),10,T.DIM,anchor='center')
         else:
-            text(s,'Tap a card for details',(self.rect.centerx,self.rect.bottom-14),10,T.DIM,anchor='center')
+            text(s,'Tap a card for details',(self.rect.centerx,self.rect.bottom-P(14)),10,T.DIM,anchor='center')
         s.set_clip(old)
 
     def touch(self,kind,x,y):
@@ -469,11 +528,11 @@ class PagedGrid(Widget):
             self.pressed=next((i for i,r in self.boxes() if r.collidepoint(x,y)),None)
             return True
         if self.origin:
-            if kind=='move' and abs(x-self.origin[0])+abs(y-self.origin[1])>12:
+            if kind=='move' and abs(x-self.origin[0])+abs(y-self.origin[1])>P(12):
                 self.pressed=None
             if kind=='up':
                 index=self.pressed
-                moved=abs(x-self.origin[0])+abs(y-self.origin[1])>12
+                moved=abs(x-self.origin[0])+abs(y-self.origin[1])>P(12)
                 self.origin=self.pressed=None
                 if not moved and index is not None and self.on_tap:
                     if any(i==index and r.collidepoint(x,y) for i,r in self.boxes()):
@@ -486,9 +545,9 @@ class PagedLogView(LogView):
     """RAW text pages; no continuous drag repainting on slow SPI panels."""
     def __init__(self,rect,size=11,cont_indent=2):
         super().__init__(rect,size,cont_indent)
-        self.rows=max(1,(self.rect.h-35)//self.lh)
-        self.prev=Button((self.rect.x,self.rect.bottom-27,82,27),'‹ Previous',lambda:self.turn(-1),style='chip',font_size=11)
-        self.next=Button((self.rect.right-82,self.rect.bottom-27,82,27),'Next ›',lambda:self.turn(1),style='chip',font_size=11)
+        self.rows=max(1,(self.rect.h-P(35))//self.lh)
+        self.prev=Button((self.rect.x,self.rect.bottom-P(27),P(82),P(27)),'‹ Previous',lambda:self.turn(-1),style='chip',font_size=11)
+        self.next=Button((self.rect.right-P(82),self.rect.bottom-P(27),P(82),P(27)),'Next ›',lambda:self.turn(1),style='chip',font_size=11)
 
     def turn(self,delta):
         self.top=min(max(0,self.top+delta*self.rows),self.max_top())
@@ -496,14 +555,14 @@ class PagedLogView(LogView):
 
     def draw(self,s):
         super().draw(s)
-        pygame.draw.rect(s,T.BG,(self.rect.x,self.rect.bottom-31,self.rect.w,31))
+        pygame.draw.rect(s,T.BG,(self.rect.x,self.rect.bottom-P(31),self.rect.w,P(31)))
         if self.max_top()==0:
             return
         self.prev.enabled=self.top>0
         self.next.enabled=self.top<self.max_top()
         self.prev.draw(s);self.next.draw(s)
         start=self.top+1 if self.wrapped else 0
-        text(s,f'{start}–{min(self.top+self.rows,len(self.wrapped))}',(self.rect.centerx,self.rect.bottom-14),10,T.DIM,anchor='center')
+        text(s,f'{start}–{min(self.top+self.rows,len(self.wrapped))}',(self.rect.centerx,self.rect.bottom-P(14)),10,T.DIM,anchor='center')
 
     def touch(self,kind,x,y):
         for button in (self.prev,self.next):

@@ -25,6 +25,78 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class BootInstallTests(unittest.TestCase):
+    def test_device_name_keyboard_persists_clears_and_cancels(self):
+        from netmon.screens.keyboard import KeyboardScreen
+        for size in ((480, 320), (320, 480)):
+            with self.subTest(size=size), tempfile.TemporaryDirectory() as directory, \
+                 patch.object(App, '_status_loop', lambda self: None), \
+                 patch.object(SettingsScreen, 'bt_label', return_value='Auto (none found)'):
+                path = str(Path(directory) / 'config.json')
+                app = App(Config(path), D.HeadlessDisplay(size))
+                screen = SettingsScreen(app)
+                app.push(screen)
+                screen.btns['name'].on_tap()
+                keyboard = app.stack[-1]
+                self.assertIsInstance(keyboard, KeyboardScreen)
+                keyboard.value = '  Field Kit 01  '
+                keyboard.ok()
+                self.assertEqual(Config(path).get('device_name'), 'Field Kit 01')
+                self.assertEqual(screen.btns['name'].sub, 'Field Kit 01')
+                screen.edit_name()
+                app.stack[-1].value = 'Unwanted change'
+                app.stack[-1].cancel()
+                self.assertEqual(Config(path).get('device_name'), 'Field Kit 01')
+                screen.edit_name()
+                app.stack[-1].clear()
+                app.stack[-1].ok()
+                self.assertEqual(Config(path).get('device_name'), '')
+                self.assertEqual(screen.btns['name'].sub, 'not set')
+                tiles = [button.rect for button in screen.btns.values()]
+                for i, rect in enumerate(tiles):
+                    self.assertTrue(pygame.Rect((0, app.hdr_h), (app.W, app.H-app.hdr_h)).contains(rect))
+                    self.assertFalse(any(rect.colliderect(other) for other in tiles[i+1:]))
+                app.render()
+
+    def test_named_boot_fits_without_changing_other_screen_regions(self):
+        for size in ((480, 320), (320, 480)):
+            original = pygame.Surface(size)
+            render_splash(original)
+            w, h = size
+            title_y = int(h * (0.62 if h > w else 0.60))
+            band = pygame.Rect(22, title_y + 22, w - 44, 22)
+            for name in ('Field Kit 01', 'W' * 80):
+                named = pygame.Surface(size)
+                render_splash(named, device_name=name)
+                self.assertNotEqual(pygame.image.tostring(named, 'RGB'), pygame.image.tostring(original, 'RGB'))
+                # Remove just the reserved caption band: everything else must match.
+                named.fill((0, 0, 0), band)
+                expected = original.copy()
+                expected.fill((0, 0, 0), band)
+                self.assertEqual(pygame.image.tostring(named, 'RGB'), pygame.image.tostring(expected, 'RGB'))
+            blank = pygame.Surface(size)
+            render_splash(blank, device_name='   ')
+            self.assertEqual(pygame.image.tostring(blank, 'RGB'), pygame.image.tostring(original, 'RGB'))
+
+    def test_boot_service_and_preview_read_saved_device_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = str(Path(directory) / 'config.json')
+            cfg = Config(config)
+            cfg.set('device_name', 'Field Kit 01')
+            preview = str(Path(directory) / 'boot.png')
+            self.assertEqual(splash_main(['--config', config, '--preview', preview, '--size', '480x320']), 0)
+            expected = pygame.Surface((480, 320))
+            render_splash(expected, device_name='Field Kit 01')
+            self.assertEqual(pygame.image.tostring(pygame.image.load(preview), 'RGB'),
+                             pygame.image.tostring(expected, 'RGB'))
+            display = MagicMock()
+            display.size = (480, 320)
+            with patch.object(D, 'wait_framebuffer', return_value='/dev/fb1'), \
+                 patch.object(D, 'FBDisplay', return_value=display), \
+                 patch('netmon.splash.prepare_power_frames'):
+                self.assertEqual(splash_main(['--config', config, '--wait', '0']), 0)
+            self.assertEqual(pygame.image.tostring(display.show.call_args.args[0], 'RGB'),
+                             pygame.image.tostring(expected, 'RGB'))
+
     def test_portrait_and_explicit_rotations(self):
         self.assertEqual(DEFAULTS['rotation'], 'landscape')
         self.assertEqual(D.resolve_rotation('landscape',(320,480)),90)
@@ -34,10 +106,21 @@ class BootInstallTests(unittest.TestCase):
         for angle in (0,90,180,270):
             self.assertEqual(D.resolve_rotation(angle, (480,320)), angle)
         with self.assertRaises(ValueError): D.resolve_rotation(45, (480,320))
-        cfg = MagicMock(); cfg.get.return_value = 'portrait'
-        app = SimpleNamespace(display=SimpleNamespace(rotation=90), quit=MagicMock())
-        SettingsScreen.rotate(SimpleNamespace(cfg=cfg, app=app))
-        self.assertEqual(cfg.set.call_args_list[0].args, ('rotation',180))
+        # Settings opens the arrow picker rather than stepping blindly
+        from netmon.screens.rotate import RotateScreen
+        with patch('netmon.screens.rotate.RotateScreen') as picker:
+            app = SimpleNamespace(push=MagicMock())
+            SettingsScreen.rotate(SimpleNamespace(app=app))
+            picker.assert_called_once_with(app)
+            app.push.assert_called_once_with(picker.return_value)
+        # Confirming saves the new angle with the calibration carried over, then restarts
+        cfg = MagicMock(); cfg.get.return_value = [1, 0, 0, 0, 1, 0]
+        app = SimpleNamespace(quit=MagicMock())
+        RotateScreen.confirm(SimpleNamespace(choice='left', current=90, target=180, W=320, H=480,
+                                             cfg=cfg, app=app))
+        self.assertEqual(cfg.set.call_args_list[-1].args, ('rotation', 180))
+        self.assertEqual(cfg.set.call_args_list[0].args[0], 'calibration')
+        self.assertEqual(cfg.set.call_args_list[0].args[1], [0, -1, 480, 1, 0, 0])
         app.quit.assert_called_once_with(3)
 
     def test_spi_selection_does_not_use_hdmi(self):

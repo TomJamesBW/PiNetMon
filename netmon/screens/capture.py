@@ -8,6 +8,7 @@ import pygame
 
 from .. import netutil
 from .. import theme as T
+from ..theme import P
 from ..tools import capture as C
 from ..widgets import Button, ListView, LogView, ellipsize, text
 from .base import Screen
@@ -35,23 +36,23 @@ class CaptureScreen(ResultViews, Screen):
         self.mount = None            # (mountpoint, mounted_by_us) while mounted
         self.idx = 0
         self.msg = None
-        iw = 96
-        self.b_iface = self.add(Button((m, y, iw, 32), "", self.cycle_iface, style="chip", font_size=14))
-        self.b_filter = self.add(Button((2 * m + iw, y, W - 3 * m - iw, 32), "", self.edit_filter,
+        iw = P(96)
+        self.b_iface = self.add(Button((m, y, iw, P(32)), "", self.cycle_iface, style="chip", font_size=14))
+        self.b_filter = self.add(Button((2 * m + iw, y, W - 3 * m - iw, P(32)), "", self.edit_filter,
                                         style="field", align="left", font_size=14))
-        y += 32 + m
-        ew = 92
-        self.b_drive = self.add(Button((m, y, W - 3 * m - ew, 32), "", self.cycle_drive, style="chip",
+        y += P(32) + m
+        ew = P(92)
+        self.b_drive = self.add(Button((m, y, W - 3 * m - ew, P(32)), "", self.cycle_drive, style="chip",
                                        align="left", font_size=13))
-        self.b_eject = self.add(Button((W - m - ew, y, ew, 32), "⏏ Eject", self.eject, font_size=14))
-        y += 32 + m
-        fw = 104
-        self.b_go = self.add(Button((m, y, W - 3 * m - fw, 34), "● Record to USB", self.toggle,
+        self.b_eject = self.add(Button((W - m - ew, y, ew, P(32)), "⏏ Eject", self.eject, font_size=14))
+        y += P(32) + m
+        fw = P(104)
+        self.b_go = self.add(Button((m, y, W - 3 * m - fw, P(34)), "● Record to USB", self.toggle,
                                     style="primary", font_size=15))
-        self.b_files = self.add(Button((W - m - fw, y, fw, 34), "Files", self.files, font_size=14))
-        y += 34 + m
-        self.stat_r = pygame.Rect(m, y, W - 2 * m, 18)
-        y += 18 + m
+        self.b_files = self.add(Button((W - m - fw, y, fw, P(34)), "Files", self.files, font_size=14))
+        y += P(34) + m
+        self.stat_r = pygame.Rect(m, y, W - 2 * m, P(18))
+        y += P(18) + m
         self.log = self.add(LogView((m, y, W - 2 * m, self.H - y - m), size=11, cont_indent=2))
         self.log.append(MIRROR_TIP, T.WARN)
         self.log.append("Captures are written straight to the USB drive (not the SD card) and "
@@ -251,24 +252,24 @@ class CaptureScreen(ResultViews, Screen):
         r = self.stat_r
         c = self.cap
         if self.msg and not self.busy():
-            text(s, self.msg[0], (r.x + 2, r.y + 1), 12, self.msg[1], True, max_w=r.w - 4)
+            text(s, self.msg[0], (r.x + P(2), r.y + P(1)), 12, self.msg[1], True, max_w=r.w - P(4))
             return
         if c is None:
             where = f"{self.mount[0]}/{SUBDIR}" if self.mount else "USB drive (mounted when you record)"
-            text(s, f"Saves to {where}", (r.x + 2, r.y + 1), 11, T.DIM, max_w=r.w - 4)
+            text(s, f"Saves to {where}", (r.x + P(2), r.y + P(1)), 11, T.DIM, max_w=r.w - P(4))
             return
         el = int(c.elapsed())
         pps = c.packets / max(1, c.elapsed())
         if self.busy():
             on = int(time.time() * 2) % 2 == 0
-            pygame.draw.circle(s, T.BAD if on else T.PANEL2, (r.x + 7, r.centery), 5)
+            pygame.draw.circle(s, T.BAD if on else T.PANEL2, (r.x + P(7), r.centery), P(5))
             free = C.free_bytes(self.mount[0]) if self.mount else 0
             msg = f"{c.packets} pkts · {C.human(c.bytes)} · {el // 60}:{el % 60:02d} · {pps:.0f}/s · " \
                   f"{C.human(free)} free"
-            text(s, msg, (r.x + 18, r.y + 1), 12, T.FG, True, max_w=r.w - 20)
+            text(s, msg, (r.x + P(18), r.y + P(1)), 12, T.FG, True, max_w=r.w - P(20))
         else:
-            text(s, f"Last: {c.packets} pkts · {C.human(c.bytes)} · {el}s", (r.x + 2, r.y + 1),
-                 12, T.DIM, True, max_w=r.w - 4)
+            text(s, f"Last: {c.packets} pkts · {C.human(c.bytes)} · {el}s", (r.x + P(2), r.y + P(1)),
+                 12, T.DIM, True, max_w=r.w - P(4))
 
 
 class CaptureFilesScreen(Screen):
@@ -283,16 +284,16 @@ class CaptureFilesScreen(Screen):
     def build(self):
         m = self.m
         self.list = self.add(ListView((m, self.hdr + m, self.W - 2 * m, self.H - self.hdr - 2 * m),
-                                      40, self.render_row, self.open, "No captures on this drive yet"))
+                                      P(40), self.render_row, self.open, "No captures on this drive yet"))
         self.list.set_items(sorted(C.list_captures(self.dir), key=lambda f: -f["mtime"]))
 
     def render_row(self, s, r, f, pressed):
-        pygame.draw.rect(s, T.PANEL2 if pressed else T.PANEL, r, border_radius=5)
+        pygame.draw.rect(s, T.PANEL2 if pressed else T.PANEL, r, border_radius=P(5))
         f1, f2 = T.font(13, True), T.font(11)
-        clipped_text(s,f1,f["name"],(r.x+8,r.y+4),T.FG,r.w-16)
+        clipped_text(s,f1,f["name"],(r.x+P(8),r.y+P(4)),T.FG,r.w-P(16))
         sub = f"{C.human(f['size'])} · {time.strftime('%Y-%m-%d %H:%M', time.localtime(f['mtime']))} · " \
               f"{self.label}:/{SUBDIR}"
-        clipped_text(s,f2,sub,(r.x+8,r.y+22),T.DIM,r.w-16)
+        clipped_text(s,f2,sub,(r.x+P(8),r.y+P(22)),T.DIM,r.w-P(16))
 
     def open(self, f):
         self.app.push(CaptureResultsScreen(self.app, f["path"], self.label))
@@ -417,7 +418,7 @@ class CaptureResultsScreen(ResultViews, Screen):
     def draw_body(self, s):
         if self.res is None:
             r = self.log.rect
-            bar_r = pygame.Rect(r.x + 20, r.centery, r.w - 40, 8)
-            pygame.draw.rect(s, T.PANEL2, bar_r, border_radius=4)
-            pygame.draw.rect(s, T.ACCENT, (bar_r.x, bar_r.y, int(bar_r.w * self.progress), 8),
-                             border_radius=4)
+            bar_r = pygame.Rect(r.x + P(20), r.centery, r.w - P(40), P(8))
+            pygame.draw.rect(s, T.PANEL2, bar_r, border_radius=P(4))
+            pygame.draw.rect(s, T.ACCENT, (bar_r.x, bar_r.y, int(bar_r.w * self.progress), P(8)),
+                             border_radius=P(4))

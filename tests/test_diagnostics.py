@@ -109,6 +109,8 @@ class DiagnosticTests(unittest.TestCase):
                 self.assertIn('192.0.2.2', args)
                 return 0, '198.51.100.80\n'
             self.assertEqual(args[args.index('--interface') + 1], 'eth1')
+            if args[-1] == 'https://speed.cloudflare.com/meta':
+                return 0, '{"clientIp": "203.0.113.9", "asn": 64500, "asOrganization": "Example ISP", "city": "Kent", "country": "GB"}'
             self.assertIn('example.com:443:198.51.100.80', args)
             self.assertNotIn('-k', args)
             self.assertIn('--noproxy', args)
@@ -123,7 +125,17 @@ class DiagnosticTests(unittest.TestCase):
         s.bind.assert_called_once_with(('192.0.2.2', 0))
         s.connect.assert_called_once_with(('198.51.100.80', 443))
         self.assertEqual(self.job.results[0]['colour'], T.WARN)
-        self.assertEqual(self.job.results[-1]['value'], 'HTTP 503')
+        self.assertEqual(self.job.results[-2]['value'], 'HTTP 503')
+        self.assertEqual(self.job.results[-1]['title'], 'Public IP / ISP')
+        self.assertEqual(self.job.results[-1]['value'], '203.0.113.9')
+        self.assertEqual(self.job.results[-1]['detail'], 'Example ISP (AS64500)')
+
+    def test_public_ip_lookup_failure_is_informational(self):
+        with patch.object(D, 'command', return_value=(28, 'timed out')):
+            D.public_ip(self.job, 'eth0')
+        r = self.job.results[-1]
+        self.assertEqual(r['value'], 'Lookup unavailable')
+        self.assertEqual(r['colour'], T.WARN)
 
     def test_dns_failure_does_not_fall_back_to_system_route(self):
         with patch.object(D.N, 'default_gateway', return_value=None), \

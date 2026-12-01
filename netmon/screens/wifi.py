@@ -8,6 +8,7 @@ import pygame
 
 from .. import netutil
 from .. import theme as T
+from ..theme import P
 from ..tools import wifi as W
 from ..widgets import Button, ListView, LogView, ellipsize, signal_bars, text
 from .base import Screen
@@ -37,20 +38,23 @@ class WifiScreen(ResultViews, Screen):
         self.wifs = W.wireless_ifaces()
         cur = self.app.iface
         self.wif = cur if cur in self.wifs else (self.wifs[0] if self.wifs else None)
-        self.card = pygame.Rect(m, self.hdr + m, self.W - 2 * m, 46)
+        self.card = pygame.Rect(m, self.hdr + m, self.W - 2 * m, P(46))
         y = self.card.bottom + m
-        specs = [("↻ Scan", self.scan), ("Channels", self.channels),
+        specs = [("↻ Scan", self.scan), ("Channels", self.channels), ("Heat map", self.heatmap),
                  ("Hidden…", self.hidden), ("Disconnect", self.disconnect)]
-        n = len(specs)
-        bw = (self.W - m * (n + 1)) / n
+        # Portrait is too narrow for five labels in one row: use rows of three.
+        rows = [specs[:3], specs[3:]] if self.portrait else [specs]
         self.btns = {}
-        for i, (label, fn) in enumerate(specs):
-            self.btns[label] = self.add(Button((int(m + i * (bw + m)), y, int(bw), 30), label, fn,
-                                               style="chip", font_size=13))
-        y += 30 + m
-        self.list = self.add(ListView((m, y, self.W - 2 * m, self.H - y - m), 40, self.render_row,
+        for row in rows:
+            n = len(row)
+            bw = (self.W - m * (n + 1)) / n
+            for i, (label, fn) in enumerate(row):
+                self.btns[label] = self.add(Button((int(m + i * (bw + m)), y, int(bw), P(30)), label,
+                                                   fn, style="chip", font_size=13))
+            y += P(30) + m
+        self.list = self.add(ListView((m, y, self.W - 2 * m, self.H - y - m), P(40), self.render_row,
                                       self.open_net, "Tap ↻ Scan to find networks"))
-        self.enable_btn = self.add(Button((self.card.right - 96, self.card.y + 7, 90, 32),
+        self.enable_btn = self.add(Button((self.card.right - P(96), self.card.y + P(7), P(90), P(32)),
                                           "Enable", self.enable, style="primary", font_size=14))
         self.enable_btn.visible = False
         self.caps = W.adapter_caps(self.wif) if self.wif else {}
@@ -109,7 +113,7 @@ class WifiScreen(ResultViews, Screen):
 
         def got_ssid(ssid):
             self.keyboard(f"Password for {ssid} (blank = open)", "",
-                          lambda pw: self._connect(ssid, pw, True), allow_empty=True)
+                          lambda pw: self._connect(ssid, pw, True), allow_empty=True, secret=True)
         self.keyboard("Hidden network name (SSID)", "", got_ssid)
 
     def _connect(self, ssid, pw, hidden=False):
@@ -122,6 +126,10 @@ class WifiScreen(ResultViews, Screen):
         cs = ChannelScreen(self.app, self.state)
         cs.caps = self.caps
         self.app.push(cs)
+
+    def heatmap(self):
+        from .heatmap import HeatmapSetupScreen
+        self.app.push(HeatmapSetupScreen(self.app, self.wif))
 
     def open_net(self, g):
         self.app.push(WifiNetworkScreen(self.app, self, g))
@@ -168,18 +176,18 @@ class WifiScreen(ResultViews, Screen):
 
     # ---------------------------------------------------------------- drawing
     def render_row(self, s, r, g, pressed):
-        pygame.draw.rect(s, T.PANEL2 if pressed else T.PANEL, r, border_radius=5)
+        pygame.draw.rect(s, T.PANEL2 if pressed else T.PANEL, r, border_radius=P(5))
         if g["connected"]:
-            pygame.draw.rect(s, T.GOOD, r, 2, border_radius=5)
+            pygame.draw.rect(s, T.GOOD, r, P(2), border_radius=P(5))
         f1, f2 = T.font(14, True), T.font(11)
         sig = g["signal"]
         right = f"{sig:.0f} dBm" if sig is not None else ""
         img = f2.render(right, True, T.DIM)
-        s.blit(img, img.get_rect(topright=(r.right - 6, r.y + 6)))
-        signal_bars(s, r.right - 26, r.y + 22, sig, 12)
+        s.blit(img, img.get_rect(topright=(r.right - P(6), r.y + P(6))))
+        signal_bars(s, r.right - P(26), r.y + P(22), sig, 12)
         name = g["label"]
         col = T.FG if g["ssid"] else T.DIM
-        clipped_text(s,f1,("✓ " if g["connected"] else "")+name,(r.x+8,r.y+3),
+        clipped_text(s,f1,("✓ " if g["connected"] else "")+name,(r.x+P(8),r.y+P(3)),
                      T.GOOD if g["connected"] else col,r.w-90)
         ch = ",".join(map(str, g["channels"][:4]))
         sub = f"{g['security']} · ch {ch} · {'/'.join(b.split()[0] for b in g['bands'])} GHz"
@@ -187,27 +195,27 @@ class WifiScreen(ResultViews, Screen):
             sub += f" · {g['std']}"
         if len(g["aps"]) > 1:
             sub += f" · {len(g['aps'])} APs"
-        clipped_text(s,f2,sub,(r.x+8,r.y+22),T.DIM,r.w-50)
+        clipped_text(s,f2,sub,(r.x+P(8),r.y+P(22)),T.DIM,r.w-P(50))
 
     def draw_body(self, s):
         r = self.card
-        pygame.draw.rect(s, T.PANEL, r, border_radius=6)
+        pygame.draw.rect(s, T.PANEL, r, border_radius=P(6))
         if not self.wif:
-            text(s, "No Wi-Fi adapter found", (r.x + 10, r.y + 6), 15, T.BAD, True)
-            text(s, "Plug in a USB Wi-Fi adapter or check the driver.", (r.x + 10, r.y + 26),
-                 12, T.DIM, max_w=r.w - 20)
+            text(s, "No Wi-Fi adapter found", (r.x + P(10), r.y + P(6)), 15, T.BAD, True)
+            text(s, "Plug in a USB Wi-Fi adapter or check the driver.", (r.x + P(10), r.y + P(26)),
+                 12, T.DIM, max_w=r.w - P(20))
             return
         lk = self.lk
         tag = self.wif + (" · tap to switch adapter" if len(self.wifs) > 1 else "")
         if self.radio != "ok":
             text(s, "Radio is off" + (" (hardware switch)" if self.radio == "hard" else ""),
-                 (r.x + 10, r.y + 5), 15, T.WARN, True, max_w=r.w - 110)
+                 (r.x + P(10), r.y + P(5)), 15, T.WARN, True, max_w=r.w - P(110))
             text(s, f"Sets country {self.cfg.get('wifi_country')} & unblocks · {tag}",
-                 (r.x + 10, r.y + 26), 11, T.DIM, max_w=r.w - 110)
+                 (r.x + P(10), r.y + P(26)), 11, T.DIM, max_w=r.w - P(110))
         elif lk.get("connected"):
-            signal_bars(s, r.x + 8, r.y + 8, lk.get("signal"), 14)
-            text(s, lk.get("ssid", "?"), (r.x + 30, r.y + 4), 16, T.GOOD, True, max_w=r.w - 110)
-            text(s, f"{lk.get('signal', '?')} dBm", (r.right - 8, r.y + 6), 13, T.FG, True,
+            signal_bars(s, r.x + P(8), r.y + P(8), lk.get("signal"), 14)
+            text(s, lk.get("ssid", "?"), (r.x + P(30), r.y + P(4)), 16, T.GOOD, True, max_w=r.w - P(110))
+            text(s, f"{lk.get('signal', '?')} dBm", (r.right - P(8), r.y + P(6)), 13, T.FG, True,
                  anchor="topright")
             std = f"{lk['std']} · " if lk.get("std") else ""
             sub = f"ch {lk.get('channel', '?')} {lk.get('band', '')} · {std}" \
@@ -216,14 +224,14 @@ class WifiScreen(ResultViews, Screen):
                 sub, c = self.msg
             else:
                 c = T.DIM
-            text(s, sub, (r.x + 8, r.y + 26), 12, c, max_w=r.w - 16)
+            text(s, sub, (r.x + P(8), r.y + P(26)), 12, c, max_w=r.w - P(16))
         else:
-            text(s, f"Not connected · {tag}", (r.x + 10, r.y + 5), 15, T.FG, True,
-                 max_w=r.w - 20)
+            text(s, f"Not connected · {tag}", (r.x + P(10), r.y + P(5)), 15, T.FG, True,
+                 max_w=r.w - P(20))
             cap = self.caps.get("summary") or ""
             sub, c = self.msg or ((f"Adapter: {cap}" if cap else "Tap a network to connect or survey it"),
                                   T.DIM)
-            text(s, sub, (r.x + 10, r.y + 26), 12, c, max_w=r.w - 20)
+            text(s, sub, (r.x + P(10), r.y + P(26)), 12, c, max_w=r.w - P(20))
 
     def touch_ev(self, ev):
         # tapping the status card cycles between Wi-Fi adapters (e.g. onboard + USB dongle)
@@ -263,10 +271,10 @@ class WifiNetworkScreen(Screen):
         bw = (self.W - m * (n + 1)) / n
         self.btns = {}
         for i, (label, fn, st) in enumerate(specs):
-            self.btns[label] = self.add(Button((int(m + i * (bw + m)), y, int(bw), 34), label, fn,
+            self.btns[label] = self.add(Button((int(m + i * (bw + m)), y, int(bw), P(34)), label, fn,
                                                style=st, font_size=14))
         self.btns["Forget"].enabled = self.saved
-        y += 34 + m
+        y += P(34) + m
         self.log = self.add(LogView((m, y, self.W - 2 * m, self.H - y - m), size=12,
                                     cont_indent=4))
         self.job = None
@@ -329,7 +337,7 @@ class WifiNetworkScreen(Screen):
         if sec == "Open" or self.saved:
             self._start(None)
         else:
-            self.keyboard(f"Password for {self.g['ssid']}", "", lambda pw: self._start(pw))
+            self.keyboard(f"Password for {self.g['ssid']}", "", lambda pw: self._start(pw),secret=True)
 
     def _start(self, pw, hidden=False):
         iface = self.parent.wif
@@ -384,10 +392,10 @@ class ChannelScreen(Screen):
     def build(self):
         m = self.m
         self.band = "2.4 GHz"
-        self.btn = self.add(Button((self.W - m - 90, self.hdr + m, 90, 28), "2.4 GHz",
+        self.btn = self.add(Button((self.W - m - P(90), self.hdr + m, P(90), P(28)), "2.4 GHz",
                                    self.toggle, style="chip", font_size=13))
-        self.plot = pygame.Rect(m + 26, self.hdr + 2 * m + 28, self.W - 2 * m - 30,
-                                self.H - self.hdr - 3 * m - 28 - 34)
+        self.plot = pygame.Rect(m + P(26), self.hdr + 2 * m + P(28), self.W - 2 * m - P(30),
+                                self.H - self.hdr - 3 * m - P(28) - P(34))
         self.seen = -1
 
     BANDS = ["2.4 GHz", "5 GHz", "6 GHz"]
@@ -418,7 +426,7 @@ class ChannelScreen(Screen):
             lo, hi = chans[0] - 4, chans[-1] + 4
             span = 2
         text(s, f"{len(aps)} APs on {self.band}  (×n = APs per channel)" +
-             ("  (scanning…)" if self.state.scanning else ""), (self.m + 2, self.hdr + 10), 13,
+             ("  (scanning…)" if self.state.scanning else ""), (self.m + P(2), self.hdr + P(10)), P(13),
              T.FG, True)
         pygame.draw.rect(s, T.LOG_BG, p)
         y_of = lambda dbm: p.bottom - (max(-95, min(-25, dbm)) + 95) / 70 * p.h
@@ -426,14 +434,14 @@ class ChannelScreen(Screen):
         for dbm in (-30, -50, -70, -90):
             y = y_of(dbm)
             pygame.draw.line(s, T.PANEL, (p.x, y), (p.right, y))
-            text(s, str(dbm), (p.x - 3, y), 10, T.DIM, anchor="midright")
+            text(s, str(dbm), (p.x - P(3), y), 10, T.DIM, anchor="midright")
         for ch in chans if self.band == "2.4 GHz" else sorted(counts):
             x = x_of(ch)
             pygame.draw.line(s, T.PANEL, (x, p.y), (x, p.bottom))
             c = counts.get(ch, 0)
-            text(s, str(ch), (x, p.bottom + 3), 11, T.FG if c else T.DIM, anchor="midtop")
+            text(s, str(ch), (x, p.bottom + P(3)), 11, T.FG if c else T.DIM, anchor="midtop")
             if c:
-                text(s, f"×{c}", (x, p.bottom + 16), 10, T.WARN if c > 3 else T.DIM,
+                text(s, f"×{c}", (x, p.bottom + P(16)), 10, T.WARN if c > P(3) else T.DIM,
                      anchor="midtop")
         clip = s.get_clip()
         s.set_clip(p)
@@ -444,15 +452,15 @@ class ChannelScreen(Screen):
             ch = b["channel"]
             pts = [(x_of(ch - w), p.bottom), (x_of(ch - w + 0.7), y_of(b["signal"])),
                    (x_of(ch + w - 0.7), y_of(b["signal"])), (x_of(ch + w), p.bottom)]
-            pygame.draw.lines(s, col, False, pts, 2)
-            labels.append((b["ssid"] or "(hidden)", x_of(ch), y_of(b["signal"]) - 2, col))
+            pygame.draw.lines(s, col, False, pts, P(2))
+            labels.append((b["ssid"] or "(hidden)", x_of(ch), y_of(b["signal"]) - P(2), col))
         placed = []
         for name, x, y, col in reversed(labels[-8:]):        # strongest first
             img = T.font(10, True).render(name[:14], True, col)
-            r = img.get_rect(midtop=(x, max(p.y + 1, y - 12)))
+            r = img.get_rect(midtop=(x, max(p.y + P(1), y - P(12))))
             r.clamp_ip(p)
             while any(r.colliderect(q) for q in placed) and r.bottom < p.bottom - 12:
-                r.y += 11
+                r.y += P(11)
             placed.append(r)
             s.blit(img, r)
         s.set_clip(clip)
@@ -466,4 +474,4 @@ class ChannelScreen(Screen):
                                                  and "country" not in why else "")
             else:
                 msg = "No APs on this band. Scan from the Wi-Fi screen."
-            text(s, msg, p.center, 12, T.DIM, anchor="center", max_w=p.w - 10)
+            text(s, msg, p.center, 12, T.DIM, anchor="center", max_w=p.w - P(10))

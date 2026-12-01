@@ -292,13 +292,13 @@ def parse_nmcli_scan(out):
     return nets
 
 
-def scan(iface):
-    """Returns (list of BSS dicts, error|None)."""
+def scan(iface, flush=False):
+    """Returns (list of BSS dicts, error|None). flush drops cached results (surveys)."""
     N.sh(["ip", "link", "set", iface, "up"], 5)
     err = None
     if N.have("iw"):
         for attempt in range(4):
-            rc, out = N.sh(["iw", "dev", iface, "scan"], 25)
+            rc, out = N.sh(["iw", "dev", iface, "scan"] + (["flush"] if flush else []), 25)
             SCAN_OUTPUT[iface] = "$ iw dev " + iface + " scan\n" + out
             if rc == 0:
                 return parse_iw_scan(out), None

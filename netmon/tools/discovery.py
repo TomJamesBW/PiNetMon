@@ -520,19 +520,20 @@ class Sniffer(threading.Thread):
         dst, src = d[0:6], d[6:12]
         et = struct.unpack("!H", d[12:14])[0]
         off = 14
+        tags = {vlan} if vlan is not None else set()
         while et in (0x8100, 0x88A8, 0x9100) and len(d) >= off + 4:
             tci = struct.unpack("!H", d[off:off + 2])[0]
-            if vlan is None:
-                vlan = tci & 0xFFF
+            tags.add(tci & 0xFFF)
             et = struct.unpack("!H", d[off + 2:off + 4])[0]
             off += 4
         self.frames += 1
         if len(self.macs) < 5000:
             self.macs.add(src)
-        if vlan is not None:
-            if vlan not in self.vlans:
-                self.version += 1
-            self.vlans[vlan] = self.vlans.get(vlan, 0) + 1
+        if tags:
+            for tag in tags:
+                if tag not in self.vlans:
+                    self.version += 1
+                self.vlans[tag] = self.vlans.get(tag, 0) + 1
         else:
             self.untagged += 1
         p = d[off:]

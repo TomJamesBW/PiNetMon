@@ -4,6 +4,7 @@ import pygame
 
 from .. import netutil
 from .. import theme as T
+from ..theme import P
 from ..tools import ipconfig as IPC
 from ..widgets import Button, LogView, text
 from .base import Screen
@@ -24,31 +25,31 @@ class IpConfigScreen(Screen):
         names = [d["name"] for d in self.ifaces]
         self.ifc = self.app.iface if self.app.iface in names else (names[0] if names else None)
         half = (W - 3 * m) // 2
-        self.b_iface = self.add(Button((m, y, half, 30), "", self.cycle_iface, style="chip",
+        self.b_iface = self.add(Button((m, y, half, P(30)), "", self.cycle_iface, style="chip",
                                        font_size=13))
         qw = (half - m) // 2
-        self.b_dhcp = self.add(Button((2 * m + half, y, qw, 30), "DHCP",
+        self.b_dhcp = self.add(Button((2 * m + half, y, qw, P(30)), "DHCP",
                                       lambda: self.set_mode("dhcp"), style="chip", font_size=14))
-        self.b_static = self.add(Button((3 * m + half + qw, y, W - 4 * m - half - qw, 30),
+        self.b_static = self.add(Button((3 * m + half + qw, y, W - 4 * m - half - qw, P(30)),
                                         "Static", lambda: self.set_mode("static"), style="chip",
                                         font_size=14))
-        y += 30 + m
-        lw = 78
+        y += P(30) + m
+        lw = P(78)
         self.fields = {}
         self.labels = []
-        fh = 30 if not self.portrait else 36
+        fh = P(30) if not self.portrait else P(36)
         for key, label, hint in FIELDS:
             self.labels.append((label, pygame.Rect(m, y, lw, fh)))
             self.fields[key] = self.add(Button((m + lw, y, W - 2 * m - lw, fh), "",
                                                lambda k=key: self.edit(k), style="field",
                                                align="left", font_size=14))
             y += fh + m
-        aw = 96
-        self.b_persist = self.add(Button((m, y, W - 3 * m - aw, 34), "", self.toggle_persist,
+        aw = P(96)
+        self.b_persist = self.add(Button((m, y, W - 3 * m - aw, P(34)), "", self.toggle_persist,
                                          style="chip", font_size=13))
-        self.b_apply = self.add(Button((W - m - aw, y, aw, 34), "Apply", self.apply,
+        self.b_apply = self.add(Button((W - m - aw, y, aw, P(34)), "Apply", self.apply,
                                        style="primary", font_size=16))
-        y += 34 + m
+        y += P(34) + m
         self.log = self.add(LogView((m, y, W - 2 * m, self.H - y - m), size=12, cont_indent=2))
         self.persistent = True
         self.job = None
@@ -186,5 +187,5 @@ class IpConfigScreen(Screen):
 
     def draw_body(self, s):
         for label, r in self.labels:
-            text(s, label, (r.x + 2, r.centery), 13, T.DIM if self.mode == "dhcp" else T.FG,
+            text(s, label, (r.x + P(2), r.centery), 13, T.DIM if self.mode == "dhcp" else T.FG,
                  True, anchor="midleft")

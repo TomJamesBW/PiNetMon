@@ -7,7 +7,8 @@ import time
 import pygame
 
 from .. import netutil as N, theme as T
-from ..widgets import Button, ListView, LogView, PagedGrid, PagedLogView, text
+from ..theme import P
+from ..widgets import Button, ListView, LogView, PagedGrid, PagedLogView, nice_title, text
 
 
 def plain(value):
@@ -42,18 +43,18 @@ class ResultViews:
         self.result_source = getattr(self, "log", None) or self.list
         r = self.result_source.rect.copy()
         if self.result_kind == "speed" and not self.portrait:
-            self.status_r.w -= 144
-            self.b_view = self.add(Button((self.W-140,self.status_r.y-3,136,28),"",self.toggle_result_view,style="chip",font_size=12))
-            r.y += 4
-            r.h -= 4
+            self.status_r.w -= P(144)
+            self.b_view = self.add(Button((self.W-P(140),self.status_r.y-P(3),P(136),P(28)),"",self.toggle_result_view,style="chip",font_size=12))
+            r.y += P(4)
+            r.h -= P(4)
         elif self.result_kind == "dns":
             self.b_view = self.btn_raw
             self.b_view.on_tap = self.toggle_result_view
         else:
-            self.b_view = self.add(Button((r.x, r.y, r.w, 28), "", self.toggle_result_view,
+            self.b_view = self.add(Button((r.x, r.y, r.w, P(28)), "", self.toggle_result_view,
                                           style="chip", font_size=13))
-            r.y += 32
-            r.h -= 32
+            r.y += P(32)
+            r.h -= P(32)
         # Keep the source widget and its buffers, adjusting only its viewport.
         self.result_source.rect = r.copy()
         if isinstance(self.result_source, LogView):
@@ -80,6 +81,7 @@ class ResultViews:
         self.result_graph.visible = not native and not self.raw_view
         self.result_raw.visible = self.raw_view
         self.b_view.label = ("View: RAW" if self.raw_view else "View: Cards") if self.result_kind in ("dns", "speed") else ("RAW evidence  ·  tap for cards" if self.raw_view else "Result cards  ·  tap for RAW")
+        self.b_view.segments = (("Cards", "Raw"), 1 if self.raw_view else 0)
 
     def toggle_result_view(self):
         self.raw_view = not self.raw_view
@@ -98,44 +100,49 @@ class ResultViews:
 
     def render_result_card(self, s, r, item, pressed):
         colour = item["colour"]
-        pygame.draw.rect(s, T.PANEL2 if pressed else T.PANEL, r, border_radius=6)
-        pygame.draw.rect(s, colour, r, 1, border_radius=6)
-        pygame.draw.rect(s, colour, (r.x + 1, r.y + 8, 3, r.h - 16), border_radius=2)
-        text(s, item["title"], (r.x + 10, r.y + 5), 10, T.DIM, True, max_w=r.w - 20)
-        content_bottom = r.y + 22 + T.font(15, True).get_height()
+        verdict = T.status_kind(colour)
+        pygame.draw.rect(s, T.PANEL2 if pressed else T.PANEL, r, border_radius=P(7))
+        pygame.draw.rect(s, colour, (r.x + P(4), r.y + P(7), P(3), r.h - P(14)), border_radius=P(2))
+        title_w = r.w - P(22) - (P(18) if verdict else 0)
+        text(s, nice_title(item["title"]), (r.x + P(13), r.y + P(4)), 10, T.DIM, max_w=title_w)
+        if verdict:
+            from ..icons import draw_glyph
+            glyph = {"pass": "✓", "fail": "✗", "warn": "⚠"}[verdict]
+            draw_glyph(s, glyph, pygame.Rect(r.right - P(20), r.y + P(6), P(12), P(11)), colour)
+        value_colour = colour if verdict else T.FG
+        content_bottom = r.y + P(22) + T.font(15, True).get_height()
         if item.get("nodes"):
-            width = (r.w - 52) // 2
-            left = pygame.Rect(r.x + 10, r.y + 22, width, 20)
-            right = pygame.Rect(r.right - 10 - width, r.y + 22, width, 20)
-            pygame.draw.line(s, colour, (left.right, left.centery), (right.x, right.centery), 2)
+            width = (r.w - P(52)) // 2
+            left = pygame.Rect(r.x + P(13), r.y + P(21), width, P(20))
+            right = pygame.Rect(r.right - P(10) - width, r.y + P(21), width, P(20))
+            pygame.draw.line(s, colour, (left.right, left.centery), (right.x, right.centery), P(2))
             content_bottom = left.bottom
             for box, label in zip((left, right), item["nodes"]):
-                pygame.draw.rect(s, T.PANEL2, box, border_radius=4)
-                pygame.draw.rect(s, colour, box, 1, border_radius=4)
-                text(s, label, box.center, 11, T.FG, True, anchor="center", max_w=box.w - 6)
+                pygame.draw.rect(s, T.PANEL2, box, border_radius=P(5))
+                text(s, label, box.center, 11, T.FG, True, anchor="center", max_w=box.w - P(8))
         elif item.get("stages"):
             stages = item["stages"]
-            gap = 6
-            width = (r.w - 20 - gap) // 2
-            content_bottom = r.y + 22
+            gap = P(6)
+            width = (r.w - P(20) - gap) // 2
+            content_bottom = r.y + P(22)
             for i, (label, col) in enumerate(stages):
-                box = pygame.Rect(r.x + 10 + (i % 2) * (width + gap),
-                                  r.y + 22 + (i // 2) * 21, width, 17)
-                pygame.draw.rect(s, T.PANEL2, box, border_radius=4)
-                pygame.draw.rect(s, col, box, 1, border_radius=4)
-                text(s, label, box.center, 10, col, True, anchor="center", max_w=box.w - 6)
+                box = pygame.Rect(r.x + P(10) + (i % 2) * (width + gap),
+                                  r.y + P(22) + (i // 2) * P(21), width, P(18))
+                done = col not in (T.DIM, T.FAINT)
+                pygame.draw.rect(s, T.tint(col, .25) if done else T.PANEL2, box, border_radius=P(5))
+                text(s, label, box.center, 10, col if done else T.DIM, True, anchor="center", max_w=box.w - P(6))
                 content_bottom = max(content_bottom, box.bottom)
         else:
-            text(s, item["value"], (r.x + 10, r.y + 22), 15, colour, True, max_w=r.w - 20)
+            text(s, item["value"], (r.x + P(13), r.y + P(20)), 15, value_colour, True, max_w=r.w - P(24))
         # The full detail remains available by tapping the card. Never place
         # its caption on top of stage badges or connected-path nodes.
-        if r.bottom - 20 >= content_bottom + 2:
-            text(s, item["detail"], (r.x + 10, r.bottom - 20), 10, T.FG, max_w=r.w - 20)
+        if r.bottom - P(20) >= content_bottom + 2:
+            text(s, item["detail"], (r.x + P(13), r.bottom - P(21)), 10, T.DIM, max_w=r.w - P(24))
         frac = item.get("fraction")
         if frac is not None and math.isfinite(frac):
-            track = pygame.Rect(r.x + 10, r.bottom - 7, r.w - 20, 3)
-            pygame.draw.rect(s, T.PANEL2, track, border_radius=1)
-            pygame.draw.rect(s, colour, (track.x, track.y, int(track.w * max(0, min(1, frac))), 3))
+            track = pygame.Rect(r.x + P(13), r.bottom - P(6), r.w - P(24), P(3))
+            pygame.draw.rect(s, T.PANEL2, track, border_radius=P(1))
+            pygame.draw.rect(s, colour, (track.x, track.y, int(track.w * max(0, min(1, frac))), P(3)), border_radius=1)
 
     def _update_result_views(self):
         changed = self._source_update()
@@ -203,6 +210,9 @@ def result_data(s):
                           f"Port {sm['port'] or 'not advertised'}", T.HEAD,
                           nodes=(f"Pi · {sc.iface}", sm['name'] or 'Switch unknown')),
                      card("DATA VLAN", sm["vlan"] or "Not advertised", sm.get("vlan_name") or "", T.ACCENT),
+                     card("TAGGED VLANs OBSERVED", ", ".join(map(str, sm.get("tagged") or [])) or "Not observed",
+                          "Passive 802.1Q tags; no observed tags is inconclusive",
+                          T.HEAD if sm.get("tagged") else T.WARN),
                      card("VOICE VLAN", sm["voice_vlan"] or "Not advertised", "From switch advertisements", T.WARN),
                      card("POWER / PoE", sm["poe"] or "Not advertised", "Reported allocation; not a power measurement", T.GOOD)]
             for name, values in list(sc.sections.items()):
@@ -278,8 +288,11 @@ def result_data(s):
                      card("UPLOAD", metric(live("up"), "Mbps"), t.error or t.phase, T.BAD if t.error else T.ACCENT),
                      card("TEST STATUS", "Failed" if t.error else "Complete" if t.done else t.phase.title(),
                           t.error or t.server or "Waiting for measurements", T.BAD if t.error else T.HEAD)]
+            if getattr(t, "public_ip", "") or getattr(t, "isp", ""):
+                cards.insert(3, card("PUBLIC IP / ISP", t.public_ip or "Not reported",
+                                     t.isp or "Provider not reported", T.HEAD))
             raw = "Engine measurements / command output\n" + "\n".join(getattr(t, "raw_lines", [])) + "\n" + raw
-            raw += "\n" + dump("Current engine state", {k: getattr(t, k) for k in ("phase", "server", "ping", "jitter", "down", "up", "live", "progress", "error")})
+            raw += "\n" + dump("Current engine state", {k: getattr(t, k, None) for k in ("phase", "server", "public_ip", "isp", "place", "ping", "jitter", "down", "up", "live", "progress", "error")})
     elif kind == "wifi":
         from ..tools import wifi as W
         raw = dump("Decoded Wi-Fi survey / capabilities / link", dict(interface=s.wif, radio=s.radio, error=s.state.error,

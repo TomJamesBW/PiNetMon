@@ -5,6 +5,7 @@ import pygame
 
 from .. import netutil
 from .. import theme as T
+from ..theme import P
 from ..widgets import Button, ListView, ellipsize, text
 from .base import Screen
 
@@ -44,11 +45,11 @@ class InterfaceScreen(Screen):
 
     def build(self):
         m = self.m
-        bh = 36
+        bh = P(36)
         y_btn = self.H - m - bh
-        self.list = self.add(ListView((m, self.hdr + m, self.W - 2 * m, y_btn - self.hdr - 3 * m - 16),
-                                      46, self.render_row, self.select, "No interfaces found"))
-        self.msg_r = pygame.Rect(m, y_btn - m - 16, self.W - 2 * m, 16)
+        self.list = self.add(ListView((m, self.hdr + m, self.W - 2 * m, y_btn - self.hdr - 3 * m - P(16)),
+                                      P(46), self.render_row, self.select, "No interfaces found"))
+        self.msg_r = pygame.Rect(m, y_btn - m - P(16), self.W - 2 * m, P(16))
         w = (self.W - 4 * m) // 3
         self.add(Button((m, y_btn, w, bh), "IP settings…", self.ipsettings, style="primary",
                         font_size=14))
@@ -87,15 +88,15 @@ class InterfaceScreen(Screen):
 
     def render_row(self, s, r, it, pressed):
         bg = T.PANEL2 if pressed else T.PANEL
-        pygame.draw.rect(s, bg, r, border_radius=5)
+        pygame.draw.rect(s, bg, r, border_radius=P(5))
         if it["sel"]:
-            pygame.draw.rect(s, T.ACCENT, r, 2, border_radius=5)
-        text(s, it["icon"], (r.x + 14, r.centery), 18, it["dot"], True, anchor="center")
+            pygame.draw.rect(s, T.CAT, r, P(2), border_radius=P(6))
+        text(s, it["icon"], (r.x + P(14), r.centery), 18, it["dot"], True, anchor="center")
         f1, f2 = T.font(14, True), T.font(12)
-        clipped_text(s,f1,it["title"],(r.x+30,r.y+5),T.FG,r.w-40)
-        clipped_text(s,f2,it["sub"],(r.x+30,r.y+24),T.DIM,r.w-40)
+        clipped_text(s,f1,it["title"],(r.x+P(30),r.y+P(5)),T.FG,r.w-P(40))
+        clipped_text(s,f2,it["sub"],(r.x+P(30),r.y+P(24)),T.DIM,r.w-P(40))
         if it["sel"]:
-            text(s, "✓", (r.right - 8, r.y + 4), 14, T.ACCENT, True, anchor="topright")
+            text(s, "✓", (r.right - P(8), r.y + P(4)), 14, T.ACCENT, True, anchor="topright")
 
     def select(self, it):
         self.cfg.set("interface", it["key"])
@@ -130,4 +131,4 @@ class InterfaceScreen(Screen):
 
     def draw_body(self, s):
         t, c = self.msg
-        text(s, t, (self.msg_r.x + 2, self.msg_r.y), 12, c, max_w=self.msg_r.w - 4)
+        text(s, t, (self.msg_r.x + P(2), self.msg_r.y), 12, c, max_w=self.msg_r.w - P(4))

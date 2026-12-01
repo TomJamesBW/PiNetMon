@@ -4,6 +4,7 @@ import numpy as np
 import pygame
 
 from .. import theme as T
+from ..theme import P
 from ..widgets import text
 from .base import Screen
 
@@ -14,7 +15,7 @@ class CalibrateScreen(Screen):
     back = False
 
     def build(self):
-        p = 28
+        p = P(28)
         W, H = self.W, self.H
         self.targets = [(p, p), (W - p, p), (W - p, H - p), (p, H - p), (W // 2, H // 2)]
         self.idx = 0
@@ -75,19 +76,19 @@ class CalibrateScreen(Screen):
         W, H = self.W, self.H
         if self.state == "collect":
             tx, ty = self.targets[self.idx]
-            pygame.draw.circle(s, T.ACCENT, (tx, ty), 14, 2)
-            pygame.draw.line(s, T.WHITE, (tx - 20, ty), (tx + 20, ty), 1)
-            pygame.draw.line(s, T.WHITE, (tx, ty - 20), (tx, ty + 20), 1)
-            cy = H // 2 + (40 if self.idx == 4 else 0)
-            text(s, "Touch calibration", (W // 2, cy - 44), 18, T.FG, True, anchor="center")
-            text(s, f"Tap the crosshair precisely ({self.idx + 1}/5)", (W // 2, cy - 20), 14,
+            pygame.draw.circle(s, T.ACCENT, (tx, ty), P(14), P(2))
+            pygame.draw.line(s, T.WHITE, (tx - P(20), ty), (tx + P(20), ty), 1)
+            pygame.draw.line(s, T.WHITE, (tx, ty - P(20)), (tx, ty + P(20)), 1)
+            cy = H // 2 + (P(40) if self.idx == 4 else 0)
+            text(s, "Touch calibration", (W // 2, cy - P(44)), 18, T.FG, True, anchor="center")
+            text(s, f"Tap the crosshair precisely ({self.idx + 1}/5)", (W // 2, cy - P(20)), 14,
                  T.DIM, anchor="center")
             text(s, "A stylus works best", (W // 2, cy), 12, T.DIM, anchor="center")
             if self.msg:
-                text(s, self.msg, (W // 2, cy + 22), 13, T.WARN, anchor="center")
+                text(s, self.msg, (W // 2, cy + P(22)), 13, T.WARN, anchor="center")
         else:
-            text(s, "Calibration complete", (W // 2, H // 2 - 30), 20, T.GOOD, True, anchor="center")
+            text(s, "Calibration complete", (W // 2, H // 2 - P(30)), 20, T.GOOD, True, anchor="center")
             text(s, self.msg, (W // 2, H // 2), 13, T.DIM, anchor="center")
-            text(s, "Tap anywhere to continue", (W // 2, H // 2 + 24), 14, T.FG, anchor="center")
-            text(s, "Hold the screen 6s at any time to recalibrate", (W // 2, H - 20), 11,
+            text(s, "Tap anywhere to continue", (W // 2, H // 2 + P(24)), 14, T.FG, anchor="center")
+            text(s, "Hold the screen 6s at any time to recalibrate" if self.app.profile.calibrate else "Touch now uses this calibration", (W // 2, H - P(20)), 11,
                  T.DIM, anchor="center")

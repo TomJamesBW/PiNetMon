@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="pinetmon-reader-version" content="1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PiNetMon · Report Reader</title>
+<style>
+:root{color-scheme:light;--ink:#132c3d;--muted:#526778;--line:#dce5eb;--teal:#007e83;--navy:#0c1d2b;--paper:#f2f6f8;--good:#176c45;--bad:#b22b3d}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--paper);color:var(--ink)}
+button,input,select{font:inherit}button,.file-button{cursor:pointer;border:1px solid #a9becb;background:#fff;border-radius:7px;padding:9px 14px;font-weight:600;color:var(--ink);display:inline-block}button:hover,.file-button:hover{background:#e9f3f4}button:focus-visible,input:focus-visible,select:focus-visible,.file-button:focus-within{outline:3px solid #49b7c5;outline-offset:3px}
+.primary{background:var(--teal);color:#fff;border-color:var(--teal)}.primary:hover{background:#00666b}.file-button input{position:absolute;width:1px;height:1px;opacity:0}
+header{background:var(--navy);color:#fff;padding:22px 32px;display:flex;gap:20px;align-items:center;justify-content:space-between}header strong{font-size:25px;letter-spacing:-1px}header span{color:#a9c8d6}.brand-mark{display:inline-block;color:#56d9ca;margin-right:9px}header small{font-size:14px;color:#b7d1dd}
+.toolbar{padding:18px 32px;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}.toolbar p{margin:0 0 0 auto;color:var(--muted);font-size:14px}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:calc(100vh - 164px)}aside{border-right:1px solid var(--line);background:#fff;padding:22px 18px}.eyebrow{font-size:14px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:1px}.filters{display:grid;gap:10px;margin:12px 0 20px}.filters input,.filters select{width:100%;padding:10px;border:1px solid #bdcdd7;border-radius:6px;color:var(--ink);background:white}
+.library-count{font-size:14px;color:var(--muted);margin:0 0 12px}.report-row{width:100%;text-align:left;border:1px solid var(--line);border-radius:9px;background:#fff;padding:14px;margin-bottom:10px;font-weight:400}.report-row.selected{border:2px solid var(--teal);padding:13px;background:#f0f9f8}.report-row strong,.report-row small{display:block}.report-row strong{font-size:17px}.report-row small{color:var(--muted);font-size:14px;margin-top:4px}.report-row .badge{margin-top:8px}
+main{padding:30px 36px 60px;max-width:1300px;width:100%;margin:auto}.report-head{display:flex;gap:20px;align-items:flex-start;justify-content:space-between}.report-head h1{font-size:32px;line-height:1.2;margin:8px 0}.subtle{color:var(--muted)}.report-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.badge{font-size:14px;font-weight:750;padding:3px 9px;border-radius:5px;display:inline-block;text-transform:uppercase;letter-spacing:.4px;background:#e7edf2;color:#42566a}.badge.pass{background:#e1f3e9;color:var(--good)}.badge.fail{background:#ffe8ea;color:var(--bad)}.badge.warning,.badge.unknown{background:#fff0cf;color:#805700}.badge.cancelled{background:#f1e5fa;color:#6c3486}
+.notice{border:1px solid #dfc17e;border-radius:8px;background:#fff8e7;padding:12px 16px;margin:18px 0}.notice[hidden]{display:none}.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:25px 0}.metric{background:#fff;border:1px solid var(--line);border-radius:9px;padding:16px}.metric strong{display:block;font-size:28px;line-height:1.3}.metric span{font-size:14px;color:var(--muted)}
+.metadata{display:grid;grid-template-columns:1fr 1fr;gap:8px 25px;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:22px 0}.metadata div{min-width:0;overflow-wrap:anywhere}.metadata dt{font-size:14px;color:var(--muted)}.metadata dd{margin:1px 0 10px;font-weight:600}
+h2{font-size:21px;margin-top:28px}.check{background:#fff;border:1px solid var(--line);border-radius:9px;margin:12px 0;padding:18px}.check-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.check h3{margin:0;font-size:17px}.check p{margin:10px 0 0;overflow-wrap:anywhere;white-space:pre-wrap}.check .detail{color:var(--muted);font-size:15px}.check pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;background:#eff4f7;padding:14px;border-radius:6px;font-size:14px}summary{cursor:pointer;color:var(--teal);font-size:14px;font-weight:650;margin-top:13px}.empty{padding:70px 20px;text-align:center;max-width:640px;margin:auto}.empty h1{font-size:32px}.empty p{color:var(--muted)}.footnote{font-size:14px;color:var(--muted);margin-top:30px}.pagination{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}.notes{white-space:pre-wrap;overflow-wrap:anywhere}.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#messages{padding:0 32px;background:#fff8e7;color:#725000;white-space:pre-wrap;font-size:14px}#messages:not(:empty){padding:12px 32px}
+@media(max-width:850px){header{padding:18px 20px}.toolbar{padding:14px 20px}.toolbar p{width:100%;margin:0}.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}#report-list{max-height:270px;overflow:auto}.filters{grid-template-columns:1fr 1fr}main{padding:24px 20px}.summary{grid-template-columns:repeat(2,1fr)}.report-head{flex-wrap:wrap}}
+@media print{header{background:white!important;color:var(--ink);padding:0 0 16px;border-bottom:2px solid var(--teal)}header span,header small{color:var(--muted)}.toolbar,aside,.report-actions,#messages{display:none!important}.layout{display:block}main{padding:12px 0;max-width:none}.check,.metric{break-inside:avoid}.check pre{max-height:none}body{background:white;font-size:11pt}.summary{margin:15px 0}.footnote{font-size:9pt}details:not([open]){display:none}}
+</style>
+</head>
+<body>
+<header><div><strong><span class="brand-mark">▦</span>PiNetMon</strong> <span> / Report Reader</span></div><small>Offline · Reader v1</small></header>
+<div class="toolbar">
+<label class="file-button primary">Open JSON files<input id="files" type="file" accept=".json,application/json" multiple></label>
+<label class="file-button" id="folder-label">Open reports folder<input id="folder" type="file" webkitdirectory multiple></label>
+<button id="clear" type="button">Clear imported reports</button>
+<p>Reports stay on this computer. No uploads or internet connection.</p>
+</div>
+<div id="messages" role="status" aria-live="polite"></div>
+<div class="layout">
+<aside aria-label="Report library">
+<div class="eyebrow">Report library</div>
+<div class="filters">
+<label><span class="visually-hidden">Search site, outlet or device</span><input id="search" type="search" placeholder="Search site, outlet, device…"></label>
+<label><span class="visually-hidden">Filter by status</span><select id="status"><option value="">All results</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="warning">Warning</option><option value="unknown">Unknown</option><option value="cancelled">Cancelled</option></select></label>
+</div>
+<p class="library-count" id="count"></p><div id="report-list"></div>
+<div class="pagination"><button id="previous" type="button">Previous</button><span id="page"></span><button id="next" type="button">Next</button></div>
+</aside>
+<main id="detail" aria-label="Selected report"></main>
+</div>
+<script id="embedded-reports" type="application/json">__PINETMON_DATA__</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const states = new Set(['pass','fail','warning','unknown','skipped','cancelled']);
+let embedded = {reports:[],warnings:[]};
+try { embedded = JSON.parse($('embedded-reports').textContent); } catch (_) {}
+const reports = new Map();
+let selected = null, page = 0, importGeneration = 0;
+const pageSize = 15;
+function node(tag, value, className) {
+  const element = document.createElement(tag);
+  if (value !== undefined && value !== null) element.textContent = String(value);
+  if (className) element.className = className;
+  return element;
+}
+function value(v) { return v === undefined || v === null ? 'Not reported' : typeof v === 'object' ? JSON.stringify(v,null,2) : String(v); }
+function valid(r) {
+  const pending=[r];
+  while(pending.length) {
+    const item=pending.pop();
+    if(item && typeof item==='object') {
+      if(!Array.isArray(item) && Object.keys(item).some(k=>['password','wifi_password','psk','passphrase','secret'].includes(k.toLowerCase())))return false;
+      for(const entry of Object.values(item)) pending.push(entry);
+    }
+  }
+  return r && r.schema === 'pinetmon.report' && r.schema_version === 1 &&
+    /^[a-f0-9]{32}$/.test(r.id) && typeof r.site === 'string' && typeof r.outlet === 'string' &&
+    typeof r.started_at === 'string' && Number.isFinite(Date.parse(r.started_at)) &&
+    typeof r.finished_at === 'string' && Number.isFinite(Date.parse(r.finished_at)) &&
+    r.device && typeof r.device === 'object' && r.adapter && typeof r.adapter === 'object' &&
+    states.has(r.status) && Array.isArray(r.checks) && r.checks.every(c => c && typeof c.name === 'string' && states.has(c.status));
+}
+function badge(status) { return node('span',status,'badge '+status); }
+function dateLabel(r) {
+  return new Date(r.started_at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}) +
+    (r.clock_synchronised === true ? '' : ' · Time unverified');
+}
+function matching() {
+  const query = $('search').value.trim().toLowerCase(), status = $('status').value;
+  return [...reports.values()].filter(r => (!status || r.status === status) &&
+    [r.site,r.outlet,r.device.name,r.adapter.name,r.profile,r.technician].join(' ').toLowerCase().includes(query))
+    .sort((a,b) => Date.parse(b.started_at)-Date.parse(a.started_at));
+}
+function list() {
+  const filtered = matching();
+  if (!filtered.some(r => r.id === selected)) selected=filtered[0]?.id || null;
+  page = Math.max(0,Math.min(page,Math.ceil(filtered.length/pageSize)-1));
+  $('count').textContent = filtered.length+' of '+reports.size+' reports';
+  $('page').textContent = filtered.length ? (page+1)+' / '+Math.ceil(filtered.length/pageSize) : '0 / 0';
+  $('previous').disabled = page === 0;
+  $('next').disabled = (page+1)*pageSize >= filtered.length;
+  $('report-list').replaceChildren();
+  for (const r of filtered.slice(page*pageSize,(page+1)*pageSize)) {
+    const button = node('button',null,'report-row'+(selected===r.id?' selected':''));
+    button.type = 'button'; button.setAttribute('aria-pressed',String(selected===r.id));
+    button.append(node('strong',r.site || 'Unnamed site'),node('small',r.outlet || 'Unlabelled outlet'),
+                  node('small',dateLabel(r)),badge(r.status));
+    button.addEventListener('click',() => {selected=r.id;render();});
+    $('report-list').append(button);
+  }
+  if (!filtered.length) $('report-list').append(node('p','No matching reports.','subtle'));
+}
+function metadata(label, text) {
+  const wrapper=node('div');wrapper.append(node('dt',label),node('dd',text));return wrapper;
+}
+function download(report) {
+  const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+  const link=node('a');link.href=url;link.download='PiNetMon-'+report.id+'.json';link.click();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+}
+function detail() {
+  const container=$('detail');container.replaceChildren();
+  const r=reports.get(selected);
+  if (!r) {
+    const empty=node('div',null,'empty');
+    empty.append(node('div','NETWORK DIAGNOSTICS','eyebrow'),node('h1','Your network. On record.'),
+      node('p','This reader opens PiNetMon reports without installing software or connecting to the internet.'),
+      node('p','Reports exported by the Pi appear automatically here. To read additional reports, choose Open JSON files or select the PiNetMon reports folder.'));
+    container.append(empty);return;
+  }
+  const head=node('div',null,'report-head'), title=node('div'), actions=node('div',null,'report-actions');
+  title.append(node('div','TEST REPORT','eyebrow'),node('h1',r.site || 'Unnamed site'),
+               node('div',r.outlet || 'Unlabelled outlet','subtle'));
+  const print=node('button','Print / Save PDF');print.type='button';print.addEventListener('click',() => window.print());
+  const json=node('button','Download JSON');json.type='button';json.addEventListener('click',() => download(r));
+  actions.append(print,json);head.append(title,actions);container.append(head);
+  const summary=node('div',null,'summary');
+  const metrics=[['Overall result',r.status.toUpperCase()],['Passed',r.checks.filter(c=>c.status==='pass').length],
+    ['Failed',r.checks.filter(c=>c.status==='fail').length],['Duration',Number.isFinite(r.duration_seconds)?r.duration_seconds.toFixed(1)+' s':'Not reported']];
+  for(const [label,v] of metrics) {const box=node('div',null,'metric');box.append(node('span',label),node('strong',v));summary.append(box);}
+  container.append(summary);
+  if(r.clock_synchronised!==true) container.append(node('p','Time unverified: the Pi had not confirmed clock synchronisation. Date and certificate-related failures may need checking.','notice'));
+  if(r.status==='cancelled') container.append(node('p','Test stopped by the technician. This report contains partial results.','notice'));
+  const meta=node('dl',null,'metadata');
+  meta.append(metadata('Started (this computer’s timezone)',dateLabel(r)),metadata('Started (UTC)',r.started_at),
+    metadata('Device',value(r.device.name)+' · PiNetMon '+value(r.device.version)),
+    metadata('Adapter',value(r.adapter.label || r.adapter.name)+' · '+value(r.adapter.name)),
+    metadata('Test profile',value(r.profile)),metadata('Technician',r.technician || 'Not entered'),
+    metadata('Pi timezone',value(r.local_timezone)),metadata('Report ID',r.id));
+  if(r.adapter.ipv4 || r.adapter.gateway || r.adapter.dns_server) {
+    meta.append(metadata('IPv4 address',value(r.adapter.ipv4)),metadata('Gateway',value(r.adapter.gateway)),
+                metadata('DNS resolver',value(r.adapter.dns_server)));
+  }
+  if(r.adapter.requested_ssid) meta.append(metadata('Requested Wi-Fi SSID',r.adapter.requested_ssid));
+  container.append(meta,node('h2','Checks and evidence'));
+  for(const c of r.checks) {
+    const section=node('section',null,'check'), heading=node('div',null,'check-head');
+    heading.append(node('h3',c.name),badge(c.status));section.append(heading);
+    section.append(node('p',value(c.value)));
+    if(c.detail) section.append(node('p',value(c.detail),'detail'));
+    if(c.expected!==undefined) section.append(node('p','Expected: '+value(c.expected),'detail'));
+    if(c.metrics && typeof c.metrics==='object') {
+      const labels={average_ms:'Average RTT (ms)',minimum_ms:'Minimum RTT (ms)',maximum_ms:'Maximum RTT (ms)',
+        deviation_ms:'RTT deviation (ms)',loss_percent:'Packet loss (%)',sent:'Sent',received:'Received',
+        authentication_seconds:'Authentication (s)',connect_seconds:'Connect time (s)',
+        elapsed_seconds:'Elapsed (s)',signal_dbm:'Signal (dBm)',signal_percent:'Signal (%)',
+        frequency_mhz:'Frequency (MHz)',bssid:'BSSID',channel:'Channel',ipv4:'IPv4 address'};
+      const metrics=Object.entries(c.metrics).map(([key,v])=>(labels[key] || key)+': '+value(v)).join(' · ');
+      section.append(node('p',metrics,'detail'));
+    }
+    if(c.evidence) {const disclosure=node('details');disclosure.append(node('summary','Diagnostic evidence'),node('pre',value(c.evidence)));section.append(disclosure);}
+    container.append(section);
+  }
+  if(r.notes) container.append(node('h2','Technician notes'),node('p',r.notes,'notes'));
+  container.append(node('p','Unknown means the test could not establish a result. A successful check applies to this adapter, destination and test period. Reports are editable JSON records, not signed certificates.','footnote'));
+}
+function render(){list();detail();}
+function addReport(r) {if(!valid(r)) throw new Error('Unsupported or malformed PiNetMon report');reports.set(r.id,r);}
+async function importFiles(files) {
+  const generation=++importGeneration, errors=[];
+  let accepted=0,bytes=0;
+  for(const file of Array.from(files).filter(f=>f.name.toLowerCase().endsWith('.json'))) {
+    if(generation!==importGeneration)return;
+    if(file.size>2*1024*1024 || bytes+file.size>25*1024*1024 || accepted>=500) {
+      errors.push(file.name+': import limit reached (2 MB per file, 25 MB / 500 reports per selection).');continue;
+    }
+    try {
+      const parsed=JSON.parse(await file.text());
+      if(generation!==importGeneration)return;
+      addReport(parsed);accepted++;bytes+=file.size;
+    } catch(error){errors.push(file.name+': '+error.message);}
+  }
+  $('messages').textContent=accepted+' report(s) imported.'+(errors.length?'\n'+errors.slice(0,15).join('\n'):'');
+  page=0;if(!reports.has(selected))selected=matching()[0]?.id || null;render();
+}
+$('files').addEventListener('change',event=>{const files=Array.from(event.target.files);event.target.value='';importFiles(files);});
+$('folder').addEventListener('change',event=>{const files=Array.from(event.target.files);event.target.value='';importFiles(files);});
+if(!('webkitdirectory' in $('folder'))) $('folder-label').hidden=true;
+$('search').addEventListener('input',()=>{page=0;render();});
+$('status').addEventListener('change',()=>{page=0;render();});
+$('previous').addEventListener('click',()=>{page--;list();});
+$('next').addEventListener('click',()=>{page++;list();});
+$('clear').addEventListener('click',()=>{
+  importGeneration++;reports.clear();for(const r of embedded.reports || [])if(valid(r))reports.set(r.id,r);
+  selected=matching()[0]?.id || null;page=0;$('messages').textContent='Imported reports cleared. Embedded USB reports retained.';render();
+});
+for(const r of embedded.reports || [])if(valid(r))reports.set(r.id,r);
+$('messages').textContent=(embedded.warnings || []).slice(0,20).join('\n');
+selected=matching()[0]?.id || null;render();
+</script>
+</body>
+</html>
