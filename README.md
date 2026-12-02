@@ -743,6 +743,42 @@ automatically:
 **Files** lists the captures on the drive, newest first, with size and time. Tap one to open
 its results again. Leaving the Capture screen ejects the drive if PiNetMon mounted it.
 
+### Capture Reader (capturereader.html)
+
+![Capture Reader: packet list and decode](docs/screenshots/capture-reader.png)
+
+Like the AutoTest and heat map readers, each drive with captures on it gets an offline
+**capturereader.html** at its root. Double-click it on any computer; no software or internet
+connection is needed and nothing is uploaded.
+
+```
+capturereader.html                                      the reader
+netmon-captures/capture-<date>-<time>-<iface>-<id>.pcap  the recording
+netmon-captures/<same name>.pcap.summary.json            its summary, written by PiNetMon
+```
+
+- **Summary** for every capture is built in: the same packets, duration, throughput,
+  warnings, protocols, talkers, conversations, services, DNS names, ICMP and layer 2 figures
+  as the results screen on the unit, plus the interface and filter used.
+- **Open the .pcap** (button, or drag it onto the window) to read it in the browser. You then
+  get the **Packets** tab: a Wireshark-style list (number, time, source, destination,
+  protocol, length, info) coloured by type, with a decode of each packet (Ethernet, VLAN,
+  ARP, IPv4/IPv6, TCP/UDP, ICMP, DNS/mDNS/LLMNR, DHCP, HTTP, TLS with the server name, NTP,
+  LLDP, CDP and STP) and a hex view that highlights the bytes of the field under the pointer.
+- **Filter** the list with words like `dns`, `host 10.0.0.5`, `tcp port 443`, `vlan 20`,
+  `syn or rst`, `not arp`, or any text in the Info column. **Filter help** lists them all.
+  Click a row in the summary (a talker, conversation, service or DNS name) to jump straight
+  to those packets. **Export CSV** saves the filtered list.
+- The reader opens files of any size from PiNetMon or tcpdump (classic `.pcap`); the packet list
+  holds the first 250,000 packets and the summary counts them all. Save pcapng files from
+  Wireshark as "Wireshark/tcpdump - pcap" first.
+
+The summary is written when the capture's results finish analysing on the unit, and the reader is
+refreshed whenever the drive is plugged in. Captures copied on from elsewhere are listed
+without a summary: open the file in the reader, or tap it under **Files** on the unit. From a
+shell, `python3 -m netmon.tools.capreader <drive> --analyse` summarises every capture on a
+mounted drive.
+
 ---
 
 ## Wake-on-LAN

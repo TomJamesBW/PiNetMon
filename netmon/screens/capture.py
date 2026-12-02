@@ -16,7 +16,7 @@ from .base import Screen
 MIRROR_TIP = ("Tip: a switch only sends this port traffic to/from the Pi plus broadcasts. "
               "To see other devices, set up a mirror (SPAN) session on the switch with this "
               "port as the destination.")
-SUBDIR = "netmon-captures"
+from ..tools.capreader import CAPTURE_SUBDIR as SUBDIR
 
 
 class CaptureScreen(ResultViews, Screen):
@@ -321,6 +321,7 @@ class CaptureResultsScreen(ResultViews, Screen):
         self.log = self.add(LogView((m, self.hdr + m, self.W - 2 * m, self.H - self.hdr - 2 * m),
                                     size=11, cont_indent=4))
         self.res = None
+        self.reader = None
         self.progress = 0.0
         self.cancel = False
         self.log.append(f"Analysing {os.path.basename(self.path)}…", T.DIM)
@@ -330,7 +331,19 @@ class CaptureResultsScreen(ResultViews, Screen):
     def _work(self):
         def prog(f):
             self.progress = f
-        self.res = C.analyze(self.path, progress=prog, cancel=lambda: self.cancel)
+        res = C.analyze(self.path, progress=prog, cancel=lambda: self.cancel)
+        self.reader = None
+        if not self.cancel and not res["error"] and res["packets"]:
+            # Summary beside the .pcap + capturereader.html at the drive root.
+            from ..storage import USB_IO_LOCK
+            from ..tools import capreader as CR
+            try:
+                with USB_IO_LOCK:
+                    self.reader = CR.save_summary(self.path, res, self.cap_iface, self.expr,
+                                                  self.cfg.get("device_name") or "")
+            except (OSError, ValueError) as e:
+                self.reader = e
+        self.res = res
 
     def on_exit(self):
         self.cancel = True
@@ -412,7 +425,13 @@ class CaptureResultsScreen(ResultViews, Screen):
         else:
             add("VLAN tags       none (untagged / access port)")
         add("")
-        add("Open the .pcap in Wireshark for packet-level detail.", T.DIM)
+        if isinstance(self.reader, Exception):
+            add(f"! Couldn't update capturereader.html: {self.reader}", T.WARN)
+        elif self.reader:
+            add("For packet-level detail open capturereader.html at the root of the drive in "
+                "any browser (or the .pcap in Wireshark).", T.DIM)
+        else:
+            add("Open the .pcap in Wireshark for packet-level detail.", T.DIM)
         return L
 
     def draw_body(self, s):

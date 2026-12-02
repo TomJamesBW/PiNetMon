@@ -1,0 +1,1091 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="pinetmon-capture-reader-version" content="1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PiNetMon · Capture Reader</title>
+<style>
+:root{color-scheme:light;--ink:#132c3d;--muted:#526778;--line:#dce5eb;--teal:#007e83;--navy:#0c1d2b;--paper:#f2f6f8;--good:#176c45;--bad:#b22b3d;--warn:#8a5a00;--sel:#d9eff0}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--paper);color:var(--ink)}
+button,input,select{font:inherit;color:var(--ink)}
+button,.file-button{cursor:pointer;border:1px solid #a9becb;background:#fff;border-radius:7px;padding:8px 13px;font-weight:600;display:inline-block;position:relative}
+button:hover,.file-button:hover{border-color:var(--teal)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,.file-button:focus-within{outline:3px solid #49b7c5;outline-offset:2px}
+.primary{background:var(--teal);color:#fff;border-color:var(--teal)}.primary:hover{background:#00666b}
+.file-button input{position:absolute;width:1px;height:1px;opacity:0}
+header{background:var(--navy);color:#fff;padding:20px 30px;display:flex;gap:20px;align-items:center;justify-content:space-between}
+header strong{font-size:24px;letter-spacing:-1px}header span{color:#a9c8d6}header small{color:#a9c8d6}.brand-mark{display:inline-block;color:#56d9ca;margin-right:9px}
+.toolbar{padding:14px 30px;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.toolbar p{margin:0 0 0 auto;color:var(--muted);font-size:13px}
+.layout{display:grid;grid-template-columns:320px minmax(0,1fr);min-height:calc(100vh - 140px)}
+aside{border-right:1px solid var(--line);background:#fff;padding:18px}
+.eyebrow{font-size:13px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin:16px 0 8px}
+.eyebrow:first-child{margin-top:0}
+aside input[type=search]{width:100%;padding:8px 10px;border:1px solid #b8cad5;border-radius:6px;margin-bottom:10px}
+.cap-row{width:100%;text-align:left;border:1px solid var(--line);border-radius:9px;background:#fff;padding:10px 12px;margin-bottom:8px;font-weight:400}
+.cap-row strong{display:block;overflow-wrap:anywhere;font-size:14px}.cap-row small{color:var(--muted);display:block}
+.cap-row.selected{border-color:var(--teal);box-shadow:inset 3px 0 0 var(--teal);background:#f6fbfb}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:0 6px;margin-right:4px;background:#e8eef2;color:var(--muted)}
+.tag.ok{background:#e3f2ea;color:var(--good)}.tag.open{background:#e0f1f2;color:var(--teal)}
+.hint{font-size:13px;color:var(--muted);margin:6px 0}
+main{padding:22px 30px 60px;min-width:0}
+h1{font-size:26px;line-height:1.2;margin:4px 0;overflow-wrap:anywhere}
+h2{font-size:19px;margin:26px 0 8px}
+.sub{color:var(--muted);margin:0 0 12px}
+.notice{border:1px solid #dfc17e;border-radius:8px;background:#fff8e7;padding:10px 14px;margin:10px 0}
+.notice.bad{border-color:#e3a3ad;background:#fff1f3}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:16px 0 0}
+.tabs button{border:0;border-radius:7px 7px 0 0;background:transparent;padding:9px 16px;color:var(--muted)}
+.tabs button[aria-selected=true]{background:#fff;color:var(--ink);border:1px solid var(--line);border-bottom-color:#fff;margin-bottom:-1px}
+.panel{background:#fff;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:18px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 14px}
+.metric{background:#f8fbfc;border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+.metric b{display:block;font-size:21px}.metric span{font-size:13px;color:var(--muted)}
+.warnings p{margin:6px 0;color:var(--bad);font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 26px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:#f7fafb;font-size:13px;color:var(--muted);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
+tr.link{cursor:pointer}tr.link:hover td{background:#f0f8f8}
+.bar{height:9px;border-radius:5px;background:var(--teal);min-width:2px;margin-top:6px}
+.empty{color:var(--muted);padding:40px 0;text-align:center}
+.progress{height:10px;background:#e6eef2;border-radius:5px;overflow:hidden;margin:10px 0}.progress div{height:100%;background:var(--teal);width:0}
+.filterbar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.filterbar input{flex:1;min-width:220px;padding:8px 10px;border:1px solid #b8cad5;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px}
+.filterbar input.bad{border-color:var(--bad);background:#fff4f5}
+.filterbar small{color:var(--muted)}
+.pkt-head,.pkt-row{display:grid;grid-template-columns:70px 100px minmax(110px,1.1fr) minmax(110px,1.1fr) 86px 64px minmax(200px,3fr);gap:0 8px;padding:0 8px;white-space:nowrap}
+.pkt-head{font-size:13px;color:var(--muted);font-weight:600;background:#f7fafb;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;padding-top:6px;padding-bottom:6px}
+.pkt-head span:nth-child(1),.pkt-head span:nth-child(6),.pkt-row span:nth-child(1),.pkt-row span:nth-child(6){text-align:right}
+#pkt-scroll{height:44vh;min-height:220px;overflow:auto;border:1px solid var(--line);position:relative;background:#fff}
+#pkt-scroll:focus-visible{outline:3px solid #49b7c5}
+#pkt-rows{position:absolute;left:0;right:0;top:0}
+.pkt-row{height:24px;line-height:24px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;cursor:pointer;border-bottom:1px solid #f0f4f6}
+.pkt-row span{overflow:hidden;text-overflow:ellipsis}
+.pkt-row:hover{filter:brightness(.97)}
+.pkt-row.sel{background:#1f6f8b!important;color:#fff}
+.c-tcp{background:#f3f0ff}.c-udp{background:#eef7ff}.c-dns{background:#eaf8ef}.c-arp{background:#fff7e3}.c-icmp{background:#fdeef6}.c-l2{background:#eef4f0}.c-rst{background:#ffe7e7}.c-syn{background:#ecebff}.c-http{background:#ebfaf2}.c-tls{background:#f1f6ff}.c-dhcp{background:#fff1e0}
+.detail{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:14px;margin-top:12px}
+.tree,.hex{border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-height:46vh;overflow:auto;background:#fbfdfe}
+.tree details{margin:2px 0}.tree summary{cursor:pointer;font-weight:600;padding:2px 0}
+.tree .f{padding:1px 0 1px 18px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;overflow-wrap:anywhere}
+.tree .f[data-o]{cursor:pointer}.tree .f:hover{background:var(--sel)}
+.tree .f b{font-weight:600;color:#2e4a5c}
+.hex{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;white-space:pre;line-height:1.45}
+.hex .off{color:#8aa0ad}.hex i{font-style:normal}.hex i.on{background:#ffd966}
+.helpbox{font-size:13px;color:var(--muted);background:#f7fafb;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 10px}
+.helpbox code{background:#fff;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+#drop{position:fixed;inset:0;background:rgba(12,29,43,.78);color:#fff;font-size:26px;font-weight:700;display:flex;align-items:center;justify-content:center;z-index:9;border:6px dashed #56d9ca}
+#drop[hidden]{display:none}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}#cap-list{max-height:260px;overflow:auto}.metrics{grid-template-columns:1fr 1fr}.grid2,.detail{grid-template-columns:1fr}}
+@media print{header,.toolbar,aside,.tabs,#messages,.no-print{display:none!important}.layout{display:block}main{padding:0}.panel{border:0;padding:0}body{background:#fff}}
+</style>
+</head>
+<body>
+<header><div><strong><span class="brand-mark">▦</span>PiNetMon</strong> <span> / Capture Reader</span></div><small>Offline · Reader v1</small></header>
+<div class="toolbar">
+<label class="file-button primary">Open .pcap files<input id="files" type="file" accept=".pcap,.cap,.dmp" multiple></label>
+<p>Captures stay on this computer. Nothing is uploaded and no internet connection is needed.</p>
+</div>
+<div id="messages" role="status" aria-live="polite"></div>
+<div class="layout">
+<aside aria-label="Captures">
+<div class="eyebrow">Captures</div>
+<label><span class="visually-hidden">Search captures</span><input id="search" type="search" placeholder="Search file, interface, filter…"></label>
+<div id="cap-list"></div>
+<p class="hint">PiNetMon saves recordings in the <b>netmon-captures</b> folder beside this page. Open a .pcap (or drag it onto this window) to browse its packets.</p>
+</aside>
+<main id="detail" aria-label="Selected capture"></main>
+</div>
+<div id="drop" hidden>Drop .pcap files to open them</div>
+<script id="embedded-captures" type="application/json">__PINETMON_CAPTURES__</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const MAX_LIST = 250000;            // packets kept for the packet list (the summary counts them all)
+const CHUNK = 8 << 20;
+const RH = 24;                      // packet row height (px)
+
+// ------------------------------------------------------------------ helpers
+function el(tag, text, cls, attrs) {
+  const e = document.createElement(tag);
+  if (text !== undefined && text !== null) e.textContent = String(text);
+  if (cls) e.className = cls;
+  if (attrs) for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+}
+function human(n) {
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return i ? n.toFixed(1) + ' ' + u[i] : Math.round(n) + ' B';
+}
+const fmt = n => Number(n || 0).toLocaleString();
+const pct = (a, b) => b ? (100 * a / b) : 0;
+function when(sec) { return sec ? new Date(sec * 1000).toLocaleString() : ''; }
+function message(text) {
+  const m = $('messages'); m.textContent = '';
+  if (text) { const n = el('div', text, 'notice'); n.style.margin = '10px 30px'; m.append(n); }
+}
+const hex2 = b => (b < 16 ? '0' : '') + b.toString(16);
+const mac = (d, o) => { let s = ''; for (let i = 0; i < 6; i++) s += (i ? ':' : '') + hex2(d[o + i]); return s; };
+const ip4 = (d, o) => d[o] + '.' + d[o + 1] + '.' + d[o + 2] + '.' + d[o + 3];
+function ip6(d, o) {
+  const w = []; for (let i = 0; i < 8; i++) w.push((d[o + 2 * i] << 8) | d[o + 2 * i + 1]);
+  let bs = -1, bl = 0;
+  for (let i = 0; i < 8;) { if (w[i]) { i++; continue; } let j = i; while (j < 8 && !w[j]) j++; if (j - i > bl && j - i > 1) { bs = i; bl = j - i; } i = j; }
+  const h = x => x.toString(16);
+  if (bs < 0) return w.map(h).join(':');
+  return w.slice(0, bs).map(h).join(':') + '::' + w.slice(bs + bl).map(h).join(':');
+}
+function chk(d, end) { if (end > d.length) throw new RangeError('short'); }
+const u16 = (d, o) => { chk(d, o + 2); return (d[o] << 8) | d[o + 1]; };
+const u32 = (d, o) => { chk(d, o + 4); return ((d[o] << 24) >>> 0) + (d[o + 1] << 16) + (d[o + 2] << 8) + d[o + 3]; };
+const hex16 = v => '0x' + v.toString(16).padStart(4, '0');
+function ascii(d, o, n) { let s = ''; for (let i = o; i < o + n && i < d.length; i++) s += String.fromCharCode(d[i]); return s; }
+function printable(d, o, n) { let s = ''; for (let i = o; i < o + n && i < d.length; i++) { const c = d[i]; s += c >= 32 && c < 127 ? String.fromCharCode(c) : '.'; } return s; }
+function firstLine(d, o, end, max) { let s = ''; for (let i = o; i < end && d[i] !== 13 && d[i] !== 10 && s.length < max; i++) s += String.fromCharCode(d[i]); return s; }
+
+// ------------------------------------------------------------------ protocol tables (match netmon/tools/capture.py)
+const SERVICE_PORTS = {20:'ftp-data',21:'ftp',22:'ssh',23:'telnet',25:'smtp',53:'dns',67:'dhcp',68:'dhcp',69:'tftp',80:'http',88:'kerberos',110:'pop3',123:'ntp',135:'msrpc',137:'netbios-ns',138:'netbios-dgm',139:'netbios',143:'imap',161:'snmp',162:'snmp-trap',389:'ldap',443:'https',445:'smb',465:'smtps',500:'ike',514:'syslog',515:'lpd',554:'rtsp',587:'smtp-sub',631:'ipp',636:'ldaps',853:'dns-tls',993:'imaps',995:'pop3s',1194:'openvpn',1433:'mssql',1812:'radius',1813:'radius-acct',1883:'mqtt',1900:'ssdp',3268:'ldap-gc',3306:'mysql',3389:'rdp',3478:'stun',3702:'ws-discovery',4500:'ipsec-nat',5060:'sip',5061:'sips',5353:'mdns',5355:'llmnr',5432:'postgres',5900:'vnc',5985:'winrm',8080:'http-alt',8443:'https-alt',9100:'jetdirect'};
+const ICMP_TYPES = {0:'echo reply',3:'unreachable',5:'redirect',8:'echo request',11:'time exceeded'};
+const ICMP6_TYPES = {1:'Destination unreachable',2:'Packet too big',3:'Time exceeded',128:'Echo (ping) request',129:'Echo (ping) reply',130:'Multicast listener query',131:'Multicast listener report',133:'Router solicitation',134:'Router advertisement',135:'Neighbor solicitation',136:'Neighbor advertisement',143:'Multicast listener report v2'};
+const IP_PROTOS = {1:'ICMP',2:'IGMP',6:'TCP',17:'UDP',47:'GRE',50:'ESP',58:'ICMPv6',89:'OSPF',112:'VRRP'};
+const DNS_TYPES = {1:'A',2:'NS',5:'CNAME',6:'SOA',12:'PTR',15:'MX',16:'TXT',28:'AAAA',33:'SRV',65:'HTTPS',255:'ANY'};
+const DHCP_TYPES = {1:'Discover',2:'Offer',3:'Request',4:'Decline',5:'ACK',6:'NAK',7:'Release',8:'Inform'};
+const ETHERTYPES = {0x0800:'IPv4',0x0806:'ARP',0x86DD:'IPv6',0x8100:'802.1Q',0x88A8:'802.1ad',0x88CC:'LLDP',0x888E:'802.1X',0x8809:'LACP',0x8847:'MPLS',0x88E5:'MACsec',0x8863:'PPPoE discovery',0x8864:'PPPoE session'};
+const PKTTYPES = ['to us', 'broadcast', 'multicast', 'to another host', 'sent by us'];
+function svc(l4, sp, dp) {
+  for (const p of [Math.min(sp, dp), Math.max(sp, dp)]) {
+    if (SERVICE_PORTS[p]) return (l4 === 'UDP' && p === 443) ? 'quic' : SERVICE_PORTS[p];
+  }
+  const m = Math.min(sp, dp);
+  return m < 1024 ? l4.toLowerCase() + '/' + m : l4.toLowerCase() + ' high ports';
+}
+const TCP_FLAGS = ['FIN', 'SYN', 'RST', 'PSH', 'ACK', 'URG', 'ECE', 'CWR'];
+function flagNames(f) { const a = []; TCP_FLAGS.forEach((n, i) => { if (f & (1 << i)) a.push(n); }); return a; }
+
+// ------------------------------------------------------------------ dissector
+// dissect(linktype, bytes, full) gives the brief fields used by the packet list and the
+// summary; with full=true it also gives layers [{name, fields:[[label, value, offset, length]]}].
+function dissect(lt, d, full) {
+  const r = {p: '', i: '', s: '', d: '', cat: '', layers: full ? [] : null};
+  let L = null;
+  const layer = name => { if (full) { L = {name, fields: []}; r.layers.push(L); } };
+  const F = (label, value, o, n) => { if (full && L) L.fields.push([label, value, o, n]); };
+  try { dissectFrame(lt, d, r, layer, F); }
+  catch (e) { r.cat = r.cat || 'malformed'; r.p = r.p || 'Malformed'; r.i = (r.i ? r.i + ' ' : '') + '[truncated or malformed]'; r.bad = true; }
+  return r;
+}
+
+function dissectFrame(lt, d, r, layer, F) {
+  let et, off, pkttype = null;
+  if (lt === 1) {
+    chk(d, 14);
+    layer('Ethernet II');
+    r.macD = mac(d, 0); r.macS = mac(d, 6);
+    const bcast = r.macD === 'ff:ff:ff:ff:ff:ff';
+    F('Destination', r.macD + (bcast ? ' (broadcast)' : d[0] & 1 ? ' (multicast)' : ''), 0, 6);
+    F('Source', r.macS, 6, 6);
+    if (bcast) r.bc = 1; else if (d[0] & 1) r.mc = 1;
+    r.s = r.macS; r.d = r.macD;
+    et = u16(d, 12); off = 14;
+    F('Type', hex16(et) + (ETHERTYPES[et] ? ' (' + ETHERTYPES[et] + ')' : et <= 1500 ? ' (802.3 length)' : ''), 12, 2);
+    while (et === 0x8100 || et === 0x88A8 || et === 0x9100) {
+      const tci = u16(d, off), vid = tci & 0xfff;
+      layer(et === 0x8100 ? '802.1Q VLAN tag' : '802.1ad (Q-in-Q) tag');
+      F('Priority (PCP)', tci >> 13, off, 2); F('Drop eligible', (tci >> 12) & 1, off, 2); F('VLAN ID', vid, off, 2);
+      (r.vlans = r.vlans || []).push(vid);
+      et = u16(d, off + 2);
+      F('Type', hex16(et) + (ETHERTYPES[et] ? ' (' + ETHERTYPES[et] + ')' : ''), off + 2, 2);
+      off += 4;
+    }
+    if (et <= 1500) return dissectLLC(d, off, r, layer, F);
+  } else if (lt === 113) {
+    layer('Linux cooked capture');
+    pkttype = u16(d, 0); et = u16(d, 14); off = 16;
+    F('Packet type', PKTTYPES[pkttype] || pkttype, 0, 2);
+    if (u16(d, 4) === 6) { r.macS = mac(d, 6); r.s = r.macS; F('Source', r.macS, 6, 6); }
+    F('Protocol', hex16(et) + (ETHERTYPES[et] ? ' (' + ETHERTYPES[et] + ')' : ''), 14, 2);
+  } else if (lt === 276) {
+    chk(d, 20);
+    layer('Linux cooked capture v2');
+    et = u16(d, 0); pkttype = d[10]; off = 20;
+    F('Protocol', hex16(et) + (ETHERTYPES[et] ? ' (' + ETHERTYPES[et] + ')' : ''), 0, 2);
+    F('Interface index', u32(d, 4), 4, 4);
+    F('Packet type', PKTTYPES[pkttype] || pkttype, 10, 1);
+    if (d[11] === 6) { r.macS = mac(d, 12); r.s = r.macS; F('Source', r.macS, 12, 6); }
+  } else if (lt === 101 || lt === 12 || lt === 14) {
+    chk(d, 1);
+    et = (d[0] >> 4) === 6 ? 0x86DD : 0x0800; off = 0;
+  } else {
+    r.cat = 'linktype ' + lt; r.p = 'Link ' + lt; r.i = 'Unsupported link type ' + lt; return;
+  }
+  if (pkttype === 1) r.bc = 1; else if (pkttype === 2) r.mc = 1;
+  if (et === 0x0806) return dissectARP(d, off, r, layer, F);
+  if (et === 0x88CC) return dissectLLDP(d, off, r, layer, F);
+  if (et === 0x888E) {
+    chk(d, off + 2);
+    r.cat = '802.1X'; r.p = 'EAPOL'; r.i = 'EAPOL ' + (['EAP packet', 'Start', 'Logoff', 'Key', 'Alert'][d[off + 1]] || 'type ' + d[off + 1]);
+    layer('802.1X authentication'); F('Version', d[off], off, 1); F('Type', r.i, off + 1, 1); return;
+  }
+  if (et === 0x8809) { r.cat = 'LACP'; r.p = 'LACP'; r.i = 'Link aggregation control'; layer('Slow protocols (LACP)'); F('Subtype', d[off], off, 1); return; }
+  if (et === 0x0800) return dissectIPv4(d, off, r, layer, F);
+  if (et === 0x86DD) return dissectIPv6(d, off, r, layer, F);
+  r.cat = 'EtherType ' + hex16(et);
+  r.p = ETHERTYPES[et] || hex16(et);
+  r.i = 'EtherType ' + hex16(et);
+}
+
+function dissectLLC(d, off, r, layer, F) {
+  chk(d, off + 3);
+  if (r.macD === '01:80:c2:00:00:00' || (d[off] === 0x42 && d[off + 1] === 0x42)) {
+    r.cat = 'STP'; r.p = 'STP';
+    layer('Logical-link control'); F('DSAP / SSAP', '0x' + hex2(d[off]) + ' / 0x' + hex2(d[off + 1]), off, 2);
+    return dissectSTP(d, off + 3, r, layer, F);
+  }
+  if (d.length >= off + 8 && d[off] === 0xaa && d[off + 1] === 0xaa && d[off + 2] === 0x03 && d[off + 3] === 0 && d[off + 4] === 0 && d[off + 5] === 0x0c) {
+    const pid = u16(d, off + 6);
+    r.cat = {0x2000: 'CDP', 0x2004: 'DTP', 0x010B: 'STP', 0x2003: 'VTP'}[pid] || 'Cisco L2';
+    r.p = r.cat === 'STP' ? 'PVST+' : r.cat;
+    layer('Logical-link control (SNAP)'); F('Organisation', 'Cisco (00:00:0c)', off + 3, 3); F('PID', hex16(pid) + ' (' + r.cat + ')', off + 6, 2);
+    if (pid === 0x2000) return dissectCDP(d, off + 8, r, layer, F);
+    if (pid === 0x010B) return dissectSTP(d, off + 8, r, layer, F);
+    r.i = r.cat; return;
+  }
+  r.cat = 'LLC'; r.p = 'LLC'; r.i = 'DSAP 0x' + hex2(d[off]) + ' SSAP 0x' + hex2(d[off + 1]);
+  layer('Logical-link control'); F('DSAP', '0x' + hex2(d[off]), off, 1); F('SSAP', '0x' + hex2(d[off + 1]), off + 1, 1);
+}
+
+function bridgeId(d, o) { const p = u16(d, o); return (p & 0xf000) + ' / ' + (p & 0xfff) + ' / ' + mac(d, o + 2); }
+function dissectSTP(d, o, r, layer, F) {
+  chk(d, o + 4);
+  const ver = d[o + 2], type = d[o + 3];
+  layer('Spanning Tree Protocol');
+  F('Protocol version', ['STP (802.1D)', 'unknown', 'RSTP (802.1w)', 'MSTP (802.1s)'][ver] || ver, o + 2, 1);
+  F('BPDU type', type === 0 ? 'Configuration' : type === 0x80 ? 'Topology change notification' : type === 2 ? 'Rapid/Multiple STP' : '0x' + hex2(type), o + 3, 1);
+  if (ver >= 2) r.p = ver === 3 ? 'MSTP' : 'RSTP';
+  if (type === 0x80) { r.i = 'Topology change notification'; return; }
+  chk(d, o + 35);
+  const flags = d[o + 4];
+  F('Flags', '0x' + hex2(flags) + (flags & 1 ? ' (topology change)' : ''), o + 4, 1);
+  F('Root bridge (priority / ext / MAC)', bridgeId(d, o + 5), o + 5, 8);
+  F('Root path cost', u32(d, o + 13), o + 13, 4);
+  F('Bridge (priority / ext / MAC)', bridgeId(d, o + 17), o + 17, 8);
+  F('Port ID', hex16(u16(d, o + 25)), o + 25, 2);
+  F('Message age / Max age', (u16(d, o + 27) / 256) + ' s / ' + (u16(d, o + 29) / 256) + ' s', o + 27, 4);
+  F('Hello / Forward delay', (u16(d, o + 31) / 256) + ' s / ' + (u16(d, o + 33) / 256) + ' s', o + 31, 4);
+  r.i = (type === 2 ? 'RST' : 'Conf') + '. Root = ' + u16(d, o + 5) + '/' + mac(d, o + 7) + '  Cost = ' + u32(d, o + 13) + '  Port = ' + hex16(u16(d, o + 25)) + (flags & 1 ? '  TC' : '');
+}
+
+function dissectCDP(d, o, r, layer, F) {
+  chk(d, o + 4);
+  layer('Cisco Discovery Protocol');
+  F('Version', d[o], o, 1); F('TTL', d[o + 1] + ' s', o + 1, 1);
+  let p = o + 4, dev = '', port = '';
+  const names = {1: 'Device ID', 2: 'Addresses', 3: 'Port ID', 4: 'Capabilities', 5: 'Software version', 6: 'Platform', 9: 'VTP domain', 0x0a: 'Native VLAN', 0x0b: 'Duplex', 0x0e: 'Voice VLAN', 0x16: 'Management address'};
+  while (p + 4 <= d.length) {
+    const t = u16(d, p), n = u16(d, p + 2);
+    if (n < 4 || p + n > d.length) break;
+    let v;
+    if (t === 0x0a) v = u16(d, p + 4);
+    else if (t === 0x0b) v = d[p + 4] ? 'full' : 'half';
+    else if (t === 4) v = '0x' + u32(d, p + 4).toString(16);
+    else if (t === 0x0e) v = u16(d, p + 5);
+    else if (t === 2 || t === 0x16) {
+      const ips = []; let q = p + 8; const cnt = u32(d, p + 4);
+      for (let k = 0; k < cnt && q + 9 <= p + n; k++) { const pl = d[q + 1]; const al = u16(d, q + 2 + pl); if (al === 4) ips.push(ip4(d, q + 4 + pl)); q += 4 + pl + al; }
+      v = ips.join(', ') || '(none)';
+    } else v = printable(d, p + 4, Math.min(n - 4, 200)).replace(/\.+$/, '');
+    if (t === 1) dev = v; if (t === 3) port = v;
+    if (names[t]) F(names[t], v, p, n);
+    p += n;
+  }
+  r.i = 'Device ID: ' + dev + '  Port ID: ' + port;
+}
+
+function dissectLLDP(d, o, r, layer, F) {
+  r.cat = 'LLDP'; r.p = 'LLDP';
+  layer('Link Layer Discovery Protocol');
+  let p = o, sys = '', port = '', pdesc = '';
+  const names = {1: 'Chassis ID', 2: 'Port ID', 3: 'Time to live', 4: 'Port description', 5: 'System name', 6: 'System description', 7: 'Capabilities', 8: 'Management address'};
+  while (p + 2 <= d.length) {
+    const h = u16(d, p), t = h >> 9, n = h & 0x1ff;
+    if (t === 0) { F('End of LLDPDU', '', p, 2); break; }
+    if (p + 2 + n > d.length) break;
+    const v0 = p + 2;
+    let v;
+    if (t === 1 || t === 2) {
+      const st = d[v0];
+      if (n === 7 && ((t === 1 && st === 4) || (t === 2 && st === 3))) v = mac(d, v0 + 1);
+      else if (t === 1 && st === 5 && n >= 7 && d[v0 + 1] === 1) v = ip4(d, v0 + 2);
+      else v = printable(d, v0 + 1, n - 1);
+      if (t === 2) port = v;
+    } else if (t === 3) v = u16(d, v0) + ' s';
+    else if (t === 7) v = 'system 0x' + u16(d, v0).toString(16) + ', enabled 0x' + u16(d, v0 + 2).toString(16);
+    else if (t === 8) v = d[v0] === 5 && d[v0 + 1] === 1 ? ip4(d, v0 + 2) : '(address family ' + d[v0 + 1] + ')';
+    else if (t === 127 && n >= 4) {
+      const oui = mac(d, v0).slice(0, 8), st = d[v0 + 3];
+      if (oui === '00:80:c2' && st === 1) F('Port VLAN ID (802.1)', u16(d, v0 + 4), p, n + 2);
+      else if (oui === '00:12:0f' && st === 2) F('Power via MDI (802.3)', n + ' bytes', p, n + 2);
+      else if (oui === '00:12:bb' && st === 2) F('Network policy (LLDP-MED)', 'application ' + d[v0 + 4] + ', VLAN ' + ((u16(d, v0 + 5) >> 1) & 0xfff), p, n + 2);
+      else F('Organisation TLV ' + oui + ' subtype ' + st, n + ' bytes', p, n + 2);
+      p += 2 + n; continue;
+    } else v = printable(d, v0, n);
+    if (t === 5) sys = v; if (t === 4) pdesc = v;
+    F(names[t] || 'TLV ' + t, v, p, n + 2);
+    p += 2 + n;
+  }
+  r.i = [sys && 'System = ' + sys, port && 'Port = ' + port, pdesc && '(' + pdesc + ')'].filter(Boolean).join('  ') || 'LLDP';
+}
+
+function dissectARP(d, o, r, layer, F) {
+  r.cat = 'ARP'; r.p = 'ARP';
+  chk(d, o + 28);
+  const op = u16(d, o + 6);
+  const sm = mac(d, o + 8), si = ip4(d, o + 14), tm = mac(d, o + 18), ti = ip4(d, o + 24);
+  layer('Address Resolution Protocol');
+  F('Opcode', op === 1 ? 'request (1)' : op === 2 ? 'reply (2)' : op, o + 6, 2);
+  F('Sender MAC', sm, o + 8, 6); F('Sender IP', si, o + 14, 4); F('Target MAC', tm, o + 18, 6); F('Target IP', ti, o + 24, 4);
+  if (op === 1) { r.arpReq = 1; r.i = si === ti ? 'Gratuitous ARP for ' + si : si === '0.0.0.0' ? 'Who has ' + ti + '? (ARP probe)' : 'Who has ' + ti + '? Tell ' + si; }
+  else if (op === 2) r.i = si + ' is at ' + sm;
+  else r.i = 'ARP opcode ' + op;
+}
+
+function dissectIPv4(d, o, r, layer, F) {
+  chk(d, o + 20);
+  r.ipv = 4;
+  const ihl = (d[o] & 15) * 4, total = u16(d, o + 2), fl = u16(d, o + 6), proto = d[o + 9];
+  r.ipS = ip4(d, o + 12); r.ipD = ip4(d, o + 16); r.s = r.ipS; r.d = r.ipD;
+  layer('Internet Protocol version 4');
+  F('Header length', ihl + ' bytes', o, 1); F('DSCP / ECN', (d[o + 1] >> 2) + ' / ' + (d[o + 1] & 3), o + 1, 1);
+  F('Total length', total, o + 2, 2); F('Identification', hex16(u16(d, o + 4)), o + 4, 2);
+  F('Flags', [(fl & 0x4000) && "Don't fragment", (fl & 0x2000) && 'More fragments'].filter(Boolean).join(', ') || 'none', o + 6, 1);
+  F('Fragment offset', (fl & 0x1fff) * 8, o + 6, 2); F('Time to live', d[o + 8], o + 8, 1);
+  F('Protocol', (IP_PROTOS[proto] || 'protocol') + ' (' + proto + ')', o + 9, 1);
+  F('Header checksum', hex16(u16(d, o + 10)), o + 10, 2);
+  F('Source', r.ipS, o + 12, 4); F('Destination', r.ipD, o + 16, 4);
+  const frag = fl & 0x1fff;
+  if (frag) {
+    // Same label the unit's analyser uses for a fragment (it can't see the ports).
+    r.cat = {2: 'IGMP', 47: 'GRE', 50: 'ESP', 89: 'OSPF', 112: 'VRRP'}[proto] || 'IP proto ' + proto; r.p = 'IPv4'; r.frag = 1;
+    r.i = 'Fragment (offset ' + frag * 8 + ') of ' + (IP_PROTOS[proto] || 'protocol ' + proto);
+    return;
+  }
+  const end = Math.min(d.length, total ? o + total : d.length);
+  return dissectL4(d, o + ihl, end, proto, r, layer, F);
+}
+
+function dissectIPv6(d, o, r, layer, F) {
+  chk(d, o + 40);
+  r.ipv = 6;
+  const plen = u16(d, o + 4), nh = d[o + 6];
+  r.ipS = ip6(d, o + 8); r.ipD = ip6(d, o + 24); r.s = r.ipS; r.d = r.ipD;
+  layer('Internet Protocol version 6');
+  F('Traffic class', '0x' + hex2(((d[o] & 15) << 4) | (d[o + 1] >> 4)), o, 2);
+  F('Flow label', '0x' + (((d[o + 1] & 15) << 16) | u16(d, o + 2)).toString(16).padStart(5, '0'), o + 1, 3);
+  F('Payload length', plen, o + 4, 2); F('Next header', (IP_PROTOS[nh] || 'header') + ' (' + nh + ')', o + 6, 1);
+  F('Hop limit', d[o + 7], o + 7, 1); F('Source', r.ipS, o + 8, 16); F('Destination', r.ipD, o + 24, 16);
+  return dissectL4(d, o + 40, Math.min(d.length, o + 40 + plen), nh, r, layer, F);
+}
+
+function dissectL4(d, o, end, proto, r, layer, F) {
+  if ((proto === 6 || proto === 17) && o + 4 <= d.length) {
+    const sp = u16(d, o), dp = u16(d, o + 2), name = proto === 6 ? 'TCP' : 'UDP';
+    r.l4 = name; r.sp = sp; r.dp = dp; r.cat = name;
+    r.svc = svc(name, sp, dp);
+    if (proto === 6) {
+      chk(d, o + 14);
+      r.tcp = 1; r.fl = d[o + 13];
+      const doff = (d[o + 12] >> 4) * 4, fl = r.fl, seq = u32(d, o + 4), ack = u32(d, o + 8);
+      r.p = 'TCP';
+      r.i = sp + ' → ' + dp + ' [' + flagNames(fl).join(', ') + ']';
+      const win = u16(d, o + 14);
+      const plen = Math.max(0, end - o - doff);
+      layer('Transmission Control Protocol');
+      F('Source port', sp, o, 2); F('Destination port', dp, o + 2, 2);
+      F('Sequence number', seq, o + 4, 4); F('Acknowledgment number', ack, o + 8, 4);
+      F('Header length', doff + ' bytes', o + 12, 1); F('Flags', flagNames(fl).join(', ') || 'none', o + 13, 1);
+      F('Window', win, o + 14, 2);
+      if (o + 18 <= d.length) F('Checksum', hex16(u16(d, o + 16)), o + 16, 2);
+      F('Payload', plen + ' bytes', o + doff, plen);
+      r.i += ' Seq=' + seq + (fl & 16 ? ' Ack=' + ack : '') + ' Win=' + win + ' Len=' + plen;
+      if (plen > 0 && o + doff < d.length) appTCP(d, o + doff, Math.min(end, d.length), sp, dp, r, layer, F);
+    } else {
+      r.p = 'UDP';
+      const ulen = u16(d, o + 4);
+      r.i = sp + ' → ' + dp + ' Len=' + Math.max(0, ulen - 8);
+      layer('User Datagram Protocol');
+      F('Source port', sp, o, 2); F('Destination port', dp, o + 2, 2); F('Length', ulen, o + 4, 2);
+      F('Checksum', hex16(u16(d, o + 6)), o + 6, 2);
+      appUDP(d, o + 8, Math.min(end, d.length), sp, dp, r, layer, F);
+    }
+    return;
+  }
+  if (proto === 1) {
+    r.cat = 'ICMP'; r.p = 'ICMP';
+    chk(d, o + 2);
+    const t = d[o], c = d[o + 1];
+    r.icmp = ICMP_TYPES[t] !== undefined ? ICMP_TYPES[t] : 'type ' + t;
+    layer('Internet Control Message Protocol');
+    F('Type', t + ' (' + r.icmp + ')', o, 1); F('Code', c, o + 1, 1);
+    if (t === 0 || t === 8) {
+      F('Identifier', hex16(u16(d, o + 4)), o + 4, 2); F('Sequence', u16(d, o + 6), o + 6, 2);
+      r.i = 'Echo (ping) ' + (t ? 'request' : 'reply') + '  id=' + hex16(u16(d, o + 4)) + ', seq=' + u16(d, o + 6);
+    } else if (t === 3) r.i = 'Destination unreachable (' + (['network', 'host', 'protocol', 'port', 'fragmentation needed', 'source route failed'][c] || 'code ' + c) + (c < 6 ? ' unreachable)' : ')');
+    else if (t === 11) r.i = 'Time-to-live exceeded' + (c ? ' (fragment reassembly)' : ' in transit');
+    else r.i = 'ICMP ' + r.icmp;
+    return;
+  }
+  if (proto === 58) {
+    r.cat = 'ICMPv6'; r.p = 'ICMPv6';
+    chk(d, o + 2);
+    const t = d[o];
+    layer('Internet Control Message Protocol v6');
+    F('Type', t + ' (' + (ICMP6_TYPES[t] || 'type ' + t) + ')', o, 1); F('Code', d[o + 1], o + 1, 1);
+    r.i = ICMP6_TYPES[t] || 'ICMPv6 type ' + t;
+    if ((t === 135 || t === 136) && o + 24 <= d.length) { const tgt = ip6(d, o + 8); F('Target', tgt, o + 8, 16); r.i += (t === 135 ? ' for ' : ' ') + tgt; }
+    return;
+  }
+  const n = IP_PROTOS[proto];
+  r.cat = n || 'IP proto ' + proto; r.p = n || 'IP ' + proto; r.i = n || 'IP protocol ' + proto;
+  if (proto === 2 && o < d.length) r.i = 'IGMP ' + ({0x11: 'membership query', 0x16: 'v2 membership report', 0x17: 'leave group', 0x22: 'v3 membership report'}[d[o]] || 'type 0x' + hex2(d[o]));
+  layer(r.p); F('Payload', Math.max(0, d.length - o) + ' bytes', o, Math.max(0, d.length - o));
+}
+
+function appTCP(d, o, end, sp, dp, r, layer, F) {
+  const head = ascii(d, o, 8);
+  if (/^(GET|POST|HEAD|PUT|DELETE|OPTIONS|PATCH|CONNECT) /.test(head) || head.startsWith('HTTP/1.')) {
+    const line = firstLine(d, o, end, 300);
+    r.p = 'HTTP'; r.i = line;
+    layer('Hypertext Transfer Protocol'); F('First line', line, o, line.length);
+    const text = printable(d, o, Math.min(end - o, 3000)).split('..');
+    for (const h of text.slice(1, 14)) { const k = h.indexOf(': '); if (k > 0 && /^[A-Za-z-]+$/.test(h.slice(0, k))) F(h.slice(0, k), h.slice(k + 2), null, null); }
+    return;
+  }
+  if (d[o] === 22 && d[o + 1] === 3 && o + 6 <= end) {
+    const ht = d[o + 5];
+    const names = {1: 'Client Hello', 2: 'Server Hello', 4: 'New Session Ticket', 11: 'Certificate', 12: 'Server Key Exchange', 14: 'Server Hello Done', 16: 'Client Key Exchange'};
+    r.p = 'TLS';
+    layer('Transport Layer Security');
+    F('Record', 'Handshake, version 3.' + d[o + 2] + ', length ' + u16(d, o + 3), o, 5);
+    F('Handshake type', names[ht] || ht, o + 5, 1);
+    r.i = names[ht] || 'Handshake';
+    if (ht === 1) { const sni = tlsSNI(d, o + 5, end); if (sni) { F('Server name (SNI)', sni, null, null); r.i += ' (SNI=' + sni + ')'; } }
+    return;
+  }
+  if ((d[o] === 23 || d[o] === 21 || d[o] === 20) && d[o + 1] === 3 && d[o + 2] <= 4 && o + 5 <= end) {
+    r.p = 'TLS'; r.i = {23: 'Application data', 21: 'Alert', 20: 'Change cipher spec'}[d[o]];
+    layer('Transport Layer Security'); F('Record', r.i + ', length ' + u16(d, o + 3), o, 5);
+    return;
+  }
+  if ((sp === 53 || dp === 53) && end - o > 14) dissectDNS(d, o + 2, end, r, layer, F, 'DNS');
+}
+function tlsSNI(d, h, end) {
+  try {
+    let p = h + 4 + 2 + 32;
+    p += 1 + d[p];
+    p += 2 + u16(d, p);
+    p += 1 + d[p];
+    const extEnd = Math.min(end, p + 2 + u16(d, p)); p += 2;
+    while (p + 4 <= extEnd) {
+      const t = u16(d, p), n = u16(d, p + 2);
+      if (t === 0 && n > 5) return ascii(d, p + 9, u16(d, p + 7));
+      p += 4 + n;
+    }
+  } catch (_) {}
+  return '';
+}
+
+function appUDP(d, o, end, sp, dp, r, layer, F) {
+  const has = p => sp === p || dp === p;
+  if (has(53) || has(5353) || has(5355)) return dissectDNS(d, o, end, r, layer, F, has(5353) ? 'MDNS' : has(5355) ? 'LLMNR' : 'DNS');
+  if ((has(67) || has(68)) && end - o >= 240) return dissectDHCP(d, o, end, r, layer, F);
+  if (has(123) && end - o >= 48) {
+    r.p = 'NTP';
+    r.i = 'NTP version ' + ((d[o] >> 3) & 7) + ', ' + ['reserved', 'symmetric active', 'symmetric passive', 'client', 'server', 'broadcast', 'control', 'private'][d[o] & 7];
+    layer('Network Time Protocol'); F('Mode', r.i, o, 1); F('Stratum', d[o + 1], o + 1, 1); return;
+  }
+  if (has(1900) && end > o) { r.p = 'SSDP'; r.i = firstLine(d, o, end, 200); layer('Simple Service Discovery Protocol'); F('First line', r.i, o, r.i.length); return; }
+  if (has(443) && end > o) { r.p = 'QUIC'; r.i = d[o] & 0x80 ? 'Long header (handshake)' : 'Protected payload'; layer('QUIC'); F('Header form', d[o] & 0x80 ? 'long' : 'short', o, 1); return; }
+  if (has(161) || has(162)) { r.p = 'SNMP'; r.i = 'SNMP ' + sp + ' → ' + dp; return; }
+  if (has(514) && end > o) { r.p = 'Syslog'; r.i = printable(d, o, Math.min(160, end - o)); layer('Syslog'); F('Message', r.i, o, end - o); return; }
+  if (has(137)) { r.p = 'NBNS'; r.i = 'NetBIOS name service'; return; }
+  if (has(3702)) { r.p = 'WS-Discovery'; r.i = 'WS-Discovery'; return; }
+}
+
+function dnsName(d, p, base) {
+  const parts = []; let jumped = false, next = -1, guard = 0;
+  while (guard++ < 128) {
+    if (p >= d.length) throw new RangeError('dns');
+    const n = d[p];
+    if (n === 0) { p++; break; }
+    if ((n & 0xc0) === 0xc0) { if (!jumped) next = p + 2; p = base + (((n & 0x3f) << 8) | d[p + 1]); jumped = true; continue; }
+    parts.push(ascii(d, p + 1, n)); p += 1 + n;
+  }
+  return [parts.join('.') || '<root>', jumped ? next : p];
+}
+function dissectDNS(d, o, end, r, layer, F, label) {
+  if (end - o < 12) return;
+  const id = u16(d, o), fl = u16(d, o + 2), qd = u16(d, o + 4), an = u16(d, o + 6);
+  const resp = !!(fl & 0x8000), rcode = fl & 15;
+  r.p = label;
+  layer(label === 'DNS' ? 'Domain Name System' : label === 'MDNS' ? 'Multicast DNS' : 'Link-local Multicast Name Resolution');
+  F('Transaction ID', hex16(id), o, 2);
+  F('Flags', (resp ? 'Response' : 'Query') + (rcode ? ', ' + (['', 'format error', 'server failure', 'no such name', 'not implemented', 'refused'][rcode] || 'error ' + rcode) : ''), o + 2, 2);
+  F('Questions / Answers', qd + ' / ' + an, o + 4, 4);
+  let p = o + 12, q = '', qt = '';
+  for (let k = 0; k < qd && k < 20 && p < end; k++) {
+    const [name, np] = dnsName(d, p, o); const t = u16(d, np);
+    if (!k) { q = name; qt = DNS_TYPES[t] || 'type ' + t; }
+    F('Query', name + '  ' + (DNS_TYPES[t] || 'type ' + t), p, np + 4 - p);
+    p = np + 4;
+  }
+  const answers = [];
+  for (let k = 0; k < an && k < 40 && p + 10 <= end; k++) {
+    const [name, np] = dnsName(d, p, o); const t = u16(d, np), rl = u16(d, np + 8), rd = np + 10;
+    let v = rl + ' bytes';
+    if (t === 1 && rl === 4) v = ip4(d, rd); else if (t === 28 && rl === 16) v = ip6(d, rd);
+    else if (t === 5 || t === 12 || t === 2) v = dnsName(d, rd, o)[0];
+    answers.push((DNS_TYPES[t] || 'type ' + t) + ' ' + v);
+    F('Answer', name + '  ' + (DNS_TYPES[t] || t) + '  ' + v + '  (TTL ' + u32(d, np + 4) + ')', p, rd + rl - p);
+    p = rd + rl;
+  }
+  if (!resp && q) r.qname = q.toLowerCase();
+  r.i = (resp ? 'Standard query response ' : 'Standard query ') + hex16(id) + ' ' + qt + ' ' + q +
+    (resp ? (rcode === 3 ? ' No such name' : rcode ? ' error ' + rcode : '') + (answers.length ? '  ' + answers.slice(0, 3).join('  ') : '') : '');
+}
+
+function dissectDHCP(d, o, end, r, layer, F) {
+  if (u32(d, o + 236) !== 0x63825363) return;
+  r.p = 'DHCP';
+  const xid = '0x' + u32(d, o + 4).toString(16).padStart(8, '0');
+  layer('Dynamic Host Configuration Protocol');
+  F('Message', d[o] === 1 ? 'Boot request (1)' : 'Boot reply (2)', o, 1);
+  F('Transaction ID', xid, o + 4, 4);
+  F('Client IP', ip4(d, o + 12), o + 12, 4); F('Your (offered) IP', ip4(d, o + 16), o + 16, 4);
+  F('Server IP', ip4(d, o + 20), o + 20, 4); F('Relay agent IP', ip4(d, o + 24), o + 24, 4);
+  F('Client MAC', mac(d, o + 28), o + 28, 6);
+  let p = o + 240, type = '', host = '', offered = ip4(d, o + 16);
+  const named = {1: 'Subnet mask', 3: 'Router', 6: 'DNS servers', 12: 'Host name', 15: 'Domain name', 43: 'Vendor specific', 50: 'Requested IP', 51: 'Lease time', 54: 'DHCP server', 55: 'Parameter request list', 60: 'Vendor class', 61: 'Client identifier', 66: 'TFTP server', 67: 'Boot file', 81: 'Client FQDN', 82: 'Relay agent information'};
+  while (p + 1 < end && d[p] !== 255) {
+    const t = d[p]; if (t === 0) { p++; continue; }
+    const n = d[p + 1], v0 = p + 2;
+    if (v0 + n > end) break;
+    let v;
+    if (t === 53) { type = DHCP_TYPES[d[v0]] || String(d[v0]); v = type; }
+    else if ((t === 1 || t === 50 || t === 54) && n >= 4) v = ip4(d, v0);
+    else if (t === 3 || t === 6) { const a = []; for (let k = 0; k + 4 <= n; k += 4) a.push(ip4(d, v0 + k)); v = a.join(', '); }
+    else if (t === 51 && n >= 4) v = u32(d, v0) + ' s';
+    else if (t === 12 || t === 15 || t === 60 || t === 66 || t === 67) { v = printable(d, v0, n); if (t === 12) host = v; }
+    else if (t === 55) { const a = []; for (let k = 0; k < n; k++) a.push(d[v0 + k]); v = a.join(', '); }
+    else v = n + ' bytes';
+    F(t === 53 ? 'Message type' : (named[t] || 'Option ' + t), v, p, n + 2);
+    p += 2 + n;
+  }
+  r.i = 'DHCP ' + type + ' - Transaction ID ' + xid + ((type === 'Offer' || type === 'ACK') && offered !== '0.0.0.0' ? ' (' + offered + ')' : '') + (host ? ' (' + host + ')' : '');
+}
+
+// ------------------------------------------------------------------ summary (same counters as the unit's analyser)
+function newCounters() {
+  return {packets: 0, bytes: 0, first: null, last: null, truncated: false, linktype: null, error: null,
+    proto: new Map(), protoBytes: new Map(), ipver: new Map(), talkers: new Map(), convs: new Map(), convPkts: new Map(),
+    services: new Map(), dns: new Map(), icmp: new Map(), vlans: new Map(), macs: new Set(),
+    bcast: 0, mcast: 0, arp_req: 0, tcp_syn: 0, tcp_rst: 0, tcp: 0};
+}
+const inc = (m, k, n) => m.set(k, (m.get(k) || 0) + (n === undefined ? 1 : n));
+function count(S, rec, orig) {
+  S.packets++; S.bytes += orig;
+  if (rec.macS && S.linktype === 1) S.macs.add(rec.macS);
+  if (rec.bc) S.bcast++; else if (rec.mc) S.mcast++;
+  if (rec.vlans) for (const v of rec.vlans) inc(S.vlans, v);
+  if (rec.arpReq) S.arp_req++;
+  const label = rec.bad ? 'malformed' : (rec.cat || 'malformed');
+  inc(S.proto, label); inc(S.protoBytes, label, orig);
+  if (rec.ipv) {
+    inc(S.ipver, 'IPv' + rec.ipv);
+    inc(S.talkers, rec.ipS, orig); if (rec.ipD !== rec.ipS) inc(S.talkers, rec.ipD, orig);
+    const key = rec.ipS < rec.ipD ? rec.ipS + '|' + rec.ipD : rec.ipD + '|' + rec.ipS;
+    inc(S.convs, key, orig); inc(S.convPkts, key);
+  }
+  if (rec.svc) inc(S.services, rec.svc);
+  if (rec.tcp) { S.tcp++; if ((rec.fl & 2) && !(rec.fl & 16)) S.tcp_syn++; if (rec.fl & 4) S.tcp_rst++; }
+  if (rec.qname && rec.p === 'DNS') inc(S.dns, rec.qname);
+  if (rec.icmp) inc(S.icmp, rec.icmp);
+}
+const topN = (m, n) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
+function finish(S) {
+  return {packets: S.packets, bytes: S.bytes, first: S.first, last: S.last, truncated: S.truncated, linktype: S.linktype, error: S.error,
+    proto: topN(S.proto, 25).map(([k, v]) => [k, v, S.protoBytes.get(k)]), ipver: topN(S.ipver, 5), talkers: topN(S.talkers, 25),
+    convs: topN(S.convs, 25).map(([k, v]) => { const [a, b] = k.split('|'); return [a, b, v, S.convPkts.get(k)]; }),
+    services: topN(S.services, 25), dns: topN(S.dns, 50), dns_names: S.dns.size, icmp: topN(S.icmp, 25),
+    vlans: [...S.vlans.entries()].sort((a, b) => a[0] - b[0]), macs: S.macs.size, bcast: S.bcast, mcast: S.mcast,
+    arp_req: S.arp_req, tcp: S.tcp, tcp_syn: S.tcp_syn, tcp_rst: S.tcp_rst};
+}
+
+// ------------------------------------------------------------------ pcap reading
+function pcapHeader(h) {
+  const m = ((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]) >>> 0;
+  const forms = {0xa1b2c3d4: [false, false], 0xd4c3b2a1: [true, false], 0xa1b23c4d: [false, true], 0x4d3cb2a1: [true, true]};
+  if (m === 0x0a0d0d0a) throw new Error('This is a pcapng file. In Wireshark use File → Save As and choose "Wireshark/tcpdump - pcap" to read it here.');
+  if (!forms[m]) throw new Error('This is not a pcap file.');
+  const [le, nano] = forms[m];
+  const dv = new DataView(h.buffer, h.byteOffset, 24);
+  return {le, nano, snap: dv.getUint32(16, le), lt: dv.getUint32(20, le) & 0x0fffffff};
+}
+
+async function parseCapture(entry) {
+  const file = entry.fileObj;
+  if (entry.job) entry.job.cancel = true;
+  const job = {packets: [], progress: 0, count: 0, done: false, error: null, cancel: false, listTruncated: false};
+  entry.job = job;
+  const S = newCounters();
+  try {
+    const head = new Uint8Array(await file.slice(0, 24).arrayBuffer());
+    if (head.length < 24) throw new Error('The file is empty.');
+    const H = pcapHeader(head);
+    job.header = H; S.linktype = H.lt;
+    let pos = 24, carry = new Uint8Array(0), base = 24, lastPaint = 0;
+    while (pos < file.size && !job.cancel) {
+      const chunk = new Uint8Array(await file.slice(pos, Math.min(file.size, pos + CHUNK)).arrayBuffer());
+      if (!chunk.length) break;
+      pos += chunk.length;
+      let data = chunk;
+      if (carry.length) { data = new Uint8Array(carry.length + chunk.length); data.set(carry); data.set(chunk, carry.length); }
+      const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+      let off = 0;
+      while (off + 16 <= data.length) {
+        const incl = dv.getUint32(off + 8, H.le);
+        if (incl > Math.max(H.snap, 262144) * 4) throw new Error('The file looks damaged after packet ' + fmt(S.packets) + '.');
+        if (off + 16 + incl > data.length) break;
+        const ts = dv.getUint32(off, H.le) + dv.getUint32(off + 4, H.le) / (H.nano ? 1e9 : 1e6);
+        const orig = dv.getUint32(off + 12, H.le);
+        const rec = dissect(H.lt, data.subarray(off + 16, off + 16 + incl), false);
+        if (S.first === null) S.first = ts;
+        S.last = ts;
+        count(S, rec, orig);
+        if (job.packets.length < MAX_LIST) {
+          rec.n = S.packets; rec.t = ts; rec.o = base + off + 16; rec.cl = incl; rec.ol = orig;
+          delete rec.layers;
+          job.packets.push(rec);
+        } else job.listTruncated = true;
+        off += 16 + incl;
+      }
+      carry = data.slice(off); base += off;
+      job.progress = pos / file.size; job.count = S.packets;
+      if (performance.now() - lastPaint > 150) {
+        lastPaint = performance.now();
+        if (selected === entry) paintProgress(entry);
+        await new Promise(res => setTimeout(res, 0));
+      }
+    }
+    if (carry.length) S.truncated = true;
+  } catch (e) { job.error = e.message || String(e); }
+  if (job.cancel) return;
+  job.summary = finish(S);
+  job.done = true;
+  entry.localSummary = job.summary.packets || !entry.summary ? job.summary : null;
+  renderList();
+  if (selected === entry) render();
+}
+
+// ------------------------------------------------------------------ library
+let embedded = {captures: [], warnings: []};
+try { embedded = JSON.parse($('embedded-captures').textContent); } catch (_) {}
+const entries = [];
+for (const c of embedded.captures || []) {
+  if (!c || typeof c.file !== 'string') continue;
+  entries.push({file: c.file, size: c.size || 0, mtime: c.mtime || 0, iface: c.iface || '', filter: c.filter || '',
+    device: c.device || null, analysed_at: c.analysed_at || '', summary: c.summary || null, onDrive: true});
+}
+let selected = entries[0] || null, tab = 'summary', filterText = '', view = [], selRow = -1;
+
+function openFiles(list) {
+  let first = null;
+  for (const f of list) {
+    let e = entries.find(x => x.file === f.name && x.size === f.size);
+    if (!e) { e = {file: f.name, size: f.size, mtime: Math.floor(f.lastModified / 1000), summary: null, iface: '', filter: ''}; entries.unshift(e); }
+    e.fileObj = f;
+    first = first || e;
+    parseCapture(e);
+  }
+  if (first) { selected = first; filterText = ''; selRow = -1; renderList(); render(); }
+}
+
+function renderList() {
+  const box = $('cap-list'); box.textContent = '';
+  const q = $('search').value.trim().toLowerCase();
+  if (!entries.length) box.append(el('p', 'No captures on this drive yet. Record one on PiNetMon with Discover → Capture, or open a .pcap.', 'hint'));
+  for (const e of entries) {
+    if (q && ![e.file, e.iface, e.filter, e.device && e.device.name].join(' ').toLowerCase().includes(q)) continue;
+    const b = el('button', null, 'cap-row' + (e === selected ? ' selected' : ''), {type: 'button'});
+    b.append(el('strong', e.file));
+    const s = e.localSummary || e.summary;
+    b.append(el('small', [e.mtime ? when(e.mtime) : '', human(e.size || 0), s ? fmt(s.packets) + ' packets' : ''].filter(Boolean).join(' · ')));
+    const tags = el('small');
+    if (e.iface) tags.append(el('span', e.iface, 'tag'));
+    if (e.summary) tags.append(el('span', 'summarised', 'tag ok'));
+    if (e.fileObj) tags.append(el('span', e.job && !e.job.done ? 'reading…' : 'opened', 'tag open'));
+    if (tags.childNodes.length) b.append(tags);
+    b.onclick = () => { if (selected !== e) { filterText = ''; selRow = -1; } selected = e; renderList(); render(); };
+    box.append(b);
+  }
+}
+
+// ------------------------------------------------------------------ main view
+function render() {
+  const main = $('detail'); main.textContent = '';
+  if (!selected) { main.append(el('div', 'Open a .pcap file, or record one on PiNetMon with Discover → Capture.', 'empty')); return; }
+  const e = selected;
+  main.append(el('h1', e.file));
+  const bits = [];
+  if (e.onDrive) {
+    if (e.iface) bits.push('Interface ' + e.iface);
+    bits.push(e.filter ? 'Filter: ' + e.filter : 'No capture filter');
+    if (e.device && e.device.name) bits.push('Recorded by ' + e.device.name);
+  }
+  bits.push(human(e.size || 0));
+  if (e.mtime) bits.push(when(e.mtime));
+  main.append(el('p', bits.join(' · '), 'sub'));
+  const tabs = el('div', null, 'tabs no-print', {role: 'tablist'});
+  for (const [k, label] of [['summary', 'Summary'], ['packets', 'Packets']]) {
+    const b = el('button', label, null, {type: 'button', role: 'tab', 'aria-selected': String(tab === k)});
+    b.onclick = () => { tab = k; render(); };
+    tabs.append(b);
+  }
+  main.append(tabs);
+  const panel = el('div', null, 'panel'); panel.id = 'panel';
+  main.append(panel);
+  if (e.job && !e.job.done) { paintProgress(e); return; }
+  if (e.job && e.job.error) panel.append(el('div', e.job.error, 'notice bad'));
+  if (tab === 'summary') renderSummary(panel, e); else renderPackets(panel, e);
+}
+
+function paintProgress(e) {
+  const panel = $('panel'); if (!panel || selected !== e || !e.job) return;
+  panel.textContent = '';
+  panel.append(el('p', 'Reading ' + e.file + '…  ' + fmt(e.job.count) + ' packets'));
+  const bar = el('div', null, 'progress'); const fill = el('div'); fill.style.width = (100 * e.job.progress).toFixed(1) + '%'; bar.append(fill); panel.append(bar);
+  const stop = el('button', 'Stop reading', null, {type: 'button'});
+  stop.onclick = () => { e.job.cancel = true; e.job = null; e.fileObj = null; renderList(); render(); };
+  panel.append(stop);
+}
+
+function openButton(e, label, primary) {
+  const lab = el('label', label, 'file-button' + (primary ? ' primary' : ''));
+  const inp = el('input', null, null, {type: 'file', accept: '.pcap,.cap,.dmp'});
+  inp.onchange = () => { if (inp.files.length) openFiles(inp.files); };
+  lab.append(inp);
+  return lab;
+}
+function openPrompt(panel, e, why) {
+  const box = el('div', null, 'notice');
+  const p = el('p', why); p.style.margin = '0 0 10px'; box.append(p);
+  box.append(openButton(e, 'Open ' + e.file + '…', true));
+  if (e.onDrive) box.append(el('p', 'It is in the netmon-captures folder beside this page.', 'hint'));
+  panel.append(box);
+}
+
+function jump(filter) { filterText = filter; tab = 'packets'; selRow = -1; render(); }
+
+function table(head, rows, onRow) {
+  const t = el('table'), hr = el('tr');
+  head.forEach(h => hr.append(el('th', h[0], h[1] ? 'num' : null)));
+  const th = el('thead'); th.append(hr); t.append(th);
+  const tb = el('tbody');
+  for (const r of rows) {
+    const row = el('tr');
+    r.cells.forEach((c, i) => {
+      const cls = [head[i][1] ? 'num' : '', head[i][2] ? 'mono' : ''].join(' ').trim() || null;
+      if (c instanceof Node) { const td = el('td', null, cls); td.append(c); row.append(td); }
+      else row.append(el('td', c, cls));
+    });
+    if (onRow && r.filter) { row.className = 'link'; row.title = 'Show these packets'; row.onclick = () => onRow(r.filter); }
+    tb.append(row);
+  }
+  t.append(tb);
+  return t;
+}
+function barCell(frac) { const b = el('div', null, 'bar'); b.style.width = Math.max(0.5, 100 * frac).toFixed(1) + '%'; return b; }
+
+const PROTO_FILTER = {TCP: 'tcp', UDP: 'udp', ICMP: 'icmp', ICMPv6: 'icmpv6', ARP: 'arp', LLDP: 'lldp', CDP: 'cdp', STP: 'stp', '802.1X': 'eapol', LACP: 'lacp', IGMP: 'igmp', DTP: 'dtp', VTP: 'vtp', malformed: 'malformed'};
+function renderSummary(panel, e) {
+  const s = e.localSummary || e.summary;
+  if (!s) {
+    if (!e.fileObj) openPrompt(panel, e, 'This capture hasn\'t been summarised on the unit yet. Open the file here to analyse it in your browser (or open it on PiNetMon under Capture → Files).');
+    return;
+  }
+  if (s.error) { panel.append(el('div', s.error, 'notice bad')); return; }
+  const live = !!(e.job && e.job.done && !e.job.error);
+  if (!live && !e.fileObj) {
+    const n = el('div', null, 'notice no-print');
+    n.append(el('span', 'Summary from PiNetMon. Open the capture file to browse and filter individual packets.  '));
+    n.append(openButton(e, 'Open ' + e.file));
+    panel.append(n);
+  }
+  const dur = s.first !== null && s.last !== null ? s.last - s.first : 0;
+  const total = Math.max(1, s.packets);
+  const m = el('div', null, 'metrics');
+  for (const [v, l] of [[fmt(s.packets), 'packets'], [human(s.bytes), 'captured'],
+    [dur.toFixed(1) + ' s', s.first ? 'from ' + new Date(s.first * 1000).toLocaleString() : 'duration'],
+    [(dur > 0 ? s.bytes * 8 / dur / 1e6 : 0).toFixed(2) + ' Mbps', 'average · ' + (dur > 0 ? Math.round(s.packets / dur) : 0) + ' pkt/s']]) {
+    const c = el('div', null, 'metric'); c.append(el('b', v), el('span', l)); m.append(c);
+  }
+  panel.append(m);
+  if (s.truncated) panel.append(el('div', live ? 'The last packet in the file is incomplete (the capture was cut off).' : 'The summary covers the first ' + fmt(s.packets) + ' packets.', 'notice'));
+  if (e.job && e.job.listTruncated) panel.append(el('div', 'The packet list holds the first ' + fmt(MAX_LIST) + ' packets; the summary counts them all.', 'notice'));
+  const warn = [];
+  if (s.packets > 500 && s.bcast / total > 0.2) warn.push(pct(s.bcast, total).toFixed(0) + '% broadcast traffic: check for a loop or broadcast storm');
+  if (s.tcp > 50 && s.tcp_rst / s.tcp > 0.05) warn.push(s.tcp_rst + ' TCP resets (' + pct(s.tcp_rst, s.tcp).toFixed(0) + '% of TCP): refused or blocked connections');
+  if (s.tcp_syn > 200 && s.tcp_syn > s.tcp * 0.5) warn.push(s.tcp_syn + ' connection attempts: scanning or a failing service?');
+  const mal = (s.proto.find(p => p[0] === 'malformed') || [])[1];
+  if (mal) warn.push(mal + ' malformed/truncated frames');
+  if (warn.length) { const w = el('div', null, 'warnings'); warn.forEach(x => w.append(el('p', '⚠ ' + x))); panel.append(w); }
+
+  const go = live ? jump : null;
+  const g = el('div', null, 'grid2');
+  const sec = (title, node) => { const d = el('div'); d.append(el('h2', title), node); g.append(d); };
+  sec('Protocols', table([['Protocol'], ['Share'], ['Packets', 1], ['Bytes', 1]],
+    s.proto.map(([k, n, b]) => ({cells: [k, barCell(n / total), fmt(n) + ' (' + pct(n, total).toFixed(1) + '%)', human(b || 0)], filter: PROTO_FILTER[k] || ''})), go));
+  sec('Layer 2', table([['Measure'], ['Value', 1]], [
+    ['Unique MACs', s.linktype === 1 ? fmt(s.macs) : 'n/a'],
+    ['Broadcast', fmt(s.bcast) + ' (' + pct(s.bcast, total).toFixed(1) + '%)', 'broadcast'],
+    ['Multicast', fmt(s.mcast) + ' (' + pct(s.mcast, total).toFixed(1) + '%)', 'multicast'],
+    ['ARP requests', fmt(s.arp_req), 'arp'],
+    ['TCP SYN / RST', fmt(s.tcp_syn) + ' / ' + fmt(s.tcp_rst), 'syn or rst'],
+    ['IP versions', s.ipver.map(([k, v]) => k + ' ' + fmt(v)).join(' · ') || 'none'],
+    ['VLAN tags', s.vlans.length ? s.vlans.map(([v, n]) => v + ' (' + fmt(n) + ')').join(', ') : 'none (untagged / access port)', s.vlans.length ? 'vlan' : '']
+  ].map(([k, v, f]) => ({cells: [k, v], filter: f})), go));
+  if (s.talkers.length) sec('Top talkers (bytes sent + received)', table([['Address', 0, 1], ['Bytes', 1], ['Share'], ['%', 1]],
+    s.talkers.map(([ip, b]) => ({cells: [ip, human(b), barCell(b / Math.max(1, s.bytes)), pct(b, s.bytes).toFixed(1)], filter: 'host ' + ip})), go));
+  if (s.convs.length) sec('Top conversations', table([['Between', 0, 1], ['Packets', 1], ['Bytes', 1]],
+    s.convs.map(([a, b, byts, p]) => ({cells: [a + ' ↔ ' + b, fmt(p), human(byts)], filter: 'host ' + a + ' host ' + b})), go));
+  if (s.services.length) sec('Services (packets)', table([['Service'], ['Packets', 1]],
+    s.services.map(([k, n]) => ({cells: [k, fmt(n)], filter: /high ports$/.test(k) ? '' : /^(tcp|udp)\//.test(k) ? k.split('/')[0] + ' port ' + k.split('/')[1] : 'svc ' + k})), go));
+  if (s.dns.length) sec('DNS names queried (' + fmt(s.dns_names || s.dns.length) + ')', table([['Name', 0, 1], ['Queries', 1]],
+    s.dns.map(([q, n]) => ({cells: [q, fmt(n)], filter: 'dns ' + q})), go));
+  if (s.icmp.length) sec('ICMP', table([['Type'], ['Packets', 1]],
+    s.icmp.map(([k, n]) => ({cells: [k, fmt(n)], filter: 'icmptype ' + k.replace(/ /g, '-')})), go));
+  panel.append(g);
+  if (live) panel.append(el('p', 'Tip: click a row to list those packets.', 'hint no-print'));
+  else if (e.analysed_at) panel.append(el('p', 'Summarised on the unit ' + new Date(e.analysed_at).toLocaleString() + '.', 'hint'));
+}
+
+// ------------------------------------------------------------------ filter
+const KEYWORDS = {
+  tcp: r => r.l4 === 'TCP', udp: r => r.l4 === 'UDP', icmp: r => r.cat === 'ICMP', icmpv6: r => r.cat === 'ICMPv6', arp: r => r.cat === 'ARP',
+  ip: r => r.ipv === 4, ipv4: r => r.ipv === 4, ipv6: r => r.ipv === 6, lldp: r => r.cat === 'LLDP', cdp: r => r.cat === 'CDP', stp: r => r.cat === 'STP',
+  dtp: r => r.cat === 'DTP', vtp: r => r.cat === 'VTP', lacp: r => r.cat === 'LACP', eapol: r => r.cat === '802.1X', igmp: r => r.cat === 'IGMP',
+  dns: r => r.p === 'DNS', mdns: r => r.p === 'MDNS', llmnr: r => r.p === 'LLMNR', dhcp: r => r.p === 'DHCP', ntp: r => r.p === 'NTP', ssdp: r => r.p === 'SSDP',
+  http: r => r.p === 'HTTP', tls: r => r.p === 'TLS', quic: r => r.p === 'QUIC',
+  syn: r => !!r.tcp && !!(r.fl & 2) && !(r.fl & 16), rst: r => !!r.tcp && !!(r.fl & 4), fin: r => !!r.tcp && !!(r.fl & 1),
+  broadcast: r => !!r.bc, multicast: r => !!r.mc, vlan: r => !!r.vlans, malformed: r => !!r.bad, fragment: r => !!r.frag,
+};
+function valueTerm(key, arg) {
+  const a = String(arg).replace(/^"|"$/g, ''), low = a.toLowerCase();
+  switch (key) {
+    case 'host': case 'addr': case 'ip.addr': case 'ipv6.addr': return r => r.ipS === a || r.ipD === a || r.macS === low || r.macD === low;
+    case 'src': case 'ip.src': return r => r.ipS === a || r.macS === low;
+    case 'dst': case 'ip.dst': return r => r.ipD === a || r.macD === low;
+    case 'port': case 'tcp.port': case 'udp.port': {
+      const n = Number(a); if (!Number.isInteger(n)) throw new Error('"' + key + '" needs a port number');
+      const l4 = key === 'tcp.port' ? 'TCP' : key === 'udp.port' ? 'UDP' : null;
+      return r => (r.sp === n || r.dp === n) && (!l4 || r.l4 === l4);
+    }
+    case 'vlan': case 'vlan.id': { const n = Number(a); if (!Number.isInteger(n)) throw new Error('"vlan" needs a VLAN number'); return r => !!r.vlans && r.vlans.includes(n); }
+    case 'mac': case 'eth.addr': return r => r.macS === low || r.macD === low;
+    case 'svc': return r => r.svc === a;
+    case 'icmptype': { const t = a.replace(/-/g, ' '); return r => r.icmp === t; }
+    case 'dns': return r => /^(DNS|MDNS|LLMNR)$/.test(r.p) && r.i.toLowerCase().includes(low);
+  }
+  throw new Error('Unknown filter "' + key + '"');
+}
+const TAKES_VALUE = new Set(['host', 'addr', 'src', 'dst', 'port', 'mac', 'svc', 'icmptype']);
+function compileFilter(text) {
+  text = text.trim();
+  if (!text) return null;
+  const groups = text.split(/\s+(?:or|\|\|)\s+/i).map(group => {
+    const toks = group.split(/\s+/).filter(t => t && !/^(and|&&)$/i.test(t));
+    const preds = [];
+    for (let i = 0; i < toks.length; i++) {
+      let tok = toks[i], neg = false;
+      if (/^not$/i.test(tok)) { neg = true; tok = toks[++i]; if (!tok) throw new Error('"not" needs something after it'); }
+      else if (tok.length > 1 && tok[0] === '!') { neg = true; tok = tok.slice(1); }
+      const low = tok.toLowerCase();
+      let p;
+      const eq = tok.match(/^([a-z0-9.]+)==(.+)$/i);
+      if (eq) p = valueTerm(eq[1].toLowerCase(), eq[2]);
+      else if (TAKES_VALUE.has(low) || ((low === 'vlan' || low === 'dns') && toks[i + 1] && !/^(not|!.*)$/i.test(toks[i + 1]) &&
+               !KEYWORDS[toks[i + 1].toLowerCase()] && !TAKES_VALUE.has(toks[i + 1].toLowerCase()) && !/==/.test(toks[i + 1]))) {
+        const v = toks[++i]; if (!v) throw new Error('"' + low + '" needs a value'); p = valueTerm(low, v);
+      }
+      else if (KEYWORDS[low]) p = KEYWORDS[low];
+      else p = r => (r.s + ' ' + r.d + ' ' + r.p + ' ' + r.i).toLowerCase().includes(low);
+      preds.push(neg ? (r => !p(r)) : p);
+    }
+    return r => preds.every(f => f(r));
+  });
+  return r => groups.some(g => g(r));
+}
+
+// ------------------------------------------------------------------ packet list
+function rowClass(r) {
+  if (r.tcp && (r.fl & 4)) return 'c-rst';
+  if (r.tcp && (r.fl & 2) && r.p === 'TCP') return 'c-syn';
+  return {DNS: 'c-dns', MDNS: 'c-dns', LLMNR: 'c-dns', ARP: 'c-arp', ICMP: 'c-icmp', ICMPv6: 'c-icmp', HTTP: 'c-http', TLS: 'c-tls', QUIC: 'c-tls', DHCP: 'c-dhcp',
+    LLDP: 'c-l2', CDP: 'c-l2', STP: 'c-l2', RSTP: 'c-l2', MSTP: 'c-l2', 'PVST+': 'c-l2', LACP: 'c-l2', EAPOL: 'c-l2', TCP: 'c-tcp', UDP: 'c-udp'}[r.p] || '';
+}
+function renderPackets(panel, e) {
+  if (!e.job || !e.job.done) { openPrompt(panel, e, 'To browse individual packets, open the capture file. It is read here in your browser; nothing is uploaded.'); return; }
+  const pk = e.job.packets, t0 = pk.length ? pk[0].t : 0;
+  const bar = el('div', null, 'filterbar no-print');
+  const inp = el('input', null, null, {type: 'search', placeholder: 'Filter, e.g.  dns   host 10.0.0.5   tcp port 443   not arp   syn or rst', 'aria-label': 'Packet filter', spellcheck: 'false'});
+  inp.value = filterText;
+  const info = el('small');
+  const help = el('button', 'Filter help', null, {type: 'button'});
+  const csv = el('button', 'Export CSV', null, {type: 'button'});
+  bar.append(inp, info, help, csv);
+  panel.append(bar);
+  const helpBox = el('div', null, 'helpbox no-print'); helpBox.hidden = true;
+  [['Protocols', 'tcp udp icmp icmpv6 arp dns mdns dhcp ntp http tls quic lldp cdp stp lacp eapol igmp ipv4 ipv6'],
+   ['Flags & layer 2', 'syn rst fin broadcast multicast vlan fragment malformed'],
+   ['Values', 'host 10.0.0.5   src 10.0.0.5   dst 10.0.0.5   port 53   tcp.port==443   vlan 20   mac aa:bb:cc:dd:ee:ff   dns example.com'],
+   ['Combine', 'terms side by side must all match · or (||) between alternatives · not (!) to exclude'],
+   ['Anything else', 'is searched for in the Source, Destination, Protocol and Info columns']].forEach(([k, v]) => {
+    const p = el('div'); p.append(el('b', k + ': '), el('code', v)); helpBox.append(p);
+  });
+  panel.append(helpBox);
+  help.onclick = () => { helpBox.hidden = !helpBox.hidden; };
+  const head = el('div', null, 'pkt-head');
+  ['No.', 'Time', 'Source', 'Destination', 'Protocol', 'Length', 'Info'].forEach(h => head.append(el('span', h)));
+  const scroll = el('div', null, null, {id: 'pkt-scroll', tabindex: '0', 'aria-label': 'Packets'});
+  const spacer = el('div'), rows = el('div'); rows.id = 'pkt-rows';
+  scroll.append(spacer, rows);
+  panel.append(head, scroll);
+  const detail = el('div', null, 'detail'); panel.append(detail);
+
+  function apply() {
+    let f;
+    try { f = compileFilter(inp.value); inp.classList.remove('bad'); }
+    catch (err) { inp.classList.add('bad'); info.textContent = err.message; return; }
+    filterText = inp.value;
+    view = f ? pk.filter(f) : pk;
+    info.textContent = (f ? fmt(view.length) + ' of ' : '') + fmt(pk.length) + ' packets' + (e.job.listTruncated ? ' (list limit reached)' : '');
+    spacer.style.height = (view.length * RH) + 'px';
+    if (selRow >= view.length) selRow = -1;
+    paint();
+    if (!view.length) { detail.textContent = ''; detail.append(el('div', pk.length ? 'No packets match this filter.' : 'This capture has no packets.', 'empty')); }
+  }
+  function paint() {
+    const first = Math.max(0, Math.floor(scroll.scrollTop / RH) - 10);
+    const last = Math.min(view.length, first + Math.ceil((scroll.clientHeight || 400) / RH) + 20);
+    rows.style.top = (first * RH) + 'px';
+    rows.textContent = '';
+    for (let i = first; i < last; i++) {
+      const r = view[i];
+      const row = el('div', null, 'pkt-row ' + rowClass(r) + (i === selRow ? ' sel' : ''));
+      row.append(el('span', r.n), el('span', (r.t - t0).toFixed(6)), el('span', r.s), el('span', r.d), el('span', r.p), el('span', r.ol), el('span', r.i));
+      row.title = r.i;
+      row.onclick = () => { select(i); scroll.focus({preventScroll: true}); };
+      rows.append(row);
+    }
+  }
+  function select(i) {
+    if (i < 0 || i >= view.length) return;
+    selRow = i;
+    const y = i * RH;
+    if (y < scroll.scrollTop) scroll.scrollTop = y;
+    else if (y + RH > scroll.scrollTop + scroll.clientHeight) scroll.scrollTop = y + RH - scroll.clientHeight;
+    paint();
+    showDetail(e, view[i], detail, t0);
+  }
+  scroll.onscroll = paint;
+  scroll.onkeydown = ev => {
+    const page = Math.max(1, Math.floor(scroll.clientHeight / RH) - 1);
+    const k = {ArrowDown: 1, ArrowUp: -1, PageDown: page, PageUp: -page}[ev.key];
+    if (k) { ev.preventDefault(); select(Math.max(0, Math.min(view.length - 1, selRow < 0 ? 0 : selRow + k))); }
+    else if (ev.key === 'Home') { ev.preventDefault(); select(0); }
+    else if (ev.key === 'End') { ev.preventDefault(); select(view.length - 1); }
+  };
+  let timer = null;
+  inp.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { selRow = -1; scroll.scrollTop = 0; detail.textContent = ''; apply(); }, 180); };
+  csv.onclick = () => {
+    const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+    const lines = ['No.,Time,Source,Destination,Protocol,Length,Info'].concat(view.map(r => [r.n, (r.t - t0).toFixed(6), q(r.s), q(r.d), q(r.p), r.ol, q(r.i)].join(',')));
+    const a = el('a');
+    a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], {type: 'text/csv'}));
+    a.download = e.file.replace(/\.(pcap|cap|dmp)$/i, '') + (filterText ? '-filtered' : '') + '.csv';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  apply();
+  if (selRow >= 0 && selRow < view.length) select(selRow);
+  else if (view.length) detail.append(el('p', 'Select a packet to see its decoded layers and bytes. The arrow keys move through the list.', 'hint'));
+}
+
+async function showDetail(e, r, box, t0) {
+  const bytes = new Uint8Array(await e.fileObj.slice(r.o, r.o + r.cl).arrayBuffer());
+  const full = dissect(e.job.header.lt, bytes, true);
+  box.textContent = '';
+  const tree = el('div', null, 'tree'), hex = el('div', null, 'hex');
+  const frame = el('details');
+  frame.append(el('summary', 'Frame ' + r.n + ': ' + r.ol + ' bytes on wire, ' + r.cl + ' captured'));
+  [['Arrival time', new Date(r.t * 1000).toLocaleString() + ' (' + (r.t % 1).toFixed(6).slice(1) + ' s)'], ['Time since first packet', (r.t - t0).toFixed(6) + ' s'],
+   ['Frame length', r.ol + ' bytes'], ['Captured length', r.cl + ' bytes' + (r.cl < r.ol ? ' (cut short by the snap length)' : '')]].forEach(([k, v]) => {
+    const f = el('div', null, 'f'); f.append(el('b', k + ': '), document.createTextNode(v)); frame.append(f);
+  });
+  tree.append(frame);
+  const spans = [];
+  const mark = (o, n, on) => { for (let i = o; i < o + n && i < spans.length; i++) spans[i].classList.toggle('on', on); };
+  for (const L of full.layers) {
+    const det = el('details'); det.open = true;
+    det.append(el('summary', L.name));
+    for (const [label, value, o, n] of L.fields) {
+      const f = el('div', null, 'f');
+      f.append(el('b', label + ': '), document.createTextNode(String(value)));
+      if (o !== null && o !== undefined && n) {
+        f.dataset.o = o;
+        f.onmouseenter = () => mark(o, n, true);
+        f.onmouseleave = () => mark(o, n, false);
+        f.onclick = () => { if (spans[o]) spans[o].scrollIntoView({block: 'nearest'}); };
+      }
+      det.append(f);
+    }
+    tree.append(det);
+  }
+  if (full.bad) tree.append(el('p', 'The packet is truncated or malformed past this point.', 'hint'));
+  const limit = Math.min(bytes.length, 16384);
+  for (let row = 0; row < limit; row += 16) {
+    hex.append(el('span', row.toString(16).padStart(4, '0') + '  ', 'off'));
+    let asc = '';
+    for (let i = row; i < row + 16; i++) {
+      if (i < limit) { const s = el('i', hex2(bytes[i]) + ' '); spans.push(s); hex.append(s); const c = bytes[i]; asc += c >= 32 && c < 127 ? String.fromCharCode(c) : '.'; }
+      else hex.append(document.createTextNode('   '));
+      if (i === row + 7) hex.append(document.createTextNode(' '));
+    }
+    hex.append(document.createTextNode(' ' + asc + '\n'));
+  }
+  if (bytes.length > limit) hex.append(el('span', '… ' + fmt(bytes.length - limit) + ' more bytes', 'off'));
+  box.append(tree, hex);
+}
+
+// ------------------------------------------------------------------ wiring
+$('files').onchange = ev => { if (ev.target.files.length) openFiles(ev.target.files); ev.target.value = ''; };
+$('search').oninput = renderList;
+let dragDepth = 0;
+addEventListener('dragenter', ev => { if (ev.dataTransfer && [...ev.dataTransfer.types].includes('Files')) { dragDepth++; $('drop').hidden = false; } });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('drop').hidden = true; } });
+addEventListener('dragover', ev => ev.preventDefault());
+addEventListener('drop', ev => { ev.preventDefault(); dragDepth = 0; $('drop').hidden = true; if (ev.dataTransfer.files.length) openFiles(ev.dataTransfer.files); });
+if ((embedded.warnings || []).length) message(embedded.warnings.slice(0, 5).join('  ·  '));
+renderList();
+render();
+</script>
+</body>
+</html>

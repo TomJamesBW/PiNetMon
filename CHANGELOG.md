@@ -1,5 +1,19 @@
 # Release history
 
+## 1.2.4 — 2 December 2026
+
+- **Capture Reader.** USB drives with packet captures now get an offline
+  **capturereader.html** at the root, like the AutoTest and heat map readers. Every capture's
+  summary (the same figures as the results screen) is built in, and opening the `.pcap` in
+  the reader adds a Wireshark-style packet list with per-packet decode (Ethernet, VLAN, ARP,
+  IPv4/6, TCP/UDP, ICMP, DNS, DHCP, HTTP, TLS server name, NTP, LLDP, CDP, STP), a hex view,
+  filters such as `host 10.0.0.5` or `tcp port 443`, click-through from the summary and CSV
+  export. Nothing is uploaded.
+- When a capture's results finish analysing, PiNetMon saves `<capture>.pcap.summary.json`
+  beside it and refreshes the reader. The reader is also refreshed whenever a drive holding
+  captures is plugged in. `python3 -m netmon.tools.capreader <drive> --analyse` summarises
+  captures copied on from elsewhere.
+
 ## 1.2.3 — 2 December 2026
 
 - **Update from the touchscreen.** New **Device → Update** tile: checks for a new release,
