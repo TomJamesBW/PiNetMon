@@ -254,6 +254,10 @@ class USBReaderWatcher(threading.Thread):
                     from .tools import heatmap as HM
                     if HM.has_surveys(root):
                         HM.refresh_viewer(root)
+                    # ...and capturereader.html on drives that hold packet captures.
+                    from .tools import capreader as CR
+                    if CR.has_captures(root):
+                        CR.refresh_reader(root)
                 self.seen.add(key)
             except (OSError, ValueError) as error:
                 print("netmon: USB reader update:", error, flush=True)
