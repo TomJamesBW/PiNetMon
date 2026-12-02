@@ -1,5 +1,21 @@
 # Release history
 
+## Unreleased
+
+- **New Cloud tab** (violet), between Tests and Discover, with three tools:
+  - **365 / Teams:** DNS, TCP and TLS to Entra sign-in, Exchange Online, Teams, the 365 portal
+    and Graph, plus SharePoint/OneDrive for your tenant. Names the firewall when TLS is
+    inspected, flags slow paths, and tests Teams media to the transport relay on UDP
+    3478-3481 and TCP 443. Verdicts lead the result cards.
+  - **NAT / STUN:** compares the public address and port seen by several STUN servers from
+    one socket: friendly, symmetric ("Unfriendly" in Meraki terms), changing public address,
+    or UDP blocked. Flags carrier-grade NAT and TCP/UDP leaving by different WANs.
+  - **NTP Check:** gateway, this Pi's servers, an optional server of your own and public NTP,
+    each compared with the consensus; this Pi's clock offset with the Kerberos 5-minute
+    limit; unsynchronised and kiss-o'-death replies.
+- **Wake-on-LAN moves to the Device tab**, now "Connect & configure".
+- In portrait, the five tabs share the top row; Discover shortens to *Scan* if it doesn't fit.
+
 ## 1.2.4 — 2 December 2026
 
 - **Capture Reader.** USB drives with packet captures now get an offline

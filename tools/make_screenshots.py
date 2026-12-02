@@ -311,9 +311,12 @@ def main():
         SHOTS.append((filename, "Boot screen with an optional device name"))
 
     menu=MenuScreen(app);app.push(menu)
-    for i,name in enumerate(('link','tests','discover','device')):
+    # File names predate the Cloud tab, so each tab keeps its own name rather than its position.
+    files = {'Link': '01-menu', 'Tests': '01b-menu-tests', 'Discover': '01c-menu-discover',
+             'Device': '01d-menu-device', 'Cloud': '01e-menu-cloud'}
+    for i, (name, *_rest) in enumerate(menu.pages):
         menu.select_tab(i)
-        snap(app,'01-menu' if i==0 else f'01{chr(97+i)}-menu-{name}',f'Main menu: {name}')
+        snap(app, files[name], f'Main menu: {name.lower()}')
 
     # AutoTest uses retained synthetic results: never starts probes or mounts storage.
     from netmon import reports as REPORTS
@@ -802,6 +805,43 @@ def main():
             ("HTTPS / TLS", "HTTP 200", "Certificate verified; response received", T.GOOD),
             ("Public IP / ISP", "203.0.113.77", "Example Broadband Ltd (AS64500)", T.GOOD)],
             "$ ping -4 -n -I eth0 -c 2 -W 1 -w 3 192.168.10.1\n2 packets transmitted, 2 received\n$ dig -4 -b 192.168.10.37 +short @192.168.10.5 example.com A\n198.51.100.80\nTCP connect to 198.51.100.80:443 via eth0\nHTTPS / TLS: HTTP 200. Certificate verified; response received")]
+    from netmon.screens.diagnostics import M365Screen, NatScreen, NtpScreen
+    cfg.data.update(m365_tenant="contoso", ntp_target="192.168.10.5")
+    examples += [
+        (M365Screen, "51-365-teams", "365 / Teams", [
+            ("Verdict: TLS inspection", "Bypass for Microsoft 365", "Inspected by Example Firewall. Microsoft recommends excluding Optimize/Allow endpoints from SSL inspection.", T.BAD),
+            ("Sign-in (Entra ID)", "16 ms · TLS OK", "login.microsoftonline.com · Microsoft Corporation", T.GOOD),
+            ("Exchange Online", "TLS inspected", "Re-signed by Example Firewall · outlook.office365.com", T.BAD),
+            ("Teams", "19 ms · TLS OK", "teams.microsoft.com · Microsoft Corporation", T.GOOD),
+            ("Microsoft 365 portal", "17 ms · TLS OK", "www.office.com · Microsoft Corporation", T.GOOD),
+            ("Microsoft Graph", "18 ms · TLS OK", "graph.microsoft.com · Microsoft Corporation", T.GOOD),
+            ("SharePoint", "21 ms · TLS OK", "contoso.sharepoint.com · Microsoft Corporation", T.GOOD),
+            ("OneDrive", "22 ms · TLS OK", "contoso-my.sharepoint.com · Microsoft Corporation", T.GOOD),
+            ("Teams UDP 3478", "Reply in 14 ms", "STUN / control", T.GOOD),
+            ("Teams UDP 3479", "Reply in 14 ms", "Audio", T.GOOD),
+            ("Teams UDP 3480", "Reply in 15 ms", "Video", T.GOOD),
+            ("Teams UDP 3481", "Reply in 14 ms", "Screen sharing", T.GOOD),
+            ("Teams relay TCP 443", "15 ms", "Fallback path when UDP is blocked", T.GOOD)],
+            "Interface eth0, source 192.168.10.37/24\n$ dig -4 -b 192.168.10.37 +time=2 +tries=1 +short login.microsoftonline.com A\n198.51.100.21\nTLS to login.microsoftonline.com (198.51.100.21:443)\nSign-in (Entra ID): 16 ms · TLS OK. login.microsoftonline.com · Microsoft Corporation\nTLS to outlook.office365.com (198.51.100.22:443)\nExchange Online: TLS inspected. Re-signed by Example Firewall · outlook.office365.com\nUDP 3478 (STUN / control) to worldaz.tr.teams.microsoft.com (198.51.100.30)\nTeams UDP 3478: Reply in 14 ms. STUN / control"),
+        (NatScreen, "52-nat-stun", "NAT / STUN", [
+            ("NAT behaviour", "Symmetric (unfriendly)", "The public port changes per destination. Meraki AutoVPN reports this as \"Unfriendly\" NAT; Teams and other peer-to-peer media must use relays.", T.BAD),
+            ("Local UDP socket", "192.168.10.37:40512", "eth0", T.GOOD),
+            ("Seen by stun.l.google.com", "203.0.113.77:61001", "21 ms round trip", T.GOOD),
+            ("Seen by stun1.l.google.com", "203.0.113.77:61002", "22 ms round trip", T.GOOD),
+            ("Seen by stun.cloudflare.com", "203.0.113.77:61003", "9 ms round trip", T.GOOD),
+            ("HTTPS (TCP) public IP", "203.0.113.77", "Same as UDP", T.GOOD)],
+            "Interface eth0, source 192.168.10.37/24\nSTUN binding to stun.l.google.com (198.51.100.40:19302) from port 40512\nSeen by stun.l.google.com: 203.0.113.77:61001. 21 ms round trip\nSTUN binding to stun1.l.google.com (198.51.100.41:19302) from port 40512\nSeen by stun1.l.google.com: 203.0.113.77:61002. 22 ms round trip\nNAT behaviour: Symmetric (unfriendly)."),
+        (NtpScreen, "53-ntp-check", "NTP Check", [
+            ("This Pi's clock", "+4.2 ms vs servers", "Agrees with the time servers", T.GOOD),
+            ("Pi time sync", "Synchronised", "systemd/chrony status", T.GOOD),
+            ("Your server: 192.168.10.5", "+94.31 s vs others", "Stratum 3 · ref 192.168.10.1 · delay 1 ms", T.BAD),
+            ("Gateway: 192.168.10.1", "No reply", "No NTP service here (normal for many routers)", T.WARN),
+            ("Public: time.cloudflare.com", "Agrees", "Stratum 3 · ref 10.12.4.3 · delay 9 ms", T.GOOD),
+            ("Public: pool.ntp.org", "Agrees", "Stratum 2 · ref 198.51.100.9 · delay 18 ms", T.GOOD),
+            ("Public: time.windows.com", "Agrees", "Stratum 3 · ref 198.51.100.11 · delay 24 ms", T.GOOD),
+            ("Public: time.google.com", "Agrees", "Stratum 1 · ref GOOG · delay 12 ms", T.GOOD)],
+            "Interface eth0, source 192.168.10.37/24\nNTP query to 192.168.10.5 (192.168.10.5) UDP 123\nNTP query to 192.168.10.1 (192.168.10.1) UDP 123\nNTP query to time.cloudflare.com (198.51.100.50) UDP 123\nYour server: 192.168.10.5: +94.31 s vs others. Stratum 3 · ref 192.168.10.1 · delay 1 ms"),
+    ]
     for cls, name, title, rows, raw in examples:
         screen = cls(app)
         screen.job = SimpleNamespace(running=False, results=[dict(title=t, value=v, detail=d, colour=c)

@@ -66,11 +66,12 @@ Every screen shares the same layout:
 
 ![Main menu](screenshots/01-menu.png)
 
-Eighteen tools are grouped into four fixed pages. Tap **Link** (pastel magenta),
-**Tests** (pastel orange), **Discover** (pastel cyan) or **Device** (pastel green).
-Every tab fits on one screen. Tap a tool tile to open it; Back returns to the same tab.
+Twenty-three tools are grouped into five fixed pages. Tap **Link** (orange), **Tests**
+(green), **Cloud** (violet), **Discover** (blue) or **Device** (brown). Every tab fits on
+one screen. Tap a tool tile to open it; Back returns to the same tab.
 
 ![Tests tab](screenshots/01b-menu-tests.png)
+![Cloud tab](screenshots/01e-menu-cloud.png)
 ![Discover tab](screenshots/01c-menu-discover.png)
 ![Device tab](screenshots/01d-menu-device.png)
 
@@ -310,6 +311,8 @@ its results again. Leaving the Capture screen ejects the drive if PiNetMon mount
 ## 11. Wake-on-LAN
 
 ![Wake-on-LAN](screenshots/16-wake-on-lan.png)
+
+Wake-on-LAN is on the **Device** tab.
 
 - **MAC field:** any format works (`aa:bb:…`, `aa-bb-…`, `aabb.ccdd.eeff`).
 - **Chips:** interface; destination (the subnet broadcast, `255.255.255.255`, or a custom
@@ -587,6 +590,34 @@ ping does not stop later stages. HTTPS verifies certificates and uses the resolv
 Even an HTTP error confirms an HTTPS response, not a healthy application. The results
 shown here are simulated. All three tools support Graphical/RAW, Start/Stop and Back.
 
+
+## 25b. Cloud: 365 / Teams, NAT / STUN and NTP Check
+
+The **Cloud** tab checks services beyond the site's own network. The target field is optional
+in all three. Results here are simulated.
+
+![365 / Teams results](screenshots/51-365-teams.png)
+![365 / Teams RAW evidence](screenshots/51-365-teams-raw.png)
+
+**365 / Teams** tests DNS, TCP and TLS to Entra sign-in, Exchange Online, Teams, the 365
+portal and Graph, plus SharePoint and OneDrive when a tenant name is entered. It names the
+firewall when TLS is inspected, flags paths over 100 ms, and tests Teams media to the transport
+relay on UDP 3478-3481 and TCP 443. Verdicts come first.
+
+![NAT / STUN results](screenshots/52-nat-stun.png)
+![NAT / STUN RAW evidence](screenshots/52-nat-stun-raw.png)
+
+**NAT / STUN** compares the public address and port that several STUN servers see from one
+UDP socket: friendly, symmetric ("Unfriendly" in Meraki terms), a changing public address, or
+UDP blocked. It also compares the UDP and HTTPS public addresses.
+
+![NTP Check results](screenshots/53-ntp-check.png)
+![NTP Check RAW evidence](screenshots/53-ntp-check-raw.png)
+
+**NTP Check** queries the gateway, this Pi's servers, an optional server of your own and
+public NTP, and compares each with the others. Here a domain controller is 94 seconds out.
+This Pi's clock is shown against the consensus; over 5 minutes is red because Kerberos sign-in
+fails beyond that.
 
 ## 26. Cable Test - Pi 4 onboard Ethernet only
 

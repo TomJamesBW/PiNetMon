@@ -19,10 +19,22 @@ class DiagnosticScreen(ResultViews, ToolScreen):
         y = self.make_target_row(self.hdr + self.m)
         self.log = self.add(LogView((self.m, y, self.W - 2 * self.m, self.H - y - self.m)))
         self.log.append(self.intro, T.HEAD)
+        self._blank_label()
+
+    def _blank_label(self):
+        if self.optional_target and not self.target and self.blank_label:
+            self.btn_target.label = self.blank_label
+
+    def set_target(self, value):
+        super().set_target(value)
+        self._blank_label()
+
+    optional_target = False        # blank target allowed (the tool picks sensible defaults)
+    blank_label = ''
 
     def edit_target(self):
         self.keyboard(self.title + ' target', self.target, self.set_target,
-                      allow_empty=self.kind == 'duplicate')
+                      allow_empty=self.kind == 'duplicate' or self.optional_target)
 
     def start(self):
         target = self.target.strip()
@@ -35,6 +47,39 @@ class MtuScreen(DiagnosticScreen):
     cfg_key = 'mtu_target'
     kind = 'mtu'
     intro = 'IPv4 no-fragment probes up to the local MTU. Blocked/lost ICMP is inconclusive. Enter a host or gateway.'
+
+
+class NtpScreen(DiagnosticScreen):
+    title = 'NTP Check'
+    cfg_key = 'ntp_target'
+    kind = 'ntp'
+    optional_target = True
+    blank_label = 'Gateway, this Pi\'s servers & public (tap to add one)'
+    intro = ('Queries the gateway, the time servers this Pi uses and public NTP (Cloudflare, '
+             'pool.ntp.org, time.windows.com, Google) on UDP 123. Each server is compared with '
+             'the others, so a wrong server stands out. Add a server (e.g. a domain controller) to include it.')
+
+
+class NatScreen(DiagnosticScreen):
+    title = 'NAT / STUN'
+    cfg_key = 'nat_target'
+    kind = 'nat'
+    optional_target = True
+    blank_label = 'Google & Cloudflare STUN (tap for your own)'
+    intro = ('Asks several STUN servers which public address and port they see, all from one UDP '
+             'socket. A port that changes per destination means symmetric NAT: Meraki AutoVPN '
+             'calls this "Unfriendly", and Teams direct media must use relays.')
+
+
+class M365Screen(DiagnosticScreen):
+    title = '365 / Teams'
+    cfg_key = 'm365_tenant'
+    kind = 'm365'
+    optional_target = True
+    blank_label = 'Core services (tap to add tenant, e.g. contoso)'
+    intro = ('DNS, TCP and TLS to Entra sign-in, Exchange, Teams, the 365 portal and Graph, plus '
+             'SharePoint/OneDrive for your tenant. Flags TLS inspection and slow paths, then tests '
+             'Teams media to the transport relay on UDP 3478-3481 and TCP 443.')
 
 
 class DuplicateScreen(DiagnosticScreen):

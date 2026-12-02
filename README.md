@@ -33,6 +33,7 @@ show the interface and available modes, rather than evidence of hardware accurac
 - [Menu tabs](#menu-tabs)
 - [AutoTest and portable reports](#autotest-and-portable-reports)
 - [Cable Test](#cable-test)
+- [Cloud tools: 365 / Teams, NAT / STUN, NTP](#cloud-tools)
 - [Graphical and RAW views](#graphical-and-raw-views)
 - [Paged results and full text](#paged-results-and-full-text)
 - [Portrait layout](#portrait-layout)
@@ -79,13 +80,16 @@ service, Python package, `/opt/netmon` installation and `/etc/netmon` configurat
 | Tests | [DNS Lookup](#dns-lookup) | Query record types, compare resolvers and inspect DNS-over-HTTPS evidence. |
 | Tests | [Speed Test](#speed-test) | Internet throughput and LAN iperf3 client/server modes. |
 | Tests | [MTU / Path MTU](#mtu-and-path-mtu) | IPv4 no-fragment probes up to the local interface MTU. |
+| Cloud · violet | [365 / Teams](#365--teams) | Microsoft 365 reachability, TLS inspection detection and Teams media UDP 3478-3481. |
+| Cloud | [NAT / STUN](#nat--stun) | NAT behaviour (friendly or symmetric), UDP egress and TCP/UDP public IP comparison. |
+| Cloud | [NTP Check](#ntp-check) | Gateway, configured and public time servers compared; this Pi's clock offset. |
 | Discover · blue | [Network Scan](#network-scan) | Device discovery, names, vendors and service hints. |
 | Discover | [Port Scan](#port-scan) | TCP services, banners and TLS certificate details. |
 | Discover | [Capture](#packet-capture) | Capture to USB and inspect saved traffic. |
-| Discover | [Wake-on-LAN](#wake-on-lan) | Send magic packets and optionally wait for the host to answer. |
 | Discover | [Wi-Fi](#wi-fi) | Survey, channel analysis, connection management, link statistics and the [Wi-Fi heat map](#wi-fi-heat-map). |
 | Discover | [Bluetooth](#bluetooth) | BLE/classic discovery, beacon decoding, signal history, a distance radar and Find mode. |
-| Device · brown | [Interfaces](#interfaces-and-ip-settings) | Select adapters and configure DHCP or static addressing. |
+| Device · brown | [Wake-on-LAN](#wake-on-lan) | Send magic packets and optionally wait for the host to answer. |
+| Device | [Interfaces](#interfaces-and-ip-settings) | Select adapters and configure DHCP or static addressing. |
 | Device | [Settings](#settings-and-system-info) | Display, calibration, preferences, system information and power. |
 | Device | [Update](#updating) | Check for and install a new PiNetMon release from the touchscreen. |
 
@@ -357,13 +361,15 @@ Every screen shares the same layout:
 
 ## Menu tabs
 
-Eighteen tools are grouped into four fixed pages. Tap **Link** (orange),
-**Tests** (green), **Discover** (blue) or **Device** (brown) in the side rail (top row in
-portrait). The colours follow the T568B pair colours and carry through to each tool's header
-marker and main action button.
+Twenty-three tools are grouped into five fixed pages. Tap **Link** (orange),
+**Tests** (green), **Cloud** (violet), **Discover** (blue) or **Device** (brown) in the side
+rail (top row in portrait, where Discover may be shortened to *Scan*). Link, Tests, Discover
+and Device follow the T568B pair colours; Cloud is violet because Ethernet only has four
+pairs. Each tab's colour carries through to its tools' header marker and main action button.
 Every tab fits on one screen. Tap a tool tile to open it; Back returns to the same tab.
 
 ![Tests tab](docs/screenshots/01b-menu-tests.png)
+![Cloud tab](docs/screenshots/01e-menu-cloud.png)
 ![Discover tab](docs/screenshots/01c-menu-discover.png)
 ![Device tab](docs/screenshots/01d-menu-device.png)
 
@@ -1233,6 +1239,93 @@ other results still stand. A blocked gateway ping does not stop later stages. HT
 Even an HTTP error confirms an HTTPS response, not a healthy application. The results
 shown here are simulated. All three tools support Graphical/RAW, Start/Stop and Back.
 
+## Cloud tools
+
+The **Cloud** tab checks the services a site depends on beyond its own network. All three use
+the same Start/Stop, Cards/Raw and paging as the other diagnostics, send only short UDP/TCP
+probes from the selected interface, and change nothing on the Pi. The target field is
+optional in each: leave it blank for the defaults.
+
+### 365 / Teams
+
+![365 / Teams results](docs/screenshots/51-365-teams.png)
+<details>
+<summary>Show RAW evidence</summary>
+
+![365 / Teams results RAW evidence](docs/screenshots/51-365-teams-raw.png)
+
+</details>
+
+Checks DNS, TCP connect time and TLS to **Entra sign-in** (login.microsoftonline.com),
+**Exchange Online**, **Teams**, the **Microsoft 365 portal** and **Microsoft Graph**. Enter
+your tenant name (`contoso`, `contoso.onmicrosoft.com` or a SharePoint URL all work) to add
+**SharePoint** and **OneDrive**.
+
+- **TLS inspection:** if a certificate isn't trusted, PiNetMon reads who signed it. A firewall
+  that re-signs Microsoft traffic (Fortinet, Palo Alto, Zscaler…) is named on the card, and a
+  verdict recommends bypassing inspection for Microsoft 365, as Microsoft advises. A trusted
+  certificate from a non-Microsoft issuer is flagged the same way.
+- **Latency:** over 100 ms to a service is flagged; that usually means a distant internet
+  breakout, a proxy or a VPN hairpin.
+- **Teams media:** sends STUN and TURN probes to the Teams transport relay
+  (`worldaz.tr.teams.microsoft.com`) on **UDP 3478** (control), **3479** (audio), **3480**
+  (video) and **3481** (screen sharing), then checks **TCP 443** to the relay. Any reply proves
+  the UDP path. No reply on any port means Teams will fall back to TCP, which hurts call
+  quality; allow outbound UDP 3478-3481 to 13.107.64.0/18, 52.112.0.0/14 and 52.122.0.0/15.
+  A single port without a reply is shown amber rather than red, as the relay may simply not
+  answer that probe.
+
+Verdict cards come first; the per-service evidence follows. The screenshots use simulated
+results.
+
+### NAT / STUN
+
+![NAT / STUN results](docs/screenshots/52-nat-stun.png)
+<details>
+<summary>Show RAW evidence</summary>
+
+![NAT / STUN results RAW evidence](docs/screenshots/52-nat-stun-raw.png)
+
+</details>
+
+Sends STUN requests from **one UDP socket** to Google's and Cloudflare's STUN servers (or
+your own `host[:port]`) and compares the public address and port each one sees:
+
+| Result | Meaning |
+|---|---|
+| **Endpoint-independent (friendly)** | Same public address and port for every destination. UDP hole-punching works: Meraki AutoVPN, Teams direct media. |
+| **Symmetric (unfriendly)** | The public port changes per destination. Meraki AutoVPN reports "Unfriendly" NAT and peers must relay. Fix with a 1:1/static NAT or a fixed source-port rule on the upstream device. |
+| **Public address changes** | Different servers saw different public IPs: a load-balanced WAN or a carrier NAT pool. |
+| **No STUN replies** | Outbound UDP is blocked or filtered. |
+| **None** | The interface itself has a public address. |
+
+It also flags **carrier-grade NAT** (a 100.64/10 address on the link) and compares the UDP
+public address with the one seen over **HTTPS**; a difference means TCP and UDP leave by
+different routes or WANs.
+
+### NTP Check
+
+![NTP Check results](docs/screenshots/53-ntp-check.png)
+<details>
+<summary>Show RAW evidence</summary>
+
+![NTP Check results RAW evidence](docs/screenshots/53-ntp-check-raw.png)
+
+</details>
+
+Queries the **gateway**, the servers **this Pi** is configured to use (chrony or
+systemd-timesyncd), any server you enter (a domain controller, say) and public NTP
+(**time.cloudflare.com**, **pool.ntp.org**, **time.windows.com**, **time.google.com**) on
+UDP 123.
+
+- **This Pi's clock** is compared with the consensus of the servers that answered. More than
+  5 minutes out is red, because Kerberos (Active Directory sign-in) fails beyond that.
+- Each server is shown as **Agrees** or by how far it is from the others, with its
+  stratum, reference and network delay. A server that disagrees by over a second is red.
+- **Not synchronised** (stratum 16 or the leap "alarm" flag) and **kiss-o'-death** replies
+  (RATE/DENY) are reported. A gateway that doesn't answer is amber, as many routers don't
+  serve time; if no public server answers, outbound UDP 123 is flagged as blocked.
+
 
 ## Cable Test
 
@@ -1338,6 +1431,9 @@ and local captures, would be lost at reboot unless stored separately. See Raspbe
 | `mtu_target` | `1.1.1.1` | IPv4 MTU destination; accepts a hostname, IPv4 address or `gateway` |
 | `duplicate_target` | Empty | Blank checks the selected interface IPv4; custom targets must be local |
 | `connectivity_target` | `example.com` | Hostname for the staged IPv4 connectivity check |
+| `m365_tenant` | – | Microsoft 365 tenant name for the SharePoint/OneDrive checks |
+| `nat_target` | – | Your own STUN server `host[:port]` (blank = Google and Cloudflare) |
+| `ntp_target` | – | An extra NTP server to check alongside the defaults |
 | `ping_presets` | gateway, 1.1.1.1, 8.8.8.8, google.com | Ping quick buttons |
 | `dns_extra_servers` | 1.1.1.1, 8.8.8.8, 9.9.9.9 | Servers for DNS lookups / compare |
 | `iperf_server`, `iperf_port`, `iperf_duration` | –, 5201, 10 | LAN speed test |

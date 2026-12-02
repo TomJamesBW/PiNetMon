@@ -61,8 +61,8 @@ class UpdateScreenTests(unittest.TestCase):
 
     def test_device_tab_has_update_tile(self):
         menu = self.app.stack[0]
-        menu.select_tab(3)
-        self.assertEqual([t.label for t in menu.tiles], ["Interfaces", "Settings", "Update"])
+        menu.select_tab([t.label for t in menu.tabs].index("Device"))
+        self.assertEqual([t.label for t in menu.tiles], ["Wake-on-LAN", "Interfaces", "Settings", "Update"])
 
     def test_update_available_then_install(self):
         s = self.open("==> Looking\n    Installed: 1.2.3   Package: 1.2.4\n"

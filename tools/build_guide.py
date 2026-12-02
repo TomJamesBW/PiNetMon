@@ -140,15 +140,15 @@ for a,b,h in [
 note('Naming convention','PiNetMon is the product name. Existing screenshots, command names, service names and filesystem paths retain the documented netmon identifiers.',100);end()
 
 # 03
-page('02 / Features','One toolkit. Nineteen tools.','Choose the tool that answers the next diagnostic question.')
-entries=[('Port Info / Cable','Switch, VLANs, PoE, Blink; experimental Pi 4 onboard cable diagnostics.','Link'),('Ping / Traceroute','Reachability, latency, loss and the routed path to a destination.','Tests'),('DNS Lookup','Record queries, resolver comparison, DoH and diagnosis of inconsistent answers.','Tests'),('Speed Test','Internet download/upload plus LAN iperf3 client and server modes.','Tests'),('Network / Port Scan','Host discovery, names and vendors; open TCP ports, banners and TLS certificates.','Discover'),('DHCP Test','Inspect DHCP offers, compare responding servers and optionally test full DORA.','Link'),('Packet Capture','Record to USB, inspect traffic summaries and reopen earlier captures.','Discover'),('Wake-on-LAN','Wake a target by MAC address and optionally wait for a ping response.','Discover'),('Wi-Fi / Bluetooth','Wireless surveys, channels, connection stats and coverage heat maps; device and beacon discovery.','Discover'),('IPv4 diagnostics','MTU limits, duplicate-IP observations and staged connectivity checks.','Link+Tests'),('Interfaces / Settings','Select adapters, set IP addressing, calibrate touch and manage the system.','Device')]
+page('02 / Features','One toolkit. Twenty-three tools.','Choose the tool that answers the next diagnostic question.')
+entries=[('Port Info / Cable','Switch, VLANs, PoE, Blink; experimental Pi 4 onboard cable diagnostics.','Link'),('Ping / Traceroute','Reachability, latency, loss and the routed path to a destination.','Tests'),('DNS Lookup','Record queries, resolver comparison, DoH and diagnosis of inconsistent answers.','Tests'),('Speed Test','Internet download/upload plus LAN iperf3 client and server modes.','Tests'),('Network / Port Scan','Host discovery, names and vendors; open TCP ports, banners and TLS certificates.','Discover'),('DHCP Test','Inspect DHCP offers, compare responding servers and optionally test full DORA.','Link'),('Packet Capture','Record to USB, inspect traffic summaries and reopen earlier captures.','Discover'),('365 / Teams · NAT · NTP','Microsoft 365 and Teams readiness, TLS inspection, NAT type over STUN and time-source checks.','Cloud'),('Wi-Fi / Bluetooth','Wireless surveys, channels, connection stats and coverage heat maps; device and beacon discovery.','Discover'),('IPv4 diagnostics','MTU limits, duplicate-IP observations and staged connectivity checks.','Link+Tests'),('Wake-on-LAN / Settings','Wake a target by MAC; select adapters and IP addressing; calibrate touch and manage the system.','Device')]
 entries.insert(0,('AutoTest / Reports','Saved profiles, adapter-bound checks, Wi-Fi authentication and portable JSON/HTML reports.','Link'))
 y=650
 for a,b,pg in entries:
     c.setStrokeColor(LINE);c.line(42,y-42,553,y-42)
     p(a,42,y,133,10,TEAL,14,'Bold');p(b,185,y,318,9.7,INK,13)
     label(pg,508,y-10,GREY,8);y-=44
-note('Find your way','Use the PDF bookmarks to jump to a workflow. The right column identifies its menu tab. Link, Tests, Discover and Device use pastel magenta, orange, cyan and green.',101);end()
+note('Find your way','Use the PDF bookmarks to jump to a workflow. The right column identifies its menu tab: Link (orange), Tests (green), Cloud (violet), Discover (blue) or Device (brown).',101);end()
 
 # 04
 page('03 / Installation','Prepare the Pi and display','Complete these steps before deploying the application.')
@@ -204,11 +204,14 @@ note('Settings differences','Settings shows a Battery tile instead of Calibrate 
 
 # Current tabbed navigation and common controls.
 gallery('Navigate Link and Tests','Tap a tab for an immediate jump. Back returns to the same tab.',[
-    ('01-menu.png','Link - pastel magenta','AutoTest, Port Info, Cable Test, DHCP Test, Duplicate IP and Connectivity.'),
-    ('01b-menu-tests.png','Tests - pastel orange','Ping, Traceroute, DNS Lookup, Speed Test and MTU / Path MTU.')])
-gallery('Discover and manage the Pi','Every menu tab fits on one screen; no dragging or animation is needed.',[
-    ('01c-menu-discover.png','Discover - pastel cyan','Network Scan, Port Scan, Capture, Wake-on-LAN, Wi-Fi and Bluetooth.'),
-    ('01d-menu-device.png','Device - pastel green','Interfaces selects network adapters. Settings controls display, preferences and power.')])
+    ('01-menu.png','Link - orange','AutoTest, Port Info, Cable Test, DHCP Test, Duplicate IP and Connectivity.'),
+    ('01b-menu-tests.png','Tests - green','Ping, Traceroute, DNS Lookup, Speed Test and MTU / Path MTU.')])
+gallery('Navigate Cloud and Discover','Every menu tab fits on one screen; no dragging or animation is needed.',[
+    ('01e-menu-cloud.png','Cloud - violet','365 / Teams, NAT / STUN and NTP Check: the services a site depends on beyond its own network.'),
+    ('01c-menu-discover.png','Discover - blue','Network Scan, Port Scan, Capture, Wi-Fi and Bluetooth.')])
+gallery('Connect and configure','Device holds the tools that act on a device, and the settings for this Pi.',[
+    ('01d-menu-device.png','Device - brown','Wake-on-LAN wakes a machine by MAC address. Interfaces selects network adapters. Settings controls display, preferences and power. Update installs a new release.'),
+    ('16-wake-on-lan.png','Wake-on-LAN','Moved from Discover to Device. Each tool takes its tab colour, so its header marker and Start button are now brown.')])
 page('04 / How to use','Use the common controls','Compact controls leave more room for results in landscape.')
 module('Enter values and control a test','27-keyboard.png',[
 ('Tap a field.','The on-screen keyboard opens for hosts, addresses, passwords and filters. Use capitals or #+= symbols, then OK to accept.'),
@@ -369,7 +372,7 @@ module('Files and safe USB removal','15b-packet-capture-files.png',[
 ('Know the path.','Files live in netmon-captures/ on the drive, named capture-&lt;date&gt;-&lt;time&gt;-&lt;iface&gt;.pcap.'),
 ('Eject before removal.','Use Eject. Leaving Capture also ejects drives that PiNetMon mounted.')])
 module('Wake-on-LAN','16-wake-on-lan.png',[
-('Enter the target MAC.','Colon, hyphen and dotted formats are accepted. Choose the interface, broadcast destination and UDP 9 or 7.'),
+('Enter the target MAC.','Open Device &gt; Wake-on-LAN. Colon, hyphen and dotted formats are accepted. Choose the interface, broadcast destination and UDP 9 or 7.'),
 ('Optionally verify.','Enter an IP in Then ping to wait for the target to respond and report wake time. Recent targets support one-tap reuse.'),
 ('For another VLAN.','Use its directed broadcast address. The router must allow directed broadcasts; WoL must be enabled on the target.')],y=370)
 note('Recording limits','The default per-file cap is 1 GB (capture_max_mb: 1024); FAT32 caps are limited to 4 GB. Less than 64 MB free prevents starting. Check reported kernel drops after heavy captures, particularly on Pi 3B.',100);end()
@@ -495,6 +498,28 @@ module('Connectivity','37-connectivity.png',[
 ('Interpret HTTP status.','Even HTTP 403 or 503 confirms an HTTPS response; it does not mean the website is healthy. RAW retains commands and errors. Stop or Back cancels remaining checks.')])
 note('Interface and scope','Ping, TCP and HTTPS use the chosen interface. DNS binds its IPv4 source address; routing still applies. Proxy environment settings are ignored. IPv4 only; no captive-portal verdict is inferred.',100);end()
 
+# Cloud tab
+page('04 / How to use','Check Microsoft 365 and Teams','Cloud &gt; 365 / Teams tests the paths Microsoft 365 depends on.')
+module('365 / Teams','51-365-teams.png',[
+('Add your tenant.','Optional: contoso, contoso.onmicrosoft.com or a SharePoint URL adds SharePoint and OneDrive to Entra sign-in, Exchange Online, Teams, the 365 portal and Graph.'),
+('Read the verdicts first.','A firewall that re-signs Microsoft traffic is named, with Microsoft\'s advice to bypass inspection for Optimize/Allow endpoints. Paths over 100 ms are flagged as a distant breakout, proxy or VPN hairpin.'),
+('Teams media.','UDP 3478 (control), 3479 (audio), 3480 (video) and 3481 (sharing) are probed at the Teams transport relay, then TCP 443. No UDP reply on any port means calls will fall back to TCP.')])
+note('Firewall rule','Allow outbound UDP 3478-3481 to 13.107.64.0/18, 52.112.0.0/14 and 52.122.0.0/15, without proxy or SSL inspection. One silent port is shown amber: the relay may not answer that probe.',100);end()
+
+page('04 / How to use','Find out what NAT the site is behind','Cloud &gt; NAT / STUN compares what several STUN servers see.')
+module('NAT / STUN','52-nat-stun.png',[
+('Run it as is.','Google and Cloudflare STUN servers are queried from one UDP socket; enter host[:port] to use your own.'),
+('Friendly or symmetric.','The same public port for every server means endpoint-independent NAT: hole-punching works. A port that changes per server is symmetric NAT, which Meraki AutoVPN reports as Unfriendly; fix it with 1:1 NAT or a fixed source-port rule upstream.'),
+('Other findings.','A public address that changes between servers (load-balanced WAN or carrier NAT pool), UDP blocked, carrier-grade NAT (100.64/10) and TCP and UDP leaving by different WANs are all reported.')])
+note('Scope','STUN shows how the NAT maps outgoing traffic. It does not test inbound port forwards or filtering rules for unsolicited traffic.',100);end()
+
+page('04 / How to use','Check time sources','Cloud &gt; NTP Check compares every time server it can reach.')
+module('NTP Check','53-ntp-check.png',[
+('Add a server.','Optional: a domain controller or internal time source. The gateway, this Pi\'s configured servers and four public servers are always checked on UDP 123.'),
+('Spot the wrong clock.','Each server shows Agrees or how far it is from the others, with stratum, reference and delay. Over a second apart is red. This Pi\'s own clock is compared with the consensus.'),
+('Know the limit.','Over 5 minutes is red because Kerberos (Active Directory sign-in) fails beyond that. Unsynchronised and rate-limited (kiss-o\'-death) replies are reported.')])
+note('Blocked time','A gateway without NTP is amber, as many routers do not serve time. If no public server answers, outbound UDP 123 is blocked and devices need an internal time source.',100);end()
+
 # 22 - switching views
 page('04 / How to use','Choose the view for the question','The Graphical/RAW switch changes presentation, not the running test.')
 module('DNS: inspect the original response','06-dns-raw.png',[
@@ -505,10 +530,10 @@ module('Capture: read individual decoded packets','15-packet-capture-results-raw
 ('Use the charts.','Protocol bars and talker cards help locate the next question to investigate.'),
 ('Read the listing.','RAW decodes up to the first 1,000 saved packets. This is decoded text, not original hex bytes; use the full PCAP in Wireshark for complete packet analysis.'),
 ('Other sections.','Port Info, DHCP and scans show decoded fields/options. Ping keeps command output; Speed keeps engine measurements; Wi-Fi keeps survey data and captured scan/link output.')],y=370)
-note('Available throughout','Port Info, DHCP Test, Network Scan, Port Scan, DNS, Ping, Speed Test, Wi-Fi, live Capture, Capture results, MTU, Duplicate IP and Connectivity have a View switch. Missing data remains unknown.',100);end()
+note('Available throughout','Port Info, DHCP Test, Network Scan, Port Scan, DNS, Ping, Speed Test, Wi-Fi, live Capture, Capture results, MTU, Duplicate IP, Connectivity and the three Cloud tools have a View switch. Missing data remains unknown.',100);end()
 
 page('04 / How to use','Choose the viewing layout','Landscape is the default for new installations; portrait remains supported.')
-for file,x,caption in [('31-portrait-menu.png',42,'Portrait menu - the same four tabs'),('32-portrait-port-info.png',317,'Portrait results - one column')]:
+for file,x,caption in [('31-portrait-menu.png',42,'Portrait menu - the same five tabs'),('32-portrait-port-info.png',317,'Portrait results - one column')]:
     h=shot(file,x,635,214)
     p(caption,x,627-h,214,8.2,GREY,11)
 y=bodyblock('Choose what fits the enclosure','New installs use 480 x 320 landscape, compact controls and two-column result cards. Portrait uses a vertical stack. Both orientations retain every tool, RAW views, paging and full-text popups.',270)

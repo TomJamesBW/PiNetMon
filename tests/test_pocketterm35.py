@@ -161,13 +161,17 @@ class NavigationTests(PocketBase):
         app = self.app()
         menu = MenuScreen(app); app.push(menu)
         self.key(app, 'down')
-        for _ in range(3):
+        for _ in range(4):
             self.key(app, 'down')
-        self.assertIs(app.focus.current().widget, menu.tabs[3])
-        self.key(app, 'a')                        # A presses: Device tab
-        self.assertEqual(menu.tab, 3)
-        self.key(app, 'right')
-        self.assertEqual(app.focus.current().widget.label, 'Update')
+        self.assertIs(app.focus.current().widget, menu.tabs[4])
+        self.key(app, 'a')                        # A presses: Device tab (fifth)
+        self.assertEqual(menu.tab, 4)
+        walk = []
+        for k in ('right', 'right', 'left', 'up', 'right'):
+            self.key(app, k)
+            walk.append(app.focus.current().widget.label)
+        # nearest tile first, then every Device tile is reachable around the 2 x 2 grid
+        self.assertEqual(walk, ['Settings', 'Update', 'Settings', 'Wake-on-LAN', 'Interfaces'])
 
     def test_list_rows_scroll_into_view_and_lr_pages(self):
         from netmon.screens.base import Screen

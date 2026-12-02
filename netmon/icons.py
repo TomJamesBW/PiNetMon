@@ -99,6 +99,24 @@ def tool_icon(s, name, box, colour, width=2):
         line((7, 0), (11, 0))
         line((-9, -3), (-12, 0), (-9, 3))
         line((9, -3), (12, 0), (9, 3))
+    elif name == '365 / Teams':        # four tiles with one lifted: an app launcher
+        rect(-10, -10, 9, 9, r=1)
+        rect(1, -10, 9, 9, r=1)
+        rect(-10, 1, 9, 9, r=1)
+        line((5.5, 2), (5.5, 10))
+        line((1.5, 6), (9.5, 6))
+    elif name == 'NAT / STUN':         # two hosts behind one public address
+        rect(-11, 3, 7, 6, r=1)
+        rect(4, 3, 7, 6, r=1)
+        line((-7.5, 3), (-7.5, 0), (0, -4))
+        line((7.5, 3), (7.5, 0), (0, -4))
+        line((0, -4), (0, -10))
+        dot(0, -4, 2.2)
+        line((-3, -7), (0, -10), (3, -7))
+    elif name == 'NTP Check':          # clock face
+        circle(0, 0, 10)
+        line((0, -6), (0, 0), (5, 3))
+        dot(0, 0, 1.6)
     elif name == 'Network Scan':       # radar sweep
         arc(-8, 8, 8, 0, math.pi / 2)
         arc(-8, 8, 14, 0, math.pi / 2)
