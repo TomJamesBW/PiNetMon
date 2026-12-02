@@ -1,6 +1,6 @@
 # Release history
 
-## Unreleased
+## 1.2.5 — 2 December 2026
 
 - **New Cloud tab** (violet), between Tests and Discover, with three tools:
   - **365 / Teams:** DNS, TCP and TLS to Entra sign-in, Exchange Online, Teams, the 365 portal
