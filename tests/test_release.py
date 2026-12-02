@@ -44,7 +44,7 @@ class ReleaseTests(unittest.TestCase):
             app=self.app(size)
             menu=MenuScreen(app);app.push(menu)
             names=[row[0] for page in menu.pages for row in page[3]]
-            self.assertEqual(len(names),19)
+            self.assertEqual(len(names),20)
             self.assertIn('AutoTest',names)
             self.assertIn('Cable Test',names)
             for tab in range(4):
@@ -102,7 +102,7 @@ class ReleaseTests(unittest.TestCase):
             pygame.image.save(app.display.frame, f"/tmp/pinetmon-blink-{size[0]}.png")
 
     def test_version_and_optional_ookla(self):
-        self.assertEqual(__version__, "1.2.2")
+        self.assertEqual(__version__, "1.2.3")
         app = self.app()
         with patch("netmon.screens.settings.netutil.have", return_value=True), \
              patch("netmon.screens.settings.netutil.sh", return_value=(1, "")), \
@@ -114,7 +114,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertTrue(any("not installed (optional)" in t for t in lines))
         missing = next(t for t in lines if t.startswith("Missing"))
         self.assertNotIn("speedtest", missing)
-        self.assertTrue(any("Version" in t and "1.2.2" in t for t in lines))
+        self.assertTrue(any("Version" in t and "1.2.3" in t for t in lines))
 
 
 if __name__ == "__main__":

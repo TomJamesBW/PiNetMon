@@ -1,5 +1,16 @@
 # Release history
 
+## 1.2.3 — 2 December 2026
+
+- **Update from the touchscreen.** New **Device → Update** tile: checks for a new release,
+  shows the installed and available versions and installs it with a tap (tap twice to
+  confirm), with no SSH needed. The install runs as a separate systemd unit so it survives
+  the app restarting, the screensaver stays off while it runs, and the output is kept in
+  `/var/log/pinetmon-update.log`. When already up to date the button offers Reinstall.
+- **Screensaver back to the bouncing ball.** The RJ45 cable design changed most of the
+  screen every frame, which SPI panels can't redraw fast enough, so it moved in jerks.
+  The ball only changes a small strip of rows per frame and stays smooth.
+
 ## 1.2.2 — 1 December 2026
 
 - **Updates now come from GitHub.** `netmon-update` downloads the release from the `dist/`

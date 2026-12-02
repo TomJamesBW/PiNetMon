@@ -131,6 +131,10 @@ def tool_icon(s, name, box, colour, width=2):
         line((4, -8), (8, -4), (4, 0))
         line((10, 4), (-8, 4))
         line((-4, 0), (-8, 4), (-4, 8))
+    elif name == 'Update':             # download into a tray
+        line((0, -10), (0, 3))
+        line((-5, -2), (0, 3), (5, -2))
+        line((-10, 3), (-10, 9), (10, 9), (10, 3))
     else:                               # Settings gear
         circle(0, 0, 6.5)
         circle(0, 0, 2.2)
