@@ -44,10 +44,11 @@ class ReleaseTests(unittest.TestCase):
             app=self.app(size)
             menu=MenuScreen(app);app.push(menu)
             names=[row[0] for page in menu.pages for row in page[3]]
-            self.assertEqual(len(names),20)
+            self.assertEqual(len(names),23)
             self.assertIn('AutoTest',names)
             self.assertIn('Cable Test',names)
-            for tab in range(4):
+            self.assertEqual([t.label for t in menu.tabs],['Link','Tests','Cloud','Discover','Device'])
+            for tab in range(len(menu.tabs)):
                 x,y=menu.tabs[tab].rect.center
                 self.event(app,'down',x,y);self.event(app,'up',x,y)
                 self.assertEqual(menu.tab,tab)

@@ -9,6 +9,9 @@ from .base import Screen, draw_wire
 
 class MenuTab(Button):
     """Category tab: a side rail in landscape, a top row in portrait."""
+    # Shorter names for when five tabs share a narrow portrait row.
+    SHORT = {'Discover': 'Scan'}
+
     def __init__(self,rect,label,colour,callback):
         super().__init__(rect,label,callback,style='chip',font_size=12,radius=8)
         self.colour=colour
@@ -21,11 +24,15 @@ class MenuTab(Button):
             pygame.draw.rect(s,T.PANEL2 if self.selected else T.PANEL,r,border_radius=P(8))
         weight='bold' if self.selected else 'semibold'
         px=19 if self.rail else 17
-        while px>13 and T.fontpx(px,weight).size(self.label)[0]>r.w-P(16):
+        pad=P(16) if self.rail else P(8)
+        label=self.label
+        if T.fontpx(13,'bold').size(label)[0]>r.w-pad:
+            label=self.SHORT.get(label,label)
+        while px>13 and T.fontpx(px,weight).size(label)[0]>r.w-pad:
             px-=1
         f=T.fontpx(px,weight)
         col=T.FG if self.selected else T.DIM
-        label=ellipsize(f,self.label,r.w-P(16))
+        label=ellipsize(f,label,r.w-pad)
         img=f.render(label,True,col)
         if self.rail:
             s.blit(img,(r.x+P(12),r.y+P(10)))
@@ -88,7 +95,7 @@ class MenuScreen(Screen):
         from .portinfo import PortInfoScreen
         from .cable import CableScreen
         from .dhcp import DhcpScreen
-        from .diagnostics import MtuScreen, DuplicateScreen, ConnectivityScreen
+        from .diagnostics import MtuScreen, DuplicateScreen, ConnectivityScreen, NtpScreen, NatScreen, M365Screen
         from .ping import PingScreen
         from .trace import TraceScreen
         from .dns import DnsScreen
@@ -103,7 +110,7 @@ class MenuScreen(Screen):
         from .settings import SettingsScreen
         from .update import UpdateScreen
         from .autotest import AutoTestScreen
-        link, tests, discover, device = (T.CATEGORIES[k] for k in ('link', 'tests', 'discover', 'device'))
+        link, tests, cloud, discover, device = (T.CATEGORIES[k] for k in ('link', 'tests', 'cloud', 'discover', 'device'))
         self.pages = [
             ('Link', 'Cable & connection', link, [
                 ('AutoTest','Run, diagnose, report','A',AutoTestScreen),
@@ -118,27 +125,32 @@ class MenuScreen(Screen):
                 ('DNS Lookup','Resolve & compare','@',DnsScreen),
                 ('Speed Test','Internet & LAN','↗',SpeedScreen),
                 ('MTU / Path MTU','Find packet size limits','M',MtuScreen)]),
+            ('Cloud', 'Internet services, time & NAT', cloud, [
+                ('365 / Teams','Microsoft 365 readiness','↗',M365Screen),
+                ('NAT / STUN','NAT type & UDP path','⇄',NatScreen),
+                ('NTP Check','Time sources & offset','◷',NtpScreen)]),
             ('Discover', 'Explore & capture', discover, [
                 ('Network Scan','Find nearby devices','N',NetScanScreen),
                 ('Port Scan','Services & certificates',':',PortScanScreen),
                 ('Capture','Record & inspect traffic','≋',CaptureScreen),
-                ('Wake-on-LAN','Wake a sleeping device','W',WolScreen),
                 ('Wi-Fi','Survey & connect','W',WifiScreen),
                 ('Bluetooth','Devices & beacons','B',BluetoothScreen)]),
-            ('Device', 'Make it yours', device, [
+            ('Device', 'Connect & configure', device, [
+                ('Wake-on-LAN','Wake a sleeping device','W',WolScreen),
                 ('Interfaces','Choose a network adapter','⇄',InterfaceScreen),
                 ('Settings','Display, system & power','⚙',SettingsScreen),
                 ('Update','Get the latest PiNetMon','↓',UpdateScreen)])]
         self.tab = 0
         self.tabs = []
         top = P(42)
+        n = len(self.pages)
         if self.portrait:
-            gap, margin = P(4), P(6)
-            width = (self.W - margin*2 - gap*3)//4
-            rects = [(margin+i*(width+gap), top, width, P(44)) for i in range(4)]
+            gap, margin = P(3), P(4)
+            width = (self.W - margin*2 - gap*(n-1))//n
+            rects = [(margin+i*(width+gap), top, width, P(44)) for i in range(n)]
         else:
-            height = (self.H - top - P(22)) // 4
-            rects = [(P(6), top+i*height, P(100), height-P(4)) for i in range(4)]
+            height = (self.H - top - P(22)) // n
+            rects = [(P(6), top+i*height, P(100), height-P(4)) for i in range(n)]
         for i, (name, _, colour, _) in enumerate(self.pages):
             tab = self.add(MenuTab(rects[i], name, colour, lambda n=i:self.select_tab(n)))
             tab.rail = not self.portrait

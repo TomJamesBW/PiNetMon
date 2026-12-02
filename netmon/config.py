@@ -28,6 +28,9 @@ DEFAULTS = {
     "ping_presets": ["gateway", "1.1.1.1", "8.8.8.8", "google.com"],
     "cable_nvp": 69,
     "mtu_target": "1.1.1.1",
+    "ntp_target": "",             # extra NTP server (blank = gateway, this Pi's, public)
+    "nat_target": "",             # own STUN server host[:port] (blank = public)
+    "m365_tenant": "",            # Microsoft 365 tenant name for SharePoint/OneDrive checks
     "duplicate_target": "",
     "connectivity_target": "example.com",
     "trace_target": "1.1.1.1",

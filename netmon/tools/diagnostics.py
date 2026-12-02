@@ -217,8 +217,8 @@ def connectivity(job, iface, target):
     public_ip(job, iface)
 
 
-def public_ip(job, iface):
-    """External address and ISP as seen from the internet (best-effort, informational)."""
+def public_ip_info(job, iface):
+    """Public address and ISP as seen over HTTPS, or None (no result card)."""
     from . import publicip as PIP
     if job.cancel:
         raise Cancelled()
@@ -226,7 +226,13 @@ def public_ip(job, iface):
                             '--connect-timeout', '3', '--max-time', '6', '--silent', '--show-error',
                             '-H', 'Referer: https://speed.cloudflare.com/', '--',
                             f'https://{PIP.META_HOST}{PIP.META_PATH}'], 7)
-    info = PIP.parse_meta(out.strip()) if rc == 0 else None
+    return PIP.parse_meta(out.strip()) if rc == 0 else None
+
+
+def public_ip(job, iface):
+    """External address and ISP as seen from the internet (best-effort, informational)."""
+    from . import publicip as PIP
+    info = public_ip_info(job, iface)
     if info:
         place = PIP.place_text(info)
         if place:
@@ -240,6 +246,8 @@ def public_ip(job, iface):
 def run(job, kind, iface, target):
     job.results = []
     try:
-        {'mtu': mtu, 'duplicate': duplicate, 'connectivity': connectivity}[kind](job, iface, target)
+        from . import cloud
+        {'mtu': mtu, 'duplicate': duplicate, 'connectivity': connectivity,
+         'ntp': cloud.ntp, 'nat': cloud.nat, 'm365': cloud.m365}[kind](job, iface, target)
     except Cancelled:
         result(job, 'Test', 'Stopped', 'Partial results retained')
