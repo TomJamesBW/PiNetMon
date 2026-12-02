@@ -225,7 +225,7 @@ class App:
         from .screens.screensaver import ScreensaverScreen
         from .screens.calibrate import CalibrateScreen
         top = self.stack[-1]
-        if isinstance(top, (ScreensaverScreen, CalibrateScreen)):
+        if isinstance(top, (ScreensaverScreen, CalibrateScreen)) or getattr(top, "keep_awake", False):
             return
         if time.monotonic() - self.last_input >= mins * 60:
             self.push(ScreensaverScreen(self))

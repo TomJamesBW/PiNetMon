@@ -87,6 +87,7 @@ service, Python package, `/opt/netmon` installation and `/etc/netmon` configurat
 | Discover | [Bluetooth](#bluetooth) | BLE/classic discovery, beacon decoding, signal history, a distance radar and Find mode. |
 | Device · brown | [Interfaces](#interfaces-and-ip-settings) | Select adapters and configure DHCP or static addressing. |
 | Device | [Settings](#settings-and-system-info) | Display, calibration, preferences, system information and power. |
+| Device | [Update](#updating) | Check for and install a new PiNetMon release from the touchscreen. |
 
 ## Installation
 
@@ -175,7 +176,15 @@ working interfaces. Normal kernel hotplug detection remains available in either 
 
 ### Updating
 
-Once installed, update over the network with:
+On the unit, open **Device → Update**. It checks GitHub straight away and shows the
+installed and latest versions. If there's a newer release, tap **Install update** (tap again
+within 3 seconds to confirm). The log follows the install, the screensaver stays off, and
+PiNetMon restarts on the new version when it's done; reopening Update shows how the last
+install finished. When the unit is already up to date the button offers **Reinstall**.
+The install runs as its own systemd unit (`pinetmon-update`), so it carries on even though the
+app restarts part way through. Its output is kept in `/var/log/pinetmon-update.log`.
+
+From a shell, update over the network with:
 
 ```bash
 sudo netmon-update
@@ -1024,9 +1033,8 @@ rotated touch axes automatically. If the taps disagree too much, it asks you to 
 
 ![Screensaver](docs/screenshots/30-screensaver.png)
 
-After 5 minutes without a touch (adjustable in Settings), an RJ45 plug trails its cable
-around a dimmed clock, changing cable colour at each wall. The clock shows the interface
-and IP beneath it. **Touch
+After 5 minutes without a touch (adjustable in Settings), a ball bounces around the screen,
+changing colour at each wall. The footer shows the time, interface and IP. **Touch
 anywhere to wake.** That touch is swallowed, so it never presses a button underneath.
 Captures, scans and speed tests keep running in the background.
 

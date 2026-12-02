@@ -167,7 +167,7 @@ class NavigationTests(PocketBase):
         self.key(app, 'a')                        # A presses: Device tab
         self.assertEqual(menu.tab, 3)
         self.key(app, 'right')
-        self.assertEqual(app.focus.current().widget.label, 'Interfaces')
+        self.assertEqual(app.focus.current().widget.label, 'Update')
 
     def test_list_rows_scroll_into_view_and_lr_pages(self):
         from netmon.screens.base import Screen

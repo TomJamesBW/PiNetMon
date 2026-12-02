@@ -101,6 +101,7 @@ class MenuScreen(Screen):
         from .bluetooth import BluetoothScreen
         from .interfaces import InterfaceScreen
         from .settings import SettingsScreen
+        from .update import UpdateScreen
         from .autotest import AutoTestScreen
         link, tests, discover, device = (T.CATEGORIES[k] for k in ('link', 'tests', 'discover', 'device'))
         self.pages = [
@@ -126,7 +127,8 @@ class MenuScreen(Screen):
                 ('Bluetooth','Devices & beacons','B',BluetoothScreen)]),
             ('Device', 'Make it yours', device, [
                 ('Interfaces','Choose a network adapter','⇄',InterfaceScreen),
-                ('Settings','Display, system & power','⚙',SettingsScreen)])]
+                ('Settings','Display, system & power','⚙',SettingsScreen),
+                ('Update','Get the latest PiNetMon','↓',UpdateScreen)])]
         self.tab = 0
         self.tabs = []
         top = P(42)
