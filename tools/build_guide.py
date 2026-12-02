@@ -162,7 +162,7 @@ note('Match the controller','For other display controllers, use the correct vend
 
 # 05
 page('03 / Installation','Install, calibrate and verify','The installer sets up dependencies and automatic startup.')
-y=bodyblock('1. Transfer the supplied project folder','Copy the application folder to the Pi. This example assumes the folder is named <b>netmon</b>; replace <b>&lt;user&gt;</b> and <b>&lt;pi-ip&gt;</b> with your actual login and address.',651)
+y=bodyblock('1. Transfer the supplied project folder','Copy the application folder to the Pi, or install from GitHub (next page). Here the folder is <b>netmon</b>; replace <b>&lt;user&gt;</b> and <b>&lt;pi-ip&gt;</b> with your login and address.',651)
 y=code(['scp -r netmon <user>@<pi-ip>:','ssh <user>@<pi-ip>','cd netmon','sudo ./install.sh --piscreen'],y)
 y=p('If the LCD is already configured, use <b>sudo ./install.sh</b> without the display option.',42,y,511,10.4)-25
 y=bodyblock('2. Let the installer configure the system','Choose Standard or Extended Ethernet support when prompted (see Choose Ethernet driver support). It installs packages, copies the application to <b>/opt/netmon</b> and enables the <b>netmon</b> systemd service. Dependencies include pygame, NumPy, evdev, iperf3, DNS utilities, traceroute, lldpd, ethtool, iw, BlueZ/D-Bus, tcpdump, arping, curl, CA certificates and IEEE vendor data.',y)
@@ -170,6 +170,15 @@ y=bodyblock('3. Calibrate and check first startup','Tap the five calibration cro
 y=bodyblock('Service and configuration reference','Use the commands below to inspect the service and follow its log. Saved configuration is in <b>/etc/netmon/config.json</b> (created on first save). After manual edits, restart the service.',y)
 y=code(['systemctl status netmon','journalctl -u netmon -f','sudo systemctl restart netmon'],y)
 note('Service behaviour','The documented service runs as root for raw network access and system controls. lldpd also advertises the Pi to the switch; Port Info can capture discovery frames itself.',100);end()
+
+# Installing straight from GitHub.
+page('03 / Installation','Install from GitHub','Download the release onto the Pi over SSH: no file copying needed.')
+y=bodyblock('1. Download and check the release','From an SSH session on the Pi. The repository is public, so no GitHub login is needed; curl is included with Raspberry Pi OS Lite. sha256sum confirms the download is intact before anything runs.',651)
+y=code(['cd ~','U=https://raw.githubusercontent.com/TomJamesBW/PiNetMon/main/dist','curl -fsSLO $U/PiNetMon-latest.tar.gz','curl -fsSLO $U/PiNetMon-latest.tar.gz.sha256','sha256sum -c PiNetMon-latest.tar.gz.sha256','tar -xzf PiNetMon-latest.tar.gz','cd PiNetMon-*/','sudo ./install.sh'],y)
+y=bodyblock('2. Add installer options if needed','<b>--piscreen</b> adds the 3.5-inch SPI display overlay; <b>--device pocketterm35</b> builds for the PocketTerm35; <b>--drivers standard</b> or <b>--drivers extended</b> chooses the Ethernet profile without a prompt. Reboot if the installer changed config.txt.',y)
+y=bodyblock('Or follow the development code','Cloning gets the latest code on main rather than the tested release. Install git first on Raspberry Pi OS Lite.',y)
+y=code(['sudo apt-get install -y git','git clone https://github.com/TomJamesBW/PiNetMon.git','cd PiNetMon && sudo ./install.sh'],y)
+note('Afterwards','The unit updates itself from GitHub: run sudo netmon-update or use Device &gt; Update. Calibrate touch and check first startup as described on the previous page.',100);end()
 
 # Updating an existing installation.
 page('03 / Installation','Update PiNetMon','Download the latest version and run the installer from the Pi.')

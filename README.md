@@ -125,6 +125,51 @@ Saved portrait or explicit-angle choices are preserved. Settings → Rotate scre
 the orientation without needing to recalibrate touch (see [Rotate screen](#rotate-screen)). Both orientations support every menu tab.
 The `--piscreen` option retains the panel's native overlay; the app handles orientation.
 
+There are two ways to get PiNetMon onto the Pi: download it **straight from GitHub** over
+SSH, or **copy a project folder** from your computer.
+
+#### Install from GitHub
+
+From an SSH session on the Pi (the repository is public, so no GitHub login is needed):
+
+```bash
+cd ~
+curl -fsSLO https://raw.githubusercontent.com/TomJamesBW/PiNetMon/main/dist/PiNetMon-latest.tar.gz
+curl -fsSLO https://raw.githubusercontent.com/TomJamesBW/PiNetMon/main/dist/PiNetMon-latest.tar.gz.sha256
+sha256sum -c PiNetMon-latest.tar.gz.sha256
+tar -xzf PiNetMon-latest.tar.gz
+cd PiNetMon-*/
+sudo ./install.sh            # or: sudo ./install.sh --piscreen
+```
+
+This is the same tested release package that [`netmon-update`](#updating) installs, and
+`sha256sum -c` confirms the download is intact before anything runs. `curl` is already
+on Raspberry Pi OS Lite.
+
+To follow the latest development code on `main` instead of the release, clone the
+repository (Raspberry Pi OS Lite needs `git` installing first):
+
+```bash
+sudo apt-get install -y git
+git clone https://github.com/TomJamesBW/PiNetMon.git
+cd PiNetMon
+sudo ./install.sh
+```
+
+Installer options, for either method:
+
+| Option | When to use it |
+|---|---|
+| `--piscreen` | The 3.5-inch SPI screen still needs its display overlay adding to `config.txt`. |
+| `--device pocketterm35` | Installing on a [Waveshare PocketTerm35](#waveshare-pocketterm35) (Pi 4B). |
+| `--drivers standard` / `--drivers extended` | Choose the [Ethernet driver profile](#standard-and-extended-ethernet-drivers) without being asked. |
+
+For example: `sudo ./install.sh --device pocketterm35 --drivers standard`. Reboot when the
+installer has changed `config.txt` (screen or PocketTerm35 setup). After that, the unit
+updates itself from GitHub with `sudo netmon-update` or **Device → Update**.
+
+#### Copy a project folder
+
 Copy the complete project folder to the Pi, then run the installer from that folder.
 The example below calls the folder `netmon`; adjust that name and replace `<user>` / `<pi-ip>` with your login and Pi address. The folder name does not change app branding or services.
 
