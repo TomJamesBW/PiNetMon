@@ -12,6 +12,7 @@ labelled PiNetMonUSB, then:
     PiNetMon/surveys/              Wi-Fi surveys (JSON)
     PiNetMon/profiles/             AutoTest profiles to import on the unit
     netmon-captures/               packet captures
+    Share/                         shared over the network by Device → Host SMB
 
 exFAT and FAT32 labels hold at most 11 characters, so "PiNetMon-USB" is written as
 "PiNetMonUSB" (exFAT keeps the case; FAT32 stores "PINETMONUSB").
@@ -32,7 +33,8 @@ LABEL_EXFAT = "PiNetMonUSB"
 LABEL_FAT32 = "PINETMONUSB"
 CREATOR = Path(__file__).resolve().parents[1] / "assets" / "AutoTest-ProfileCreator.html"
 CREATOR_NAME = "AutoTest-ProfileCreator.html"
-DIRECTORIES = (R.REPORT_DIR, HM.SURVEY_DIR, A.PROFILE_DIR, Path(CR.CAPTURE_SUBDIR))
+SHARE_DIR = Path("Share")
+DIRECTORIES = (R.REPORT_DIR, HM.SURVEY_DIR, A.PROFILE_DIR, Path(CR.CAPTURE_SUBDIR), SHARE_DIR)
 PREP_MOUNTS = Path("/run/netmon/usb-prep")
 SYSTEM_MOUNTS = ("/", "/boot", "/boot/firmware", "[SWAP]")
 MBR_LIMIT = 2 * 1024 ** 4           # MBR partitions stop at 2 TiB; larger drives get GPT
@@ -51,6 +53,10 @@ Folders
   PiNetMon/profiles/   AutoTest profiles. Save from the Profile Creator here, then on the
                        unit: AutoTest -> Test profile -> Import from USB.
   netmon-captures/     packet captures (.pcap), written by the unit
+  Share/               your own files. On the unit, Device -> Host SMB shares this
+                       folder over the network (Windows \\\\<unit IP>\\Share,
+                       macOS smb://<unit IP>/Share) until it is turned off or the
+                       unit restarts.
 
 The unit refreshes the readers each time this drive is plugged in.
 """
@@ -178,6 +184,9 @@ def prepare(job, disk):
         current = next((d for d in usb_disks() if d["path"] == disk["path"]), None)
         if not current or current["size"] != disk["size"] or current["model"] != disk["model"]:
             raise OSError("That drive changed or was removed. Choose it again.")
+        from . import smbshare
+        if smbshare.active() and any(p["mountpoint"] == str(smbshare.MOUNT) for p in current["parts"]):
+            raise OSError("This drive is shared by Host SMB. Turn sharing off first.")
         for part in current["parts"]:
             if part["mountpoint"]:
                 _step(job, "Unmount " + part["mountpoint"], ["umount", part["mountpoint"]], 30)

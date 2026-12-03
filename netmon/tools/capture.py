@@ -304,6 +304,9 @@ def _mount_drive(part):
 
 def eject_drive(mountpoint):
     """sync + unmount. Returns (ok, message)."""
+    from . import smbshare
+    if str(mountpoint) == str(smbshare.MOUNT) and smbshare.active():
+        return False, "Shared over SMB: turn off Device > Host SMB first."
     with USB_IO_LOCK:
         paths = [p["path"] for p in usb_partitions() if p.get("mountpoint") == mountpoint]
         result = _eject_drive(mountpoint)

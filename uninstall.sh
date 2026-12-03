@@ -1,6 +1,8 @@
 #!/bin/bash
 set -e
 [ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+systemctl stop pinetmon-smb 2>/dev/null || true
+umount /media/netmon-share 2>/dev/null || true
 systemctl disable --now netmon 2>/dev/null || true
 systemctl disable --now netmon-splash 2>/dev/null || true
 systemctl disable --now netmon-console 2>/dev/null || true
@@ -22,4 +24,5 @@ for cfg in /boot/firmware/config.txt /boot/config.txt; do
     break
   fi
 done
-echo "Packages (lldpd, iperf3, ...) were left installed."
+userdel pinetmon-smb 2>/dev/null || true
+echo "Packages (lldpd, iperf3, samba, ...) were left installed."

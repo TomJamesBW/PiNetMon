@@ -1,5 +1,23 @@
 # Release history
 
+## 1.2.7 — 3 December 2026
+
+- **Device → Host SMB.** Shares the **Share** folder of a USB drive prepared with Make USB
+  ready over SMB, so a laptop can copy files to and from it (Windows `\\<unit IP>\Share`,
+  macOS `smb://<unit IP>/Share`). Set a username and password (8–64 characters, kept in
+  memory only) and choose the minimum protocol: **SMB 2.0 or newer** (default) or
+  **SMB 3.0 or newer** (encrypted when the client supports it). The share stays on until it
+  is turned off on the Device page or the unit restarts or shuts down; turning it off
+  unmounts the drive so it is safe to remove. PiNetMon runs its own smbd with its
+  configuration and password database under /run; guest access is never allowed.
+- **Make USB ready** now also creates the **Share** folder, and its README.txt explains it.
+- **AutoTest results:** a run where every check passed apart from Unknown ones (for example
+  a gateway that ignores ping, or a switch that advertises nothing) is now
+  **Pass (with Unknown)** rather than Unknown, on the unit and in reportreader.html.
+  Older reports read the same way in the reader.
+- Installer adds `samba`, turns off the always-on Samba services (they would hold port 445)
+  and creates the locked `pinetmon-smb` account that share logins map to.
+
 ## 1.2.6 — 3 December 2026
 
 - **AutoTest Profile Creator.** New offline page, **AutoTest-ProfileCreator.html**: build an

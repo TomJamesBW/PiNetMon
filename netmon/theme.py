@@ -47,7 +47,7 @@ SCREEN_CATEGORY = {
     "WolScreen": "device", "WifiScreen": "discover", "BluetoothScreen": "discover", "BtRadarScreen": "discover", "BtFindScreen": "discover",
     "HeatmapSetupScreen": "discover", "SurveyScreen": "discover", "SurveyPointScreen": "discover",
     "NtpScreen": "cloud", "NatScreen": "cloud", "M365Screen": "cloud",
-    "InterfaceScreen": "device", "SettingsScreen": "device", "UpdateScreen": "device", "RotateScreen": "device", "IpConfigScreen": "device", "UsbPrepScreen": "device",
+    "InterfaceScreen": "device", "SettingsScreen": "device", "UpdateScreen": "device", "RotateScreen": "device", "IpConfigScreen": "device", "UsbPrepScreen": "device", "SmbShareScreen": "device",
 }
 
 # --- interface scale --------------------------------------------------------------------

@@ -39,8 +39,8 @@ class UsbPrepScreen(Screen):
         self.log.append("Erases the chosen drive and sets it up for PiNetMon:", T.FG)
         self.log.append(f"{'exFAT' if fs and fs[0] == 'exfat' else 'FAT32'}, labelled "
                         f"{fs[1] if fs else U.LABEL_EXFAT}; report, heat map and capture readers; "
-                        "AutoTest-ProfileCreator.html; PiNetMon/reports, surveys, profiles and "
-                        "netmon-captures folders.", T.DIM)
+                        "AutoTest-ProfileCreator.html; PiNetMon/reports, surveys, profiles, "
+                        "netmon-captures and Share (for Host SMB) folders.", T.DIM)
         if not fs:
             self.log.append("exFAT/FAT32 tools are missing: run the installer again "
                             "(sudo netmon-update --force).", T.BAD)

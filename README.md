@@ -93,6 +93,7 @@ service, Python package, `/opt/netmon` installation and `/etc/netmon` configurat
 | Device | [Settings](#settings-and-system-info) | Display, calibration, preferences, system information and power. |
 | Device | [Update](#updating) | Check for and install a new PiNetMon release from the touchscreen. |
 | Device | [Make USB ready](#make-usb-ready) | Erase a USB drive and set it up with the readers, Profile Creator and folders. |
+| Device | [Host SMB](#host-smb) | Share the USB drive's Share folder with laptops over SMB 2 or SMB 3. |
 
 ## Installation
 
@@ -407,7 +408,7 @@ Every screen shares the same layout:
 
 ## Menu tabs
 
-Twenty-three tools are grouped into five fixed pages. Tap **Link** (orange),
+Twenty-five tools are grouped into five fixed pages. Tap **Link** (orange),
 **Tests** (green), **Cloud** (violet), **Discover** (blue) or **Device** (brown) in the side
 rail (top row in portrait, where Discover may be shortened to *Scan*). Link, Tests, Discover
 and Device follow the T568B pair colours; Cloud is violet because Ethernet only has four
@@ -486,6 +487,13 @@ from being saved to disk. No existing network profile is edited.
 expected values and available evidence. Stop or Back cancels remaining probes; a partial
 report is still saved and explicitly marked **Cancelled**. Unknown/skipped checks cannot
 produce an all-pass result by themselves.
+
+**Overall result:** any Fail makes the run **Fail**; otherwise any Warning makes it **Warning**.
+If everything else passed, Unknown checks (a gateway that ignores ping, a switch that
+advertises nothing) no longer turn the run Unknown: it is **Pass (with Unknown)**, so you can
+see at a glance that nothing failed but something could not be confirmed. Only a run with
+no passing check at all is **Unknown**. The report reader shows reports saved by earlier
+versions the same way.
 After a completed test, **Next outlet** keeps the site/profile/storage and prompts for a
 new outlet, clearing outlet-specific notes.
 
@@ -570,6 +578,8 @@ python3 -m netmon.reports /path/to/mounted/USB
 drop-downs and tick boxes instead of the touchscreen keyboard. [Make USB ready](#make-usb-ready)
 puts it at the root of the drive.
 
+![AutoTest Profile Creator in a browser](docs/screenshots/58-profile-creator.png)
+
 1. Double-click **AutoTest-ProfileCreator.html** on the USB drive. Choose **Start from**
    (Quick, Office, Wi-Fi or empty), name the profile and tick the checks. Sections light up
    when a ticked check uses them; the summary shows what still needs fixing.
@@ -577,6 +587,8 @@ puts it at the root of the drive.
    `PiNetMon/profiles/`. Other browsers download the file; copy it to `PiNetMon/profiles/`.
 3. On the unit: **AutoTest → Test profile → Import from USB…**, then tap the profile. It is
    copied into the on-device library and selected, so the drive can be removed.
+
+![Import a profile from USB](docs/screenshots/54-autotest-import.png)
 
 Each profile has an ID. **Open a profile…** in the creator edits an existing file and keeps
 its ID, so importing it again updates the copy on the unit rather than adding a second one.
@@ -1081,6 +1093,8 @@ Selects the adapter for network tests. Cable Test separately locates the Pi 4 on
 
 ## Make USB ready
 
+![Make USB ready](docs/screenshots/55-make-usb-ready.png)
+
 **Device → Make USB ready** turns any USB drive into a PiNetMon drive. Tap the drive, then
 **Make USB ready** and tap again within four seconds to confirm. **Everything on the drive is
 erased.** The drive the Pi is running from is never listed.
@@ -1101,10 +1115,47 @@ USB root/
   PiNetMon/surveys/              Wi-Fi surveys
   PiNetMon/profiles/             AutoTest profiles to import
   netmon-captures/               packet captures
+  Share/                         shared over the network by Host SMB
 ~~~
 
 When it finishes the drive is unmounted and safe to remove. The readers refresh themselves
-whenever the drive is plugged back in.
+whenever the drive is plugged back in. A drive that Host SMB is sharing cannot be erased.
+
+## Host SMB
+
+**Device → Host SMB** shares the **Share** folder of a drive prepared with
+[Make USB ready](#make-usb-ready), so a laptop can copy files to and from it over the network:
+configs, firmware, photos of a comms cabinet, or captures and reports you have moved there.
+
+| Off: set up | On: sharing |
+|---|---|
+| ![Host SMB setup](docs/screenshots/56-host-smb-setup.png) | ![Host SMB sharing](docs/screenshots/57-host-smb-on.png) |
+
+1. Plug in the drive. Only drives labelled **PiNetMonUSB** are offered; tap the USB field to
+   choose between several. **Rescan** after plugging one in.
+2. Set the **User** (1–32 letters, digits, `.`, `-` or `_`) and **Password** (8–64 characters).
+   The username is remembered; the password is kept in memory only and asked for again
+   after a restart.
+3. Choose the minimum protocol: **SMB 2.0 or newer** (default; works with Windows 8 and
+   later, macOS and Linux) or **SMB 3.0 or newer** (encrypted when the client supports it).
+   SMB1 is never offered.
+4. **Turn on sharing.** The screen lists each address, for example:
+   - Windows: `\\192.168.10.37\Share` in File Explorer
+   - macOS: Finder → Go → Connect to Server → `smb://192.168.10.37/Share`
+
+The share stays on while you use other tools and if the PiNetMon app restarts. It ends when
+you tap **Turn off sharing** or the unit reboots or shuts down. Turning it off stops the
+server, flushes and unmounts the drive (safe to remove) and deletes the runtime password
+database. Eject on other screens is refused while the drive is shared.
+
+**Security.** Anyone on the same network who has the username and password can read and
+change files in Share; nothing outside Share is published and guest access is never allowed.
+PiNetMon runs its own Samba server (`smbd`) as the temporary unit `pinetmon-smb`, with its
+configuration under `/run/netmon/smb` (cleared at boot). Logins map to the locked
+`pinetmon-smb` system account. The installer turns off the always-on Samba services
+(`smbd`, `nmbd`) so they cannot hold port 445; re-enable them yourself only if you do not
+use Host SMB. NetBIOS browsing is off, so connect by address rather than looking for the
+unit under Network.
 
 ## Settings and System info
 
@@ -1517,6 +1568,7 @@ and local captures, would be lost at reboot unless stored separately. See Raspbe
 | autotest_profile, autotest_profiles | quick, [] | Selected profile and editable custom copies |
 | autotest_storage | {"kind":"local"} | Local report library or selected USB partition |
 | usb_report_reader | true | Refresh offline reader on supported USB insertion |
+| `smb_user`, `smb_min_protocol` | Empty, `SMB2_02` | Host SMB username and minimum protocol (`SMB2_02` or `SMB3_00`); the password is never stored |
 | `device_name` | Empty | Optional name beneath PiNetMon on the boot graphic; blank restores the tagline |
 | `interface` | `auto` | `auto` (any wired port with link) or a name: `eth0`, `eth1`, `enx…`, `wlan0` |
 | `wifi_country` | `GB` | Regulatory country applied when enabling the Wi-Fi radio |

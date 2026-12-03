@@ -161,6 +161,26 @@ def import_profile(cfg, profile):
     return replaced
 
 
+def overall(statuses):
+    """Fail or Warning if any check says so; otherwise Pass when anything passed. Unknown
+    checks (ICMP silence, nothing advertised) no longer turn an otherwise passing run Unknown:
+    the report shows "Pass (with Unknown)" instead (see status_label)."""
+    statuses = set(statuses)
+    return next((s for s in ("fail", "warning") if s in statuses), "pass" if "pass" in statuses else "unknown")
+
+
+def status_label(report):
+    """Overall result for display. Older reports saved as Unknown under the previous rule
+    read the same way as new ones."""
+    checks = [c.get("status") for c in report.get("checks", [])]
+    status = report.get("status", "unknown")
+    if status == "unknown" and overall(checks) == "pass":
+        status = "pass"
+    if status == "pass" and "unknown" in checks:
+        return "Pass (with Unknown)"
+    return status.capitalize()
+
+
 def record(job, name, status, value, detail="", expected=None, evidence=""):
     check = dict(name=name, status=status, value=value, detail=detail)
     if expected is not None:
@@ -578,7 +598,5 @@ def run(job, iface, adapter, profile, metadata, wifi_password=None):
         job.report["finished_at"] = R.utc_now()
         job.report["duration_seconds"] = round(time.monotonic()-start, 3)
         if job.report["status"] != "cancelled":
-            statuses = {c["status"] for c in job.report["checks"]}
-            job.report["status"] = next((s for s in ("fail", "warning", "unknown") if s in statuses),
-                                       "pass" if "pass" in statuses else "unknown")
+            job.report["status"] = overall([c["status"] for c in job.report["checks"]])
         job.phase = "Cancelled" if job.cancel else "Complete"

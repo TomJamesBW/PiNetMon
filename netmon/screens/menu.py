@@ -110,6 +110,7 @@ class MenuScreen(Screen):
         from .settings import SettingsScreen
         from .update import UpdateScreen
         from .usbprep import UsbPrepScreen
+        from .smbshare import SmbShareScreen
         from .autotest import AutoTestScreen
         link, tests, cloud, discover, device = (T.CATEGORIES[k] for k in ('link', 'tests', 'cloud', 'discover', 'device'))
         self.pages = [
@@ -141,7 +142,8 @@ class MenuScreen(Screen):
                 ('Interfaces','Choose a network adapter','⇄',InterfaceScreen),
                 ('Settings','Display, system & power','⚙',SettingsScreen),
                 ('Update','Get the latest PiNetMon','↓',UpdateScreen),
-                ('Make USB ready','Set up a USB drive','U',UsbPrepScreen)])]
+                ('Make USB ready','Set up a USB drive','U',UsbPrepScreen),
+                ('Host SMB','Share files over SMB','S',SmbShareScreen)])]
         self.tab = 0
         self.tabs = []
         top = P(42)

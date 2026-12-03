@@ -511,6 +511,9 @@ class AutoTestResultsScreen(ResultViews, Screen):
         source = self.save_job or self.job
         self.next_outlet_button.enabled = not source.running
         message = getattr(source,"phase","Running") if source.running else getattr(source,"save_message","Report unavailable")
+        report = getattr(self.job,"report",None)
+        if not self.job.running and report and report.get("status") != "cancelled" and report.get("checks"):
+            message = "Result: " + A.status_label(report) + " · " + message
         if not source.running and hasattr(self.job,"report"):
             self.app.autotest_last_report = self.job.report
             self.action.label, self.action.style = "Save / copy report", "primary"
@@ -548,7 +551,7 @@ class ReportLibraryScreen(ChoiceScreen):
                 continue
         reports = sorted(library.values(),key=lambda r:r["started_at"],reverse=True)
         choices = [dict(label=r["site"]+" · "+(r["outlet"] or "Unlabelled"),
-                        detail=r["status"].upper()+" · "+r["started_at"],
+                        detail=A.status_label(r)+" · "+r["started_at"],
                         value=r) for r in reports]
         super().__init__(app, "Saved reports", choices, None)
 
