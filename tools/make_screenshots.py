@@ -249,6 +249,12 @@ def heatmap_shots(app):
     import make_heatmap_example as EX
     HMT.load_autosave = lambda path=None: None
     HS.W.wireless_ifaces = lambda: ["wlan0", "wlan1"]
+    HS.W.adapter_identity = lambda iface: dict(
+        iface=iface, mac="00:c0:ca:b3:21:7e", label="USB Wi-Fi", bus="usb", driver="mt7921u",
+        product="MediaTek MT7921AU", std="Wi-Fi 6E", bands="2.4/5/6 GHz", country="GB",
+        channels={"5 GHz": {"enabled": [36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116,
+                                        120, 124, 128, 132, 136, 140, 144, 149, 153, 157, 161, 165],
+                            "disabled": []}})
     cfg.data.update(survey_name="Example office, first floor", survey_grid="4x6",
                     survey_order="snake", survey_samples=3,
                     survey_storage=dict(kind="usb", label="USB-STICK", path="/dev/sda1"))
