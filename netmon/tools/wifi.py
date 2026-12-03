@@ -132,52 +132,138 @@ def adapter_caps(iface):
     return caps
 
 
-def parse_iw_reg(out, phy=None):
-    """Regulatory country from `iw reg get`: the phy's own (self-managed) entry if it has one,
-    else the global one. '00' means no country set (world rules)."""
+def _reg_sections(out):
+    """`iw reg get` -> {"global" | "phy#N": {"country": "GB", "ranges": [[f1, f2], ...]}}."""
     section, found = "global", {}
     for raw in out.splitlines():
         s = raw.strip()
         m = re.match(r"(phy#\d+)", s)
         if s == "global" or m:
             section = m.group(1) if m else "global"
+            if m:
+                found.setdefault(section, {"ranges": []})["self_managed"] = "self-managed" in s
             continue
         m = re.match(r"country (\w\w):", s)
-        if m and section not in found:
-            found[section] = m.group(1)
-    if phy:
-        key = "phy#" + phy[3:] if phy.startswith("phy") else phy
-        if key in found:
-            return found[key]
-    return found.get("global", "")
+        if m and "country" not in found.get(section, {"ranges": []}):
+            found.setdefault(section, {"ranges": []})["country"] = m.group(1)
+            continue
+        m = re.match(r"\(([\d.]+) - ([\d.]+) @", s)
+        if m and section in found:
+            found[section]["ranges"].append([float(m.group(1)), float(m.group(2))])
+    return found
+
+
+def _phy_key(phy):
+    return ("phy#" + phy[3:] if phy.startswith("phy") else phy) if phy else None
+
+
+def _reg_entry(out, phy=None):
+    """The rules that apply: a self-managed phy's own entry, else the global (country) one.
+    A phy entry that is not self-managed (brcmfmac's custom regdomain, shown as country 99)
+    is the radio's own table, not the country setting."""
+    found = _reg_sections(out)
+    own = found.get(_phy_key(phy)) if phy else None
+    if own and own.get("self_managed"):
+        return own
+    return found.get("global", {})
+
+
+def parse_iw_reg(out, phy=None):
+    """Regulatory country from `iw reg get`. '00' means no country set (world rules)."""
+    return _reg_entry(out, phy).get("country", "")
+
+
+def parse_iw_phy_country(out, phy):
+    """The radio's own regdomain when it differs from the country, e.g. '99' on a Pi's
+    onboard Broadcom radio ('' when it has none or it matches)."""
+    own = _reg_sections(out).get(_phy_key(phy)) if phy else None
+    if not own or own.get("self_managed") or own.get("country") == parse_iw_reg(out, phy):
+        return ""
+    return own.get("country", "")
+
+
+def parse_iw_reg_ranges(out, phy=None):
+    """Frequency ranges (MHz) the regulatory country permits, from the same entry."""
+    return _reg_entry(out, phy).get("ranges", [])
+
+
+def _reg_get(iface):
+    if not N.have("iw"):
+        return "", None
+    rc, out = N.sh(["iw", "reg", "get"], 5)
+    return (out, N.readf(f"/sys/class/net/{iface}/phy80211/name")) if rc == 0 else ("", None)
 
 
 def reg_country(iface):
-    if not N.have("iw"):
-        return ""
-    rc, out = N.sh(["iw", "reg", "get"], 5)
-    if rc != 0:
-        return ""
-    return parse_iw_reg(out, N.readf(f"/sys/class/net/{iface}/phy80211/name"))
+    out, phy = _reg_get(iface)
+    return parse_iw_reg(out, phy) if out else ""
+
+
+# Channels access points actually use on 5 GHz: UNII-1 to UNII-3 (36-165). UNII-4 (169-177)
+# is not permitted in most countries and not used by APs yet, so it is never warned about.
+AP_CHANNELS_5 = [36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128,
+                 132, 136, 140, 144, 149, 153, 157, 161, 165]
+
+
+# Radios whose firmware scans fewer channels than their driver lists. The Raspberry Pi
+# onboard Broadcom/Cypress radio (brcmfmac, firmware regdomain 99) lists UNII-3 (149-165)
+# as available, but a targeted scan there returns nothing (Pi 4, country GB, Meraki AP on
+# UNII-3 overhead, December 2026).
+FIRMWARE_GAPS = {"brcmfmac": [149, 153, 157, 161, 165]}
+
+
+def unscannable(channels, ranges=None, band_name="5 GHz"):
+    """AP channels the country permits that the adapter cannot scan (disabled or not offered).
+
+    `channels` is parse_iw_phy's per-band record; `ranges` the country's permitted MHz
+    ranges (None or empty: judge against the AP channel list alone)."""
+    if band_name != "5 GHz" or not channels:
+        return []
+    def permitted(ch):
+        lo, hi = 5000 + 5 * ch - 10, 5000 + 5 * ch + 10
+        return not ranges or any(a <= lo and hi <= b for a, b in ranges)
+    rec = channels.get(band_name) or {}
+    usable = set(rec.get("enabled") or [])
+    return [c for c in AP_CHANNELS_5 if permitted(c) and c not in usable]
 
 
 def adapter_identity(iface):
     """Which radio did the scanning: name, MAC, driver, USB product, country, channels."""
     d = N.iface_details(iface)
     caps = adapter_caps(iface)
-    return {"iface": iface,
-            "mac": N.readf(f"/sys/class/net/{iface}/address").lower(),
-            "label": d.get("label", ""), "bus": d.get("bus", ""),
-            "driver": d.get("driver", ""), "product": d.get("product", ""),
-            "std": caps.get("std", ""), "bands": caps.get("band_text", ""),
-            "country": reg_country(iface),
-            "channels": caps.get("channels", {})}
+    out, phy = _reg_get(iface)
+    ranges = parse_iw_reg_ranges(out, phy) if out else []
+    channels = caps.get("channels", {})
+    ident = {"iface": iface,
+             "mac": N.readf(f"/sys/class/net/{iface}/address").lower(),
+             "label": d.get("label", ""), "bus": d.get("bus", ""),
+             "driver": d.get("driver", ""), "product": d.get("product", ""),
+             "std": caps.get("std", ""), "bands": caps.get("band_text", ""),
+             "country": parse_iw_reg(out, phy) if out else "",
+             "channels": channels}
+    radio_country = parse_iw_phy_country(out, phy) if out else ""
+    if radio_country:
+        ident["radio_country"] = radio_country
+    if channels:
+        gaps = unscannable(channels, ranges)
+        firmware = [c for c in FIRMWARE_GAPS.get(ident["driver"], [])
+                    if c not in gaps and c in unscannable({"5 GHz": {"enabled": []}}, ranges)]
+        ident["unscannable"] = {"5 GHz": sorted(gaps + firmware)}
+        if firmware:
+            ident["unscannable_reason"] = "firmware"
+    return ident
 
 
 def blocked_channels(adapter, band_name="5 GHz"):
-    """Channels the adapter could not scan in a band (from the survey's adapter record)."""
-    ch = ((adapter or {}).get("channels") or {}).get(band_name) or {}
-    return sorted(ch.get("disabled") or [])
+    """AP channels the scanning adapter could not hear (from the survey's adapter record).
+
+    Surveys from 1.2.8 have no `unscannable` list: use their disabled channels, limited to
+    the channels APs use."""
+    adapter = adapter or {}
+    if "unscannable" in adapter:
+        return sorted((adapter["unscannable"] or {}).get(band_name) or [])
+    ch = (adapter.get("channels") or {}).get(band_name) or {}
+    return sorted(c for c in (ch.get("disabled") or []) if c in AP_CHANNELS_5)
 
 
 def channel_ranges(chs):

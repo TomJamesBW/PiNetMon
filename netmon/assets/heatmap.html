@@ -212,15 +212,24 @@ function adapterText(a) {
   const bits = [`${a.iface || '?'}${what ? ' (' + what + ')' : ''}`];
   if (a.mac) bits.push('MAC ' + a.mac);
   if (a.driver) bits.push('driver ' + a.driver);
-  if (a.country) bits.push('country ' + a.country);
+  if (a.country) bits.push('country ' + a.country + (a.radio_country ? ` (radio's own table: ${a.radio_country})` : ''));
   if (!a.mac && !a.channels) bits.push('adapter details not recorded by this PiNetMon version');
   return 'Scanned with ' + bits.join(' · ');
 }
+// 5 GHz channels APs use (UNII-1 to UNII-3); UNII-4 (169-177) is never warned about.
+const AP_CHANNELS_5 = [36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 149, 153, 157, 161, 165];
 function adapterWarning(a) {
-  const blocked = ((((a || {}).channels || {})['5 GHz'] || {}).disabled) || [];
+  a = a || {};
+  // 1.2.8b+: the unit works out AP channels the country permits that the adapter cannot scan.
+  // 1.2.8 surveys: fall back to the adapter's disabled channels, limited to AP channels.
+  const blocked = a.unscannable ? ((a.unscannable['5 GHz']) || []) :
+    (((a.channels || {})['5 GHz'] || {}).disabled || []).filter(c => AP_CHANNELS_5.includes(c));
   if (!blocked.length) return '';
-  return `This adapter could not scan 5 GHz channels ${channelRanges(blocked)}` +
-    `${a.country ? ' (country ' + a.country + ')' : ''}. Access points on those channels are missing from this survey; use an adapter that supports them.`;
+  const why = a.unscannable_reason === 'firmware' ?
+    ': its driver lists them, but the radio\'s firmware does not scan them' :
+    (a.country ? ' (country ' + a.country + ')' : '');
+  return `This adapter could not scan 5 GHz channels ${channelRanges(blocked)}${why}.` +
+    ` Access points on those channels are missing from this survey; use an adapter that supports them.`;
 }
 
 // ---------------------------------------------------------------- networks and values

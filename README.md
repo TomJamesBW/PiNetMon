@@ -947,7 +947,7 @@ comes from you, in one of two ways:
 | **Grid on the unit** | `rows x columns`, for example `4x6`; blank for numbered points. |
 | **Walk order** | **Snake** (row A left to right, row B right to left…) or **Row by row**. Sets which cell comes next on the unit and the starting order in the viewer. |
 | **Scans per point** | 1, 2, 3 or 5 full scans averaged per point (about 4 s each). Three is a good balance. |
-| **Wi-Fi adapter** | Which radio scans, shown with its type and MAC. Readings depend on the adapter and its antenna, so use the same one for surveys you compare. If the radio cannot scan some 5 GHz channels in the current country, setup and the survey screen say which, for example *wlan0 cannot scan 5 GHz ch 144, 149–165 (country GB)*: APs on those channels will be missed, so use an adapter that supports them. |
+| **Wi-Fi adapter** | Which radio scans, shown with its type and MAC. Readings depend on the adapter and its antenna, so use the same one for surveys you compare. If the driver reports that the radio cannot scan some 5 GHz access point channels (36–165) that the regulatory country permits, setup and the survey screen say which, for example *wlan0 cannot scan 5 GHz ch 149–165 (country GB)*: APs on those channels will be missed, so use an adapter that supports them. Channels the country does not permit, such as UNII-4 (169–177) in the UK, are not warned about. The Pi's onboard radio is a known exception: its driver lists 149–165, but its firmware does not scan them, so PiNetMon warns about those channels for it. Use a USB adapter for surveys that include UNII-3. |
 | **Save to** | A USB drive (recommended: you get heatmap.html) or the unit. |
 
 ![Grid survey in progress](docs/screenshots/49-heatmap-survey-grid.png)

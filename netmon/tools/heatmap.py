@@ -193,8 +193,10 @@ def scan_gap_note(adapter):
     if not blocked:
         return ""
     country = (adapter or {}).get("country") or "?"
+    why = "radio firmware skips them" if adapter.get("unscannable_reason") == "firmware" \
+        else f"country {country}"
     return (f"{adapter.get('iface', 'Adapter')} cannot scan 5 GHz ch "
-            f"{W.channel_ranges(blocked)} (country {country}): APs there will be missed")
+            f"{W.channel_ranges(blocked)} ({why}): APs there will be missed")
 
 
 def validate_survey(survey):
