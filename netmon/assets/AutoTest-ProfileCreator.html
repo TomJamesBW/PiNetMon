@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="pinetmon-profile-creator-version" content="1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PiNetMon · AutoTest Profile Creator</title>
+<style>
+:root{color-scheme:light;--ink:#132c3d;--muted:#526778;--line:#dce5eb;--teal:#007e83;--navy:#0c1d2b;--paper:#f2f6f8;--good:#176c45;--bad:#b22b3d;--warn:#8a5a00}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--paper);color:var(--ink)}
+button,input,select{font:inherit;color:var(--ink)}
+button,.file-button{cursor:pointer;border:1px solid #a9becb;background:#fff;border-radius:7px;padding:9px 14px;font-weight:600;display:inline-block;position:relative}
+button:hover,.file-button:hover{border-color:var(--teal)}.primary{background:var(--teal);color:#fff;border-color:var(--teal)}.primary:hover{background:#00666b}
+button:disabled{opacity:.45;cursor:not-allowed}.file-button input{position:absolute;width:1px;height:1px;opacity:0}
+header{background:var(--navy);color:#fff;padding:22px 32px;display:flex;gap:20px;align-items:center;justify-content:space-between}header strong{font-size:25px;letter-spacing:-1px}header span{color:#a9c8d6}
+.brand-mark{display:inline-grid;place-items:center;width:34px;height:34px;margin-right:10px;border-radius:8px;background:var(--teal);font-size:20px;vertical-align:-5px}header small{color:#a9c8d6}
+.toolbar{padding:18px 32px;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}.toolbar p{margin:0 0 0 auto;color:var(--muted);font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px;max-width:1240px;margin:0 auto;padding:28px 32px 60px}
+section{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px 22px;margin-bottom:16px}
+section.idle{opacity:.55}section h2{font-size:19px;margin:0 0 4px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.used{font-size:13px;font-weight:500;color:var(--muted)}.hint{color:var(--muted);font-size:14px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}.grid .wide{grid-column:1/-1}
+label.field{display:block;font-size:14px;font-weight:600}label.field small{display:block;font-weight:400;color:var(--muted)}
+label.field input,label.field select{display:block;width:100%;margin-top:5px;padding:9px 11px;border:1px solid #a9becb;border-radius:7px;background:#fff}
+label.field input:focus,label.field select:focus{outline:2px solid var(--teal);outline-offset:1px}
+.invalid input,.invalid select{border-color:var(--bad);background:#fff6f7}.err{color:var(--bad);font-size:13px;font-weight:500;min-height:0}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.check{display:flex;gap:11px;align-items:flex-start;border:1px solid var(--line);border-radius:9px;padding:11px 13px;cursor:pointer;background:#fff}
+.check:hover{border-color:var(--teal)}.check input{margin-top:4px;width:18px;height:18px;accent-color:var(--teal);flex:none}
+.check b{display:block;font-size:15px}.check span{display:block;color:var(--muted);font-size:13px;line-height:1.4}.check.on{border-color:var(--teal);background:#f0f9f9}
+.row{display:flex;gap:10px;align-items:flex-end}.row>*{flex:1}
+aside{position:sticky;top:16px;align-self:start}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px 22px;margin-bottom:16px}
+.card h2{font-size:19px;margin:0 0 12px}.summary-name{font-size:22px;font-weight:700;line-height:1.25;margin:0 0 4px;overflow-wrap:anywhere}
+.pill{display:inline-block;border-radius:99px;background:#e6f2f3;color:#00585c;font-size:13px;font-weight:600;padding:3px 10px;margin:3px 4px 3px 0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;margin:14px 0 0}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
+.status{border-radius:8px;padding:11px 14px;font-size:14px;margin:12px 0 0}.status.ok{background:#eaf6ef;color:var(--good)}.status.bad{background:#fff1f2;color:var(--bad)}.status.info{background:#fff8e7;color:var(--warn)}
+.actions{display:flex;flex-direction:column;gap:9px}.actions button{width:100%}
+.filename{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere;margin:10px 0 0}
+details{font-size:14px}summary{cursor:pointer;font-weight:600}pre{background:#0c1d2b;color:#d8ecf2;border-radius:8px;padding:12px;font-size:12px;overflow:auto;max-height:320px}
+ol.steps{padding-left:20px;margin:0;font-size:14px}ol.steps li{margin:4px 0}code{font-size:13px;background:#eef3f6;border-radius:4px;padding:1px 5px}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:960px){.layout{grid-template-columns:1fr;padding:20px}aside{position:static}.checks,.grid{grid-template-columns:1fr}header,.toolbar{padding-left:20px;padding-right:20px}.toolbar p{width:100%;margin:0}}
+</style>
+</head>
+<body>
+<header><div><strong><span class="brand-mark">▦</span>PiNetMon</strong> <span> / AutoTest Profile Creator</span></div><small>Offline · Creator v1</small></header>
+<div class="toolbar">
+<label class="field" style="margin:0;min-width:240px"><span class="visually-hidden">Start from</span>
+<select id="template" aria-label="Start from"></select></label>
+<label class="file-button">Open a profile…<input id="open" type="file" accept=".json,application/json"></label>
+<button id="reset" type="button">Start again</button>
+<p>Works offline. Nothing leaves this computer.</p>
+</div>
+<div class="layout">
+<main>
+<section>
+<h2>Profile</h2>
+<p class="hint">The name appears in AutoTest's profile list and on every report made with it.</p>
+<div class="grid">
+<label class="field wide" id="f-name">Profile name<small>For example “Kent office · floor 2 desks”</small>
+<input id="name" maxlength="60" autocomplete="off"><span class="err"></span></label>
+</div>
+</section>
+<section>
+<h2>Tests to run</h2>
+<p class="hint">Tick the checks this profile runs; they run in the order shown. Sections below light up when a ticked check uses them.</p>
+<div class="checks" id="checks"></div>
+<p class="err" id="checks-err"></p>
+</section>
+<section data-used="wifi_connect">
+<h2>Wi-Fi network <span class="used"></span></h2>
+<p class="hint">The Pi joins this network for the test, then restores its previous connection. The password is never saved in the profile: the unit asks for it when the test starts.</p>
+<div class="grid">
+<label class="field wide" id="f-wifi_ssid">Network name (SSID)<small>Exactly as broadcast, 1–32 bytes</small><input id="wifi_ssid" maxlength="32" autocomplete="off"><span class="err"></span></label>
+<label class="field" id="f-wifi_security">Security<select id="wifi_security">
+<option value="wpa-psk">WPA2 / WPA3 Personal</option><option value="sae">WPA3 Personal only</option><option value="open">Open network</option></select><span class="err"></span></label>
+<label class="field" id="f-wifi_hidden">Broadcast<select id="wifi_hidden"><option value="false">Visible SSID</option><option value="true">Hidden SSID</option></select></label>
+</div>
+</section>
+<section data-used="link">
+<h2>Link <span class="used"></span></h2>
+<div class="grid">
+<label class="field" id="f-speed">Minimum link speed<small>Slower links fail the test</small><select id="speed">
+<option value="0">Any speed</option><option value="10">10 Mb/s</option><option value="100">100 Mb/s</option><option value="1000">1 Gb/s</option>
+<option value="2500">2.5 Gb/s</option><option value="5000">5 Gb/s</option><option value="10000">10 Gb/s</option></select></label>
+</div>
+</section>
+<section data-used="address">
+<h2>IPv4 addressing <span class="used"></span></h2>
+<p class="hint">Leave a box empty to accept whatever the network hands out.</p>
+<div class="grid">
+<label class="field" id="f-subnet">Expected subnet<small>CIDR, e.g. 10.20.30.0/24</small><input id="subnet" placeholder="Any subnet" autocomplete="off" spellcheck="false"><span class="err"></span></label>
+<label class="field" id="f-gateway">Expected gateway<small>e.g. 10.20.30.1</small><input id="gateway" placeholder="Any gateway" autocomplete="off" spellcheck="false"><span class="err"></span></label>
+</div>
+</section>
+<section data-used="switch">
+<h2>Switch / VLAN <span class="used"></span></h2>
+<div class="grid">
+<label class="field" id="f-vlan">Expected VLAN<small>1–4094; empty accepts any</small><input id="vlan" inputmode="numeric" placeholder="Any VLAN" autocomplete="off"><span class="err"></span></label>
+<label class="field" id="f-vlan_source">Check VLAN using<select id="vlan_source"></select></label>
+<label class="field" id="f-discovery_seconds">Switch discovery window<small>LLDP is usually sent every 30 s</small><select id="discovery_seconds">
+<option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option>
+<option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option><option value="65">65 seconds (maximum)</option></select></label>
+</div>
+</section>
+<section data-used="dns tcp https">
+<h2>DNS and services <span class="used"></span></h2>
+<div class="grid">
+<label class="field" id="f-hostname_choice">Test hostname<small>Resolved, then used for the TCP and HTTPS checks</small><select id="hostname_choice">
+<option>example.com</option><option>www.google.com</option><option>www.microsoft.com</option><option>login.microsoftonline.com</option>
+<option>outlook.office365.com</option><option>www.cloudflare.com</option><option value="__custom">Another hostname…</option></select></label>
+<label class="field" id="f-hostname">Other hostname<small>Only when “Another hostname” is chosen</small><input id="hostname" autocomplete="off" spellcheck="false"><span class="err"></span></label>
+<label class="field" id="f-internal_hostname">Internal DNS name<small>Optional, e.g. fileserver.corp.local (DNS check only)</small><input id="internal_hostname" placeholder="None" autocomplete="off" spellcheck="false"><span class="err"></span></label>
+<label class="field" id="f-dns_server">DNS server override<small>Empty uses the adapter's own DNS</small><input id="dns_server" placeholder="Adapter DNS" autocomplete="off" spellcheck="false"><span class="err"></span></label>
+<label class="field" id="f-tcp_choice">TCP service port<small>HTTPS always uses 443</small><select id="tcp_choice">
+<option value="443">443 · HTTPS</option><option value="80">80 · HTTP</option><option value="22">22 · SSH</option><option value="25">25 · SMTP</option>
+<option value="53">53 · DNS</option><option value="389">389 · LDAP</option><option value="445">445 · SMB</option><option value="587">587 · SMTP submission</option>
+<option value="636">636 · LDAPS</option><option value="993">993 · IMAPS</option><option value="1433">1433 · SQL Server</option><option value="3389">3389 · Remote Desktop</option>
+<option value="5060">5060 · SIP</option><option value="8080">8080 · HTTP alternate</option><option value="__custom">Another port…</option></select></label>
+<label class="field" id="f-tcp_port">Other port<small>1–65535</small><input id="tcp_port" inputmode="numeric" autocomplete="off"><span class="err"></span></label>
+</div>
+</section>
+<section data-used="stability">
+<h2>Ping stability <span class="used"></span></h2>
+<div class="grid">
+<label class="field" id="f-ping_count">Pings to the gateway<select id="ping_count">
+<option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="20">20</option><option value="30">30</option></select></label>
+</div>
+</section>
+</main>
+<aside>
+<div class="card">
+<h2>Summary</h2>
+<p class="summary-name" id="s-name">Untitled profile</p>
+<div id="s-checks"></div>
+<dl id="s-details"></dl>
+<div id="s-status" class="status bad" role="status" aria-live="polite"></div>
+</div>
+<div class="card">
+<h2>Save</h2>
+<div class="actions">
+<button id="save-usb" class="primary" type="button">Save to PiNetMon USB…</button>
+<button id="download" type="button">Download file</button>
+</div>
+<p class="filename" id="filename"></p>
+<div id="save-status" class="status" hidden role="status" aria-live="polite"></div>
+</div>
+<div class="card">
+<h2>Then, on the unit</h2>
+<ol class="steps">
+<li>Put the profile in <code>PiNetMon/profiles</code> on the USB drive.</li>
+<li>Plug the drive into the PiNetMon.</li>
+<li><b>AutoTest → Test profile → Import from USB…</b> and tap the profile.</li>
+</ol>
+<p class="hint" style="margin:10px 0 0">Importing a profile with the same ID again updates the copy on the unit.</p>
+</div>
+<div class="card"><details><summary>Profile file (JSON)</summary><pre id="json"></pre></details></div>
+</aside>
+</div>
+<script id="pinetmon-profile-schema" type="application/json">{"schema":"pinetmon.autotest_profile","checks":["wifi_connect","link","address","switch","dhcp","gateway","dns","tcp","https","stability","counters","wifi"],"labels":{"link":"Link","address":"IPv4 addressing","switch":"Switch / VLAN","dhcp":"DHCP offers","wifi_connect":"Wi-Fi connection","gateway":"Gateway reachability","dns":"DNS lookup","tcp":"TCP service","https":"HTTPS / TLS","stability":"Ping stability","counters":"Interface health","wifi":"Wi-Fi link"},"base":{"speed":0,"subnet":"","gateway":"","dns_server":"","vlan":"","vlan_source":"advertised","hostname":"example.com","internal_hostname":"","discovery_seconds":15,"ping_count":5,"tcp_port":443,"wifi_ssid":"","wifi_security":"wpa-psk","wifi_hidden":false},"vlan_sources":{"advertised":"Switch advertisement (LLDP / CDP)","tagged":"Tagged traffic (e.g. UniFi)"},"templates":[{"speed":0,"subnet":"","gateway":"","dns_server":"","vlan":"","vlan_source":"advertised","hostname":"example.com","internal_hostname":"","discovery_seconds":15,"ping_count":5,"tcp_port":443,"wifi_ssid":"","wifi_security":"wpa-psk","wifi_hidden":false,"name":"Quick connection","checks":["link","address","gateway","dns","tcp","https"]},{"speed":0,"subnet":"","gateway":"","dns_server":"","vlan":"","vlan_source":"advertised","hostname":"example.com","internal_hostname":"","discovery_seconds":30,"ping_count":5,"tcp_port":443,"wifi_ssid":"","wifi_security":"wpa-psk","wifi_hidden":false,"name":"Office network","checks":["link","address","switch","dhcp","gateway","dns","tcp","https","stability","counters"]},{"speed":0,"subnet":"","gateway":"","dns_server":"","vlan":"","vlan_source":"advertised","hostname":"example.com","internal_hostname":"","discovery_seconds":15,"ping_count":5,"tcp_port":443,"wifi_ssid":"","wifi_security":"wpa-psk","wifi_hidden":false,"name":"Wi-Fi connection","checks":["wifi_connect","link","address","wifi","gateway","dns","tcp","https","stability","counters"]}]}</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const SCHEMA = JSON.parse($('pinetmon-profile-schema').textContent);
+const INFO = {
+  wifi_connect:'Join the Wi-Fi network below before testing',link:'Cable link is up at the expected speed',
+  address:'IPv4 address, gateway and DNS server are present and as expected',switch:'Switch name, port and VLAN from LLDP / CDP',
+  dhcp:'Watch for DHCP offers (spots rogue servers)',gateway:'Gateway answers ping',dns:'Hostname resolves through the DNS server',
+  tcp:'TCP connection to the service port',https:'HTTPS / TLS handshake and certificate',stability:'Ping the gateway repeatedly for loss and jitter',
+  counters:'Interface errors and drops during the test',wifi:'Wi-Fi signal, rate and channel'};
+const HOST_RE = /^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$/;
+let profile = null, lastValid = null;
+
+function randomId() {
+  const bytes = new Uint8Array(5); crypto.getRandomValues(bytes);
+  return 'custom-' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+function ipv4(text) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text.trim());
+  if (!m) return null;
+  const parts = m.slice(1).map(Number);
+  if (parts.some((n, i) => n > 255 || (m[i + 1].length > 1 && m[i + 1][0] === '0'))) return null;
+  return parts;
+}
+function cidr(text) {
+  const [addr, prefix, extra] = text.trim().split('/');
+  const ip = ipv4(addr || '');
+  if (!ip || extra !== undefined || !/^\d{1,2}$/.test(prefix || '') || +prefix > 32) return null;
+  const value = ((ip[0] << 24) | (ip[1] << 16) | (ip[2] << 8) | ip[3]) >>> 0;
+  const mask = +prefix === 0 ? 0 : (0xffffffff << (32 - +prefix)) >>> 0;
+  const net = (value & mask) >>> 0;
+  return [net >>> 24, (net >>> 16) & 255, (net >>> 8) & 255, net & 255].join('.') + '/' + prefix;
+}
+function utf8Length(s) { return new TextEncoder().encode(s).length; }
+
+function buildChecks() {
+  const box = $('checks');
+  SCHEMA.checks.forEach(key => {
+    const label = document.createElement('label'); label.className = 'check'; label.dataset.key = key;
+    const input = document.createElement('input'); input.type = 'checkbox'; input.value = key;
+    input.addEventListener('change', () => {
+      if (input.checked) profile.checks.push(key); else profile.checks = profile.checks.filter(c => c !== key);
+      update();
+    });
+    const body = document.createElement('div');
+    const b = document.createElement('b'); b.textContent = SCHEMA.labels[key];
+    const span = document.createElement('span'); span.textContent = INFO[key] || '';
+    body.append(b, span); label.append(input, body); box.append(label);
+  });
+  for (const [value, text] of Object.entries(SCHEMA.vlan_sources)) {
+    const o = document.createElement('option'); o.value = value; o.textContent = text; $('vlan_source').append(o);
+  }
+  SCHEMA.templates.forEach((t, i) => {
+    const o = document.createElement('option'); o.value = String(i); o.textContent = 'Start from: ' + t.name; $('template').append(o);
+  });
+  const blank = document.createElement('option'); blank.value = 'blank'; blank.textContent = 'Start from: empty profile'; $('template').append(blank);
+}
+
+function load(source, keepId) {
+  profile = Object.assign({}, SCHEMA.base, JSON.parse(JSON.stringify(source)));
+  profile.checks = (profile.checks || []).filter(c => SCHEMA.checks.includes(c));
+  if (!keepId || !/^custom-[a-z0-9][a-z0-9-]{3,39}$/.test(profile.id || '')) profile.id = randomId();
+  for (const k of Object.keys(profile)) if (!(k in SCHEMA.base) && !['id','name','checks'].includes(k)) delete profile[k];
+  fill(); update();
+}
+function setSelect(select, value, customInput) {
+  const v = String(value);
+  if ([...select.options].some(o => o.value === v)) { select.value = v; if (customInput) customInput.value = ''; }
+  else if (customInput) { select.value = '__custom'; customInput.value = v; }
+  else { const o = document.createElement('option'); o.value = v; o.textContent = v; select.append(o); select.value = v; }
+}
+function fill() {
+  $('name').value = profile.name || '';
+  for (const k of ['subnet','gateway','dns_server','internal_hostname','wifi_ssid']) $(k).value = profile[k] || '';
+  $('vlan').value = profile.vlan === '' || profile.vlan == null ? '' : profile.vlan;
+  setSelect($('speed'), profile.speed); setSelect($('discovery_seconds'), profile.discovery_seconds);
+  setSelect($('ping_count'), profile.ping_count); setSelect($('vlan_source'), profile.vlan_source);
+  setSelect($('wifi_security'), profile.wifi_security); $('wifi_hidden').value = profile.wifi_hidden ? 'true' : 'false';
+  setSelect($('hostname_choice'), profile.hostname || 'example.com', $('hostname'));
+  setSelect($('tcp_choice'), profile.tcp_port, $('tcp_port'));
+  document.querySelectorAll('#checks input').forEach(i => { i.checked = profile.checks.includes(i.value); });
+}
+function read() {
+  profile.name = $('name').value;
+  for (const k of ['subnet','gateway','dns_server','internal_hostname','wifi_ssid']) profile[k] = $(k).value.trim();
+  profile.vlan = $('vlan').value.trim();
+  for (const k of ['speed','discovery_seconds','ping_count']) profile[k] = Number($(k).value);
+  profile.vlan_source = $('vlan_source').value; profile.wifi_security = $('wifi_security').value;
+  profile.wifi_hidden = $('wifi_hidden').value === 'true';
+  profile.hostname = $('hostname_choice').value === '__custom' ? $('hostname').value.trim() : $('hostname_choice').value;
+  profile.tcp_port = $('tcp_choice').value === '__custom' ? $('tcp_port').value.trim() : $('tcp_choice').value;
+}
+
+function validate() {
+  const errors = {}, out = JSON.parse(JSON.stringify(profile));
+  out.name = out.name.trim();
+  if (!out.name) errors.name = 'Enter a profile name';
+  out.checks = SCHEMA.checks.filter(c => out.checks.includes(c));
+  if (!out.checks.length) errors.checks = 'Tick at least one test';
+  if (out.checks.includes('wifi_connect')) {
+    const n = utf8Length(out.wifi_ssid);
+    if (n < 1 || n > 32) errors.wifi_ssid = 'Enter the SSID (1–32 bytes)';
+  }
+  if (out.subnet) { const c = cidr(out.subnet); if (c) out.subnet = c; else errors.subnet = 'Use network/prefix, e.g. 10.20.30.0/24'; }
+  for (const k of ['gateway','dns_server']) if (out[k]) { const ip = ipv4(out[k]); if (ip) out[k] = ip.join('.'); else errors[k] = 'Enter an IPv4 address'; }
+  if (out.vlan !== '') {
+    if (!/^\d+$/.test(String(out.vlan)) || +out.vlan < 1 || +out.vlan > 4094) errors.vlan = 'VLAN must be 1–4094'; else out.vlan = +out.vlan;
+  }
+  if (out.hostname && !HOST_RE.test(out.hostname)) errors.hostname = 'Not a valid hostname';
+  if (!out.hostname && ['dns','tcp','https'].some(c => out.checks.includes(c))) errors.hostname = 'A hostname is needed for DNS / TCP / HTTPS';
+  if (out.internal_hostname && !HOST_RE.test(out.internal_hostname)) errors.internal_hostname = 'Not a valid hostname';
+  if (!/^\d+$/.test(String(out.tcp_port)) || +out.tcp_port < 1 || +out.tcp_port > 65535) errors.tcp_port = 'Port must be 1–65535'; else out.tcp_port = +out.tcp_port;
+  return {errors, profile: out};
+}
+
+function used(keys) { return keys.filter(k => profile.checks.includes(k)); }
+function slug(text, max) { return (text.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, max)) || 'Profile'; }
+function filename(p) { return slug(p.name, 45) + '_' + p.id + '.json'; }
+function documentFor(p) {
+  return {schema: SCHEMA.schema, schema_version: 1, created_with: 'AutoTest-ProfileCreator 1', saved_at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), profile: p};
+}
+
+function update() {
+  read();
+  $('hostname').closest('label').style.display = $('hostname_choice').value === '__custom' ? '' : 'none';
+  $('tcp_port').closest('label').style.display = $('tcp_choice').value === '__custom' ? '' : 'none';
+  document.querySelectorAll('.check').forEach(el => el.classList.toggle('on', profile.checks.includes(el.dataset.key)));
+  document.querySelectorAll('section[data-used]').forEach(sec => {
+    const keys = sec.dataset.used.split(' '), on = used(keys);
+    sec.classList.toggle('idle', !on.length);
+    sec.querySelector('.used').textContent = on.length ? 'Used by ' + on.map(k => SCHEMA.labels[k]).join(', ') : 'Not used by the ticked tests';
+  });
+  const {errors, profile: out} = validate();
+  document.querySelectorAll('label.field').forEach(l => {
+    const key = l.id.replace(/^f-/, ''), err = l.querySelector('.err');
+    l.classList.toggle('invalid', !!errors[key]); if (err) err.textContent = errors[key] || '';
+  });
+  $('checks-err').textContent = errors.checks || '';
+  $('s-name').textContent = out.name || 'Untitled profile';
+  const chips = $('s-checks'); chips.textContent = '';
+  out.checks.forEach(c => { const s = document.createElement('span'); s.className = 'pill'; s.textContent = SCHEMA.labels[c]; chips.append(s); });
+  const details = [];
+  if (out.checks.includes('wifi_connect')) details.push(['Wi-Fi', (out.wifi_ssid || '—') + (out.wifi_hidden ? ' (hidden)' : '')]);
+  if (out.checks.includes('link')) details.push(['Link', out.speed ? '≥ ' + (out.speed >= 1000 ? out.speed / 1000 + ' Gb/s' : out.speed + ' Mb/s') : 'Any speed']);
+  if (out.checks.includes('address')) details.push(['Subnet', out.subnet || 'Any'], ['Gateway', out.gateway || 'Any']);
+  if (out.checks.includes('switch')) details.push(['VLAN', out.vlan === '' ? 'Any' : String(out.vlan)]);
+  if (used(['dns','tcp','https']).length) details.push(['Hostname', out.hostname || '—'], ['DNS', out.dns_server || 'Adapter DNS']);
+  if (out.checks.includes('tcp')) details.push(['TCP port', String(out.tcp_port)]);
+  if (out.checks.includes('stability')) details.push(['Pings', String(out.ping_count)]);
+  const dl = $('s-details'); dl.textContent = '';
+  details.forEach(([k, v]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); });
+  const count = Object.keys(errors).length, status = $('s-status');
+  status.className = 'status ' + (count ? 'bad' : 'ok');
+  status.textContent = count ? count + (count === 1 ? ' thing to fix before saving' : ' things to fix before saving') : 'Ready to save';
+  lastValid = count ? null : out;
+  $('save-usb').disabled = $('download').disabled = !lastValid;
+  $('filename').textContent = lastValid ? filename(lastValid) : '';
+  $('json').textContent = JSON.stringify(documentFor(out), null, 2);
+}
+
+function say(kind, message) { const s = $('save-status'); s.hidden = false; s.className = 'status ' + kind; s.textContent = message; }
+function fileBlob() { return new Blob([JSON.stringify(documentFor(lastValid), null, 2) + '\n'], {type: 'application/json'}); }
+
+async function saveToUsb() {
+  if (!lastValid) return;
+  if (!window.showDirectoryPicker) {
+    download();
+    say('info', 'This browser can’t write to folders. The file was downloaded: move it to PiNetMon/profiles on the USB drive. (Chrome and Edge can save straight to the drive.)');
+    return;
+  }
+  try {
+    let dir = await window.showDirectoryPicker({id: 'pinetmon-usb', mode: 'readwrite'});
+    let where;
+    if (dir.name === 'profiles') where = dir.name;
+    else {
+      if (dir.name !== 'PiNetMon') dir = await dir.getDirectoryHandle('PiNetMon', {create: true});
+      dir = await dir.getDirectoryHandle('profiles', {create: true});
+      where = 'PiNetMon/profiles';
+    }
+    const name = filename(lastValid);
+    const handle = await dir.getFileHandle(name, {create: true});
+    const stream = await handle.createWritable(); await stream.write(fileBlob()); await stream.close();
+    say('ok', 'Saved ' + name + ' to ' + where + '. Eject the drive, then import it on the unit.');
+  } catch (error) {
+    if (error && error.name === 'AbortError') return;
+    say('bad', 'Could not save: ' + (error && error.message || error) + '. Try Download file instead.');
+  }
+}
+function download() {
+  if (!lastValid) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(fileBlob()); a.download = filename(lastValid);
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  say('info', 'Downloaded ' + a.download + '. Copy it to PiNetMon/profiles on the USB drive.');
+}
+async function openFile(file) {
+  try {
+    if (file.size > 65536) throw new Error('file is larger than 64 KB');
+    const doc = JSON.parse(await file.text());
+    if (!doc || doc.schema !== SCHEMA.schema || typeof doc.profile !== 'object') throw new Error('not a PiNetMon AutoTest profile');
+    load(doc.profile, true);
+    say('ok', 'Opened ' + file.name + '. Saving keeps its ID, so importing again updates the unit’s copy.');
+  } catch (error) { say('bad', 'Could not open ' + file.name + ': ' + error.message); }
+}
+
+buildChecks();
+document.querySelector('main').addEventListener('input', update);
+document.querySelector('main').addEventListener('change', update);
+$('template').addEventListener('change', () => {
+  const v = $('template').value;
+  const src = v === 'blank' ? {name: '', checks: []} : Object.assign({}, SCHEMA.templates[+v], {name: ''});
+  load(src, false); $('save-status').hidden = true; $('name').focus();
+});
+$('reset').addEventListener('click', () => { $('template').value = '0'; $('template').dispatchEvent(new Event('change')); });
+$('open').addEventListener('change', e => { const f = e.target.files[0]; if (f) openFile(f); e.target.value = ''; });
+$('save-usb').addEventListener('click', saveToUsb);
+$('download').addEventListener('click', download);
+$('subnet').addEventListener('blur', () => { const c = cidr($('subnet').value); if (c) { $('subnet').value = c; update(); } });
+if (!window.showDirectoryPicker) $('save-usb').textContent = 'Save (download) for USB…';
+load(Object.assign({}, SCHEMA.templates[0], {name: ''}), false);
+</script>
+</body>
+</html>

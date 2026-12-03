@@ -7,6 +7,7 @@ import secrets
 import socket
 import struct
 import time
+from pathlib import Path
 
 from .. import netutil as N, reports as R, theme as T
 from . import diagnostics as D, portinfo as P
@@ -100,6 +101,64 @@ def validate_wifi_password(profile,password):
     if profile["wifi_security"]=="wpa-psk":
         if not (8<=len(password.encode("utf-8"))<=63 or re.fullmatch(r"[A-Fa-f0-9]{64}",password)):
             raise ValueError("Personal Wi-Fi requires 8–63 bytes or a 64-digit hex key")
+
+
+# ---------------------------------------------------------------- profile files (USB import)
+# AutoTest-ProfileCreator.html writes one profile per file to PiNetMon/profiles/ on a USB drive.
+PROFILE_SCHEMA = "pinetmon.autotest_profile"
+PROFILE_DIR = Path("PiNetMon") / "profiles"
+MAX_PROFILE_BYTES = 64 * 1024
+MAX_PROFILE_FILES = 200
+PROFILE_ID_RE = re.compile(r"custom-[a-z0-9][a-z0-9-]{3,39}")
+SECRET_KEYS = ("password", "wifi_password", "psk", "passphrase", "secret")
+
+
+def parse_profile_file(data):
+    """Validate a profile file's JSON (bytes or dict). Returns the profile, ready to store."""
+    doc = json.loads(data) if isinstance(data, (bytes, str)) else data
+    if not isinstance(doc, dict) or doc.get("schema") != PROFILE_SCHEMA or doc.get("schema_version") != 1:
+        raise ValueError("Not a PiNetMon AutoTest profile")
+    profile = doc.get("profile")
+    if not isinstance(profile, dict):
+        raise ValueError("Profile is missing")
+    if any(str(key).lower() in SECRET_KEYS for key in profile):
+        raise ValueError("Profile files must not contain Wi-Fi passwords")
+    profile = validate_profile(profile)
+    if not (isinstance(profile.get("id"), str) and PROFILE_ID_RE.fullmatch(profile["id"])):
+        profile["id"] = "custom-" + secrets.token_hex(5)
+    profile["name"] = profile["name"].strip()[:60]
+    return profile
+
+
+def usb_profiles(root):
+    """[(filename, profile)] from PiNetMon/profiles/ on a mounted drive, plus [warnings]."""
+    directory = R._inside(root, PROFILE_DIR)
+    found, warnings = [], []
+    if not directory.is_dir():
+        return found, warnings
+    for path in sorted(directory.glob("*.json"))[:MAX_PROFILE_FILES]:
+        if path.name.startswith("."):
+            continue                      # macOS ._ AppleDouble files
+        try:
+            if path.is_symlink() or path.stat().st_size > MAX_PROFILE_BYTES:
+                raise ValueError("symlink or file exceeds 64 KB")
+            found.append((path.name, parse_profile_file(path.read_bytes())))
+        except (OSError, ValueError, TypeError, KeyError, RecursionError) as error:
+            warnings.append(path.name + ": " + str(error))
+    return found, warnings
+
+
+def import_profile(cfg, profile):
+    """Add or replace (same id) a profile in the on-device library and select it."""
+    profile = validate_profile(profile)
+    if not PROFILE_ID_RE.fullmatch(str(profile.get("id", ""))):
+        raise ValueError("Imported profiles need a custom ID")
+    custom = [p for p in (cfg.get("autotest_profiles") or []) if isinstance(p, dict) and p.get("id") != profile["id"]]
+    replaced = len(custom) != len(cfg.get("autotest_profiles") or [])
+    custom.append(profile)
+    cfg.set("autotest_profiles", custom, save=False)
+    cfg.set("autotest_profile", profile["id"])
+    return replaced
 
 
 def record(job, name, status, value, detail="", expected=None, evidence=""):
@@ -228,7 +287,9 @@ def resolver(iface, profile):
     if N.have("nmcli"):
         rc, output = N.sh(["nmcli", "-g", "IP4.DNS", "device", "show", iface], 3)
         if rc == 0:
-            servers = output.splitlines()
+            # nmcli -g joins multiple values on one line ("192.0.2.53 | 198.51.100.53"),
+            # which is the normal case for a manual config with primary and secondary DNS.
+            servers = [s for s in re.split(r"[\s|,]+", output) if s]
     if not servers:
         servers = N.dns_servers(iface)
     for server in servers:

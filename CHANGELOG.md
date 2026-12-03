@@ -1,5 +1,23 @@
 # Release history
 
+## 1.2.6 — 3 December 2026
+
+- **AutoTest Profile Creator.** New offline page, **AutoTest-ProfileCreator.html**: build an
+  AutoTest profile in any browser with drop-downs and tick boxes, then save it to
+  `PiNetMon/profiles` on the USB drive (Chrome and Edge write straight to the drive; other
+  browsers download the file). Open an existing profile to edit it.
+- **AutoTest → Test profile → Import from USB…** copies a profile from any USB drive into the
+  on-device library and selects it. Re-importing a profile with the same ID updates it.
+- **Device → Make USB ready.** Erases a USB drive, formats it exFAT (FAT32 fallback) labelled
+  **PiNetMonUSB** (labels are limited to 11 characters), and adds the report, heat map and
+  capture readers, the Profile Creator, a README and the PiNetMon/reports, surveys, profiles
+  and netmon-captures folders. Two-tap confirm; the Pi's own drive is never offered.
+- Installer adds `exfatprogs` and `dosfstools`.
+- **AutoTest: DNS, TCP and HTTPS no longer show "IPv4 address and DNS resolver required" when
+  the adapter has a manual config with more than one DNS server.** NetworkManager reports
+  several servers on one line ("primary | secondary") and AutoTest read that as a single,
+  invalid address. It now uses the first valid server, as it already did with DHCP.
+
 ## 1.2.5 — 2 December 2026
 
 - **New Cloud tab** (violet), between Tests and Discover, with three tools:

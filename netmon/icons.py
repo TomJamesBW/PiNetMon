@@ -149,6 +149,12 @@ def tool_icon(s, name, box, colour, width=2):
         line((4, -8), (8, -4), (4, 0))
         line((10, 4), (-8, 4))
         line((-4, 0), (-8, 4), (-4, 8))
+    elif name == 'Make USB ready':     # USB stick with a tick
+        rect(-5, -11, 10, 6, r=1)
+        line((-2, -9), (-2, -8))
+        line((2, -9), (2, -8))
+        rect(-8, -5, 16, 16, r=3)
+        line((-3.5, 3), (-1, 5.5), (4, .5))
     elif name == 'Update':             # download into a tray
         line((0, -10), (0, 3))
         line((-5, -2), (0, 3), (5, -2))

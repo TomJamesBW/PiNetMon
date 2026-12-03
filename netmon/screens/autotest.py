@@ -150,7 +150,12 @@ class AutoTestScreen(Screen):
     def choose_profile(self):
         choices = [dict(label=p["name"], detail=f"{len(p['checks'])} checks · tap Profile to edit expectations",
                         value=p["id"]) for p in A.profiles(self.cfg)]
+        choices.append(dict(label="Import from USB…", detail="Profiles made with AutoTest-ProfileCreator.html",
+                            value=None))
         def selected(value):
+            if value is None:
+                self.app.push(ProfileImportScreen(self.app, self.imported))
+                return
             self.setting("autotest_profile",value)
             profile=self.profile()
             if "wifi_connect" in profile["checks"] and not profile.get("wifi_ssid"):
@@ -169,6 +174,10 @@ class AutoTestScreen(Screen):
 
     def edit_profile(self):
         self.app.push(ProfileScreen(self.app, self.profile()))
+
+    def imported(self, message):
+        self.message = message
+        self.refresh()
 
     def start(self):
         if any(j.running for j in getattr(self.app,"autotest_jobs",[])):
@@ -579,6 +588,76 @@ class WifiSSIDScreen(ChoiceScreen):
         self.choices=choices
         self.list.set_items(choices)
         return True
+
+    def on_exit(self):
+        if self.job and self.job.running:
+            self.job.stop()
+
+
+def scan_usb_profiles(job):
+    """Thread worker: read PiNetMon/profiles/*.json from every USB drive."""
+    job.found, job.warnings = [], []
+    for part in C.usb_partitions():
+        if job.cancel:
+            return
+        if part.get("fstype") not in ("vfat", "exfat", "ntfs", "ext2", "ext3", "ext4"):
+            continue
+        try:
+            with R.usb_volume(part) as root:
+                found, warnings = A.usb_profiles(root)
+        except (OSError, ValueError) as error:
+            job.warnings.append(C.drive_label(part) + ": " + str(error))
+            continue
+        job.found += [(C.drive_label(part), name, profile) for name, profile in found]
+        job.warnings += [C.drive_label(part) + " · " + w for w in warnings]
+
+
+class ProfileImportScreen(ChoiceScreen):
+    """AutoTest → Test profile → Import from USB: copy a creator-made profile into the library."""
+
+    def __init__(self, app, on_done):
+        self.job, self.loaded, self.on_done = None, False, on_done
+        waiting = dict(label="Looking for profiles…", detail="Reading PiNetMon/profiles on USB drives", value=None)
+        super().__init__(app, "Import profile from USB", [waiting], None)
+
+    def on_enter(self):
+        self.job = N.ThreadJob(scan_usb_profiles)
+
+    def update(self):
+        if not self.job or self.job.running or self.loaded:
+            return False
+        self.loaded = True
+        existing = {p["id"] for p in A.profiles(self.cfg)}
+        choices = []
+        for drive, name, profile in getattr(self.job, "found", []):
+            note = "replaces the copy on this unit" if profile["id"] in existing else "new"
+            choices.append(dict(label=profile["name"],
+                                detail=f"{drive} · {len(profile['checks'])} checks · {note}",
+                                value=profile))
+        if not choices:
+            error = (self.job.lines[-1][0] if self.job.lines else "")
+            warnings = getattr(self.job, "warnings", [])
+            choices.append(dict(label="No profiles found",
+                                detail=error or (warnings[0] if warnings else
+                                "Save profiles to PiNetMon/profiles on a USB drive (Device → Make USB ready)"),
+                                value=None))
+        elif getattr(self.job, "warnings", []):
+            choices.append(dict(label=f"{len(self.job.warnings)} file(s) skipped", detail=self.job.warnings[0], value=None))
+        self.choices = choices
+        self.list.set_items(choices)
+        return True
+
+    def select(self, item):
+        profile = item["value"]
+        if not profile:
+            return
+        try:
+            replaced = A.import_profile(self.cfg, profile)
+        except ValueError as error:
+            self.on_done("Import failed: " + str(error))
+        else:
+            self.on_done(("Updated" if replaced else "Imported") + f" '{profile['name']}' and selected it.")
+        self.app.pop()
 
     def on_exit(self):
         if self.job and self.job.running:

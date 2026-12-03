@@ -82,7 +82,7 @@ apt-get update -q
 apt-get install -y -q --no-install-recommends \
   python3 python3-pygame python3-numpy python3-evdev fonts-dejavu-core \
   iputils-ping iputils-arping curl ca-certificates traceroute dnsutils iperf3 lldpd ethtool iproute2 iw rfkill ieee-data coreutils \
-  bluez python3-dbus tcpdump kmod
+  bluez python3-dbus tcpdump kmod exfatprogs dosfstools
 if [ "$DEVICE" = pocketterm35 ]; then
   # I2C tools let a future battery-gauge check (i2cdetect) run without another install.
   apt-get install -y -q --no-install-recommends i2c-tools || true

@@ -189,6 +189,20 @@ class AutoTestRunnerTests(unittest.TestCase):
         R.validate_report(j.report)
         return j
 
+    def test_resolver_reads_multiple_dns_servers_from_one_nmcli_line(self):
+        p=dict(A.PROFILES[0],dns_server="")
+        with patch.object(A.N,"have",return_value=True), \
+             patch.object(A.N,"sh",return_value=(0,"192.0.2.53 | 198.51.100.53\n")), \
+             patch.object(A.N,"dns_servers",side_effect=AssertionError("fallback not expected")):
+            self.assertEqual(A.resolver("eth0",p),"192.0.2.53")
+
+    def test_resolver_reads_single_server_and_skips_loopback(self):
+        p=dict(A.PROFILES[0],dns_server="")
+        for output,expected in (("192.0.2.53\n","192.0.2.53"),("127.0.0.53 | 192.0.2.54","192.0.2.54"),("",None)):
+            with patch.object(A.N,"have",return_value=True),patch.object(A.N,"sh",return_value=(0,output)), \
+                 patch.object(A.N,"dns_servers",return_value=[]):
+                self.assertEqual(A.resolver("eth0",p),expected)
+
     def test_mismatched_link_and_subnet_fail(self):
         p=dict(A.PROFILES[0],checks=["link","address"],speed=2500,subnet="10.1.0.0/16")
         j=self.run_profile(p)
