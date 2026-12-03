@@ -170,8 +170,8 @@ class NavigationTests(PocketBase):
         for k in ('right', 'right', 'left', 'up', 'right'):
             self.key(app, k)
             walk.append(app.focus.current().widget.label)
-        # nearest tile first, then every Device tile is reachable around the 2 x 2 grid
-        self.assertEqual(walk, ['Settings', 'Update', 'Settings', 'Wake-on-LAN', 'Interfaces'])
+        # nearest tile first, then every Device tile is reachable around the grid
+        self.assertEqual(walk, ['Make USB ready', 'Update', 'Settings', 'Wake-on-LAN', 'Interfaces'])
 
     def test_list_rows_scroll_into_view_and_lr_pages(self):
         from netmon.screens.base import Screen

@@ -92,6 +92,7 @@ service, Python package, `/opt/netmon` installation and `/etc/netmon` configurat
 | Device | [Interfaces](#interfaces-and-ip-settings) | Select adapters and configure DHCP or static addressing. |
 | Device | [Settings](#settings-and-system-info) | Display, calibration, preferences, system information and power. |
 | Device | [Update](#updating) | Check for and install a new PiNetMon release from the touchscreen. |
+| Device | [Make USB ready](#make-usb-ready) | Erase a USB drive and set it up with the readers, Profile Creator and folders. |
 
 ## Installation
 
@@ -443,6 +444,8 @@ checks restoration of the previous connection. AutoTest does not run cable tests
    minimum link speed, IPv4 subnet, gateway, DNS override, expected VLAN, DNS/service
    hostname, optional internal DNS name, TCP port, discovery window (3–65 s) and ping count.
    Built-in profiles remain available; named custom profiles persist in configuration.
+   To build a profile on a laptop instead, use [AutoTest-ProfileCreator.html](#autotest-profile-creator)
+   and choose **Test profile → Import from USB…**.
 5. Choose **Reports / storage**: on device or a detected USB partition, then **Run AutoTest**.
    Labels, profile and destination remain selected for the next outlet.
 
@@ -559,6 +562,29 @@ To refresh a reader manually in an existing directory:
 
 ~~~bash
 python3 -m netmon.reports /path/to/mounted/USB
+~~~
+
+### AutoTest Profile Creator
+
+**AutoTest-ProfileCreator.html** builds AutoTest profiles in any browser, offline, with
+drop-downs and tick boxes instead of the touchscreen keyboard. [Make USB ready](#make-usb-ready)
+puts it at the root of the drive.
+
+1. Double-click **AutoTest-ProfileCreator.html** on the USB drive. Choose **Start from**
+   (Quick, Office, Wi-Fi or empty), name the profile and tick the checks. Sections light up
+   when a ticked check uses them; the summary shows what still needs fixing.
+2. **Save to PiNetMon USB…** (Chrome, Edge): pick the USB drive and the file is written to
+   `PiNetMon/profiles/`. Other browsers download the file; copy it to `PiNetMon/profiles/`.
+3. On the unit: **AutoTest → Test profile → Import from USB…**, then tap the profile. It is
+   copied into the on-device library and selected, so the drive can be removed.
+
+Each profile has an ID. **Open a profile…** in the creator edits an existing file and keeps
+its ID, so importing it again updates the copy on the unit rather than adding a second one.
+Wi-Fi passwords are never stored in profile files; the unit asks when the test starts.
+
+~~~text
+PiNetMon/profiles/<name>_custom-<id>.json
+  {"schema": "pinetmon.autotest_profile", "schema_version": 1, "profile": {...}}
 ~~~
 
 ## Port Info
@@ -1052,6 +1078,33 @@ Selects the adapter for network tests. Cable Test separately locates the Pi 4 on
   normal DHCP setup is never edited; switching back to DHCP removes the static settings.
 
 ---
+
+## Make USB ready
+
+**Device → Make USB ready** turns any USB drive into a PiNetMon drive. Tap the drive, then
+**Make USB ready** and tap again within four seconds to confirm. **Everything on the drive is
+erased.** The drive the Pi is running from is never listed.
+
+The drive gets one partition, formatted **exFAT** (FAT32 if the exFAT tools are missing) so
+Windows, macOS and the Pi can all read and write it, and captures can exceed 4 GB. It is
+labelled **PiNetMonUSB**: exFAT and FAT32 labels are limited to 11 characters, so
+"PiNetMon-USB" cannot be used. Drives over 2 TB get a GPT partition table.
+
+~~~text
+USB root/
+  reportreader.html              AutoTest report reader
+  heatmap.html                   Wi-Fi survey heat map viewer
+  capturereader.html             packet capture reader
+  AutoTest-ProfileCreator.html   build AutoTest profiles in a browser
+  README.txt                     what goes where
+  PiNetMon/reports/              AutoTest reports
+  PiNetMon/surveys/              Wi-Fi surveys
+  PiNetMon/profiles/             AutoTest profiles to import
+  netmon-captures/               packet captures
+~~~
+
+When it finishes the drive is unmounted and safe to remove. The readers refresh themselves
+whenever the drive is plugged back in.
 
 ## Settings and System info
 

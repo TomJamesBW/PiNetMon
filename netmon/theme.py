@@ -38,7 +38,7 @@ BROWN = (198, 150, 104)
 VIOLET = (164, 128, 232)        # Cloud: the four pair colours are taken
 CATEGORIES = {"link": ORANGE, "tests": GREEN, "cloud": VIOLET, "discover": BLUE, "device": BROWN}
 SCREEN_CATEGORY = {
-    "AutoTestScreen": "link", "AutoTestResultsScreen": "link", "PortInfoScreen": "link",
+    "AutoTestScreen": "link", "AutoTestResultsScreen": "link", "ProfileImportScreen": "link", "PortInfoScreen": "link",
     "CableScreen": "link", "DhcpScreen": "link", "DuplicateScreen": "link",
     "ConnectivityScreen": "link", "BlinkScreen": "link",
     "PingScreen": "tests", "TraceScreen": "tests", "DnsScreen": "tests",
@@ -47,7 +47,7 @@ SCREEN_CATEGORY = {
     "WolScreen": "device", "WifiScreen": "discover", "BluetoothScreen": "discover", "BtRadarScreen": "discover", "BtFindScreen": "discover",
     "HeatmapSetupScreen": "discover", "SurveyScreen": "discover", "SurveyPointScreen": "discover",
     "NtpScreen": "cloud", "NatScreen": "cloud", "M365Screen": "cloud",
-    "InterfaceScreen": "device", "SettingsScreen": "device", "UpdateScreen": "device", "RotateScreen": "device", "IpConfigScreen": "device",
+    "InterfaceScreen": "device", "SettingsScreen": "device", "UpdateScreen": "device", "RotateScreen": "device", "IpConfigScreen": "device", "UsbPrepScreen": "device",
 }
 
 # --- interface scale --------------------------------------------------------------------

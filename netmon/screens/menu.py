@@ -109,6 +109,7 @@ class MenuScreen(Screen):
         from .interfaces import InterfaceScreen
         from .settings import SettingsScreen
         from .update import UpdateScreen
+        from .usbprep import UsbPrepScreen
         from .autotest import AutoTestScreen
         link, tests, cloud, discover, device = (T.CATEGORIES[k] for k in ('link', 'tests', 'cloud', 'discover', 'device'))
         self.pages = [
@@ -139,7 +140,8 @@ class MenuScreen(Screen):
                 ('Wake-on-LAN','Wake a sleeping device','W',WolScreen),
                 ('Interfaces','Choose a network adapter','⇄',InterfaceScreen),
                 ('Settings','Display, system & power','⚙',SettingsScreen),
-                ('Update','Get the latest PiNetMon','↓',UpdateScreen)])]
+                ('Update','Get the latest PiNetMon','↓',UpdateScreen),
+                ('Make USB ready','Set up a USB drive','U',UsbPrepScreen)])]
         self.tab = 0
         self.tabs = []
         top = P(42)
