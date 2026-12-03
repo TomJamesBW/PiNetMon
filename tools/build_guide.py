@@ -130,7 +130,7 @@ def pg_cover():
     p('Raspberry Pi 3 minimum. Raspberry Pi 4 recommended.<br/>A network toolkit with a 3.5-inch Waveshare touchscreen,<br/>or the Waveshare PocketTerm35 handheld.',44,553,500,13,colors.HexColor('#C6D8E6'),19)
     shot('01-menu.png',97,453,400)
     label('IDENTIFY  /  TEST  /  DISCOVER  /  CAPTURE',44,129,colors.HexColor('#73D8D0'),10)
-    p('Requirements, features, installation and illustrated workflows.<br/>Prepared 3 December 2026 | Edition 1.2.8',44,105,490,10,colors.HexColor('#C6D8E6'),15)
+    p('Requirements, features, installation and illustrated workflows.<br/>Prepared 3 December 2026 | Edition 1.2.8b',44,105,490,10,colors.HexColor('#C6D8E6'),15)
     c.bookmarkPage('page1');c.addOutlineEntry('PiNetMon', 'page1',0);end()
 
 def pg_built_for_the_network_edge():
@@ -572,7 +572,7 @@ def pg_compare_wi_fi_channels():
 def pg_map_wi_fi_coverage():
     page('04 / How to use','Map Wi-Fi coverage','Take a reading at each spot, then view the heat map on any computer.')
     module('Record a reading at each spot','49-heatmap-survey-grid.png',[
-    ('Set up.','Wi-Fi > Heat map. Name the survey, optionally enter a grid such as 4x6, and choose the walk order, scans per point, adapter and where to save. Setup warns if the adapter cannot scan some 5 GHz channels (the Pi 4 onboard radio in GB misses 149-165); APs there are missed.'),
+    ('Set up.','Wi-Fi > Heat map. Name the survey, optionally enter a grid such as 4x6, and choose the walk order, scans per point, adapter and where to save. Setup warns if the adapter cannot scan some 5 GHz channels the country permits. The Pi onboard radio misses 149-165, so use a USB adapter for those.'),
     ('Record.','Stand at the highlighted cell, or tap the cell you are in, and press Record. Every network heard is scanned and averaged. Without a grid, points are simply numbered in walk order.'),
     ('Correct and save.','Undo last removes a reading; recording a cell again replaces it. Save & export writes the survey; saving again updates the same file.')])
     note('Positions come from you','The unit cannot tell where it is. Use the grid on the unit, or numbered points that heatmap.html places in walk order. Drag a point there if one was taken in the wrong spot.',100);end()

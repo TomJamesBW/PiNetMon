@@ -120,6 +120,55 @@ BSS aa:00:00:00:00:06(on wlan1)
            "phy#1 (self-managed)\ncountry US: DFS-FCC\n\t(2402 - 2472 @ 40), (N/A, 30), (N/A)\n")
     assert W.parse_iw_reg(REG, "phy0") == "GB" and W.parse_iw_reg(REG, "phy1") == "US"
     assert W.parse_iw_reg("global\ncountry 00: DFS-UNSET\n") == "00" and W.parse_iw_reg("") == ""
+    GB = ("global\ncountry GB: DFS-ETSI\n\t(2400 - 2483 @ 40), (N/A, 20), (N/A)\n"
+          "\t(5150 - 5250 @ 80), (N/A, 23), (N/A), NO-OUTDOOR, AUTO-BW\n"
+          "\t(5250 - 5350 @ 80), (N/A, 20), (0 ms), NO-OUTDOOR, DFS, AUTO-BW\n"
+          "\t(5470 - 5730 @ 160), (N/A, 26), (0 ms), DFS\n"
+          "\t(5725 - 5850 @ 80), (N/A, 23), (N/A), NO-OUTDOOR, AUTO-BW\n")
+    ranges = W.parse_iw_reg_ranges(GB)
+    assert [5725.0, 5850.0] in ranges and len(ranges) == 5, ranges
+    ap = W.AP_CHANNELS_5
+    # USB adapter: every AP channel enabled, UNII-4 disabled -> nothing to warn about.
+    usb = {"5 GHz": {"enabled": list(ap), "disabled": [169, 173, 177]}}
+    assert W.unscannable(usb, ranges) == []
+    # Radio that does not offer UNII-3 at all (absent, not just disabled) -> warned.
+    no3 = {"5 GHz": {"enabled": [c for c in ap if c < 149], "disabled": []}}
+    assert W.unscannable(no3, ranges) == [149, 153, 157, 161, 165]
+    # Country that does not permit a channel -> not the adapter's fault.
+    assert W.unscannable(no3, [[5150, 5730]]) == []
+    assert W.blocked_channels({"unscannable": {"5 GHz": [149]}, "channels": usb}) == [149]
+    # 1.2.8 record (no unscannable): disabled limited to AP channels.
+    assert W.blocked_channels({"channels": usb}) == []
+    # Pi 4 onboard (brcmfmac) in GB, as captured on the unit: the radio's own table is 99.
+    PI = ("global\ncountry GB: DFS-ETSI\n\t(2400 - 2483 @ 40), (N/A, 20), (N/A)\n"
+          "\t(5150 - 5250 @ 80), (N/A, 23), (N/A), NO-OUTDOOR, AUTO-BW\n"
+          "\t(5250 - 5350 @ 80), (N/A, 20), (0 ms), NO-OUTDOOR, DFS, AUTO-BW\n"
+          "\t(5470 - 5730 @ 160), (N/A, 26), (0 ms), DFS\n"
+          "\t(5725 - 5850 @ 80), (N/A, 23), (N/A), NO-OUTDOOR\n"
+          "\t(5925 - 6425 @ 320), (N/A, 23), (N/A), NO-OUTDOOR\n"
+          "\t(57000 - 71000 @ 2160), (N/A, 40), (N/A)\n\n"
+          "phy#0\ncountry 99: DFS-UNSET\n\t(2402 - 2482 @ 40), (6, 20), (N/A)\n"
+          "\t(2474 - 2494 @ 20), (6, 20), (N/A)\n\t(5140 - 5360 @ 160), (6, 20), (N/A)\n"
+          "\t(5460 - 5860 @ 160), (6, 20), (N/A)\n")
+    assert W.parse_iw_reg(PI, "phy0") == "GB" and W.parse_iw_phy_country(PI, "phy0") == "99"
+    assert [5725.0, 5850.0] in W.parse_iw_reg_ranges(PI, "phy0")
+    assert W.parse_iw_phy_country(REG, "phy1") == "" and W.parse_iw_reg(REG, "phy1") == "US"
+    from unittest.mock import patch
+    pi_ch = {"5 GHz": {"enabled": list(ap), "disabled": []}}
+    with patch.object(W.N, "iface_details", return_value={"label": "Onboard Wi-Fi", "bus": "onboard",
+                                                          "driver": "brcmfmac", "product": ""}), \
+         patch.object(W.N, "readf", return_value="DC:A6:32:00:11:22"), \
+         patch.object(W, "adapter_caps", return_value={"channels": pi_ch, "std": "Wi-Fi 5", "band_text": "2.4/5 GHz"}), \
+         patch.object(W, "_reg_get", return_value=(PI, "phy0")):
+        ident = W.adapter_identity("wlan0")
+    assert ident["country"] == "GB" and ident["radio_country"] == "99" and ident["mac"] == "dc:a6:32:00:11:22"
+    assert ident["unscannable"] == {"5 GHz": [149, 153, 157, 161, 165]} and ident["unscannable_reason"] == "firmware", ident
+    with patch.object(W.N, "iface_details", return_value={"driver": "mt7921u"}), \
+         patch.object(W.N, "readf", return_value=""), \
+         patch.object(W, "adapter_caps", return_value={"channels": usb}), \
+         patch.object(W, "_reg_get", return_value=(GB, "phy1")):
+        ident = W.adapter_identity("wlan1")
+    assert ident["unscannable"] == {"5 GHz": []} and "unscannable_reason" not in ident and "radio_country" not in ident
     print("wifi6: ALL PASS")
 
 

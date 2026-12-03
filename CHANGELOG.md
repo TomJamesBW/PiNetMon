@@ -1,5 +1,23 @@
 # Release history
 
+## 1.2.8b — 3 December 2026
+
+- **Blocked-channel warning fixed.** It now lists only 5 GHz access point channels (36–165)
+  that the regulatory country permits and the adapter cannot scan, whether the driver marks
+  them disabled or does not offer them at all. Channels the country does not permit,
+  such as UNII-4 (169–177) in the UK, no longer trigger it. The survey JSON keeps the
+  result in `adapter.unscannable`. heatmap.html applies the same limit to 1.2.8 surveys.
+- **Pi onboard radio and UNII-3.** The onboard Broadcom radio (brcmfmac) lists 5 GHz
+  channels 149–165 as available, but a scan of just those channels returns nothing:
+  its firmware uses its own regulatory table (`country 99` in `iw reg get`), not the
+  country set in Linux. Checked on a Pi 4 in GB under a Meraki AP on UNII-3. The channel
+  list cannot show this, so PiNetMon now warns about 149–165 for this radio wherever the
+  country permits them (`adapter.unscannable_reason: "firmware"`). Use a USB adapter to survey
+  UNII-3.
+- **Regulatory country.** The survey records the country set in Linux (`country`), and
+  the radio's own table separately when it differs (`radio_country`, for example `99`).
+  heatmap.html shows both.
+
 ## 1.2.8 — 3 December 2026
 
 - **Wi-Fi heat map: scanning adapter recorded.** Each survey's JSON now stores the adapter

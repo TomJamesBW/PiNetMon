@@ -129,6 +129,10 @@ class AdapterRecordTests(unittest.TestCase):
         self.assertIn('country GB', note)
         self.assertEqual(HM.scan_gap_note({'iface': 'wlan0'}), '')
         self.assertEqual(HM.scan_gap_note(None), '')
+        fw = dict(self.ADAPTER, unscannable={'5 GHz': [149, 153, 157, 161, 165]}, unscannable_reason='firmware')
+        self.assertIn('149–165 (radio firmware skips them)', HM.scan_gap_note(fw))
+        usb = dict(self.ADAPTER, unscannable={'5 GHz': []})
+        self.assertEqual(HM.scan_gap_note(usb), '')
 
 
 class StorageTests(unittest.TestCase):
