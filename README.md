@@ -947,7 +947,7 @@ comes from you, in one of two ways:
 | **Grid on the unit** | `rows x columns`, for example `4x6`; blank for numbered points. |
 | **Walk order** | **Snake** (row A left to right, row B right to left…) or **Row by row**. Sets which cell comes next on the unit and the starting order in the viewer. |
 | **Scans per point** | 1, 2, 3 or 5 full scans averaged per point (about 4 s each). Three is a good balance. |
-| **Wi-Fi adapter** | Which radio scans. Readings depend on the adapter and its antenna, so use the same one for surveys you compare. |
+| **Wi-Fi adapter** | Which radio scans, shown with its type and MAC. Readings depend on the adapter and its antenna, so use the same one for surveys you compare. If the radio cannot scan some 5 GHz channels in the current country, setup and the survey screen say which, for example *wlan0 cannot scan 5 GHz ch 144, 149–165 (country GB)*: APs on those channels will be missed, so use an adapter that supports them. |
 | **Save to** | A USB drive (recommended: you get heatmap.html) or the unit. |
 
 ![Grid survey in progress](docs/screenshots/49-heatmap-survey-grid.png)
@@ -982,12 +982,22 @@ Open **heatmap.html** in any browser; nothing is uploaded. Then:
 4. **Floor plan image** adds a PNG or JPG underneath. Stretch it to the area: set the
    width in metres and the depth follows the image's proportions.
 5. Choose what to map: **any network** (the strongest signal at each point), one
-   **network name** (its strongest access point) or a single **access point** (BSSID),
-   optionally limited to one **band**.
+   **network name** (its strongest access point), one **access point** with every SSID and
+   radio it broadcasts, or a single **BSSID**, optionally limited to one **band**.
+   Access points group the per-SSID BSSIDs that Meraki and similar APs derive from their own
+   MAC (first octet changes per SSID; Meraki's 5 GHz radio also changes the third octet,
+   `e5` → `f5`). They are listed as `xx:c3:e5:e1:df:40`, which matches the AP's MAC in the
+   dashboard apart from the first octet.
 6. **Raw data** lists every point; click a row for every network heard there, with the
    average, minimum and maximum signal and how many of the scans heard it.
 
-**Save PDF report** downloads an A4 PDF: the survey details and summary figures, the heat
+The page shows which adapter scanned: interface, type, MAC, driver and regulatory
+country. When the adapter could not scan some 5 GHz channels, a warning names them; access
+points on those channels are not in the survey at all. Surveys made before 1.2.8 show the
+interface only.
+
+**Save PDF report** downloads an A4 PDF: the survey details (including the scanning
+adapter and any channel warning) and summary figures, the heat
 map with its floor plan and legend, the raw data table, and every access point heard at
 each point. It follows the network and band chosen on the page. It is made in the browser, so no print dialog or internet connection is
 needed. **Save heat map PNG** downloads just the picture with a title and legend; **Save raw

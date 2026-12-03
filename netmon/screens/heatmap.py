@@ -32,6 +32,7 @@ class HeatmapSetupScreen(Screen):
         self.wifs = W.wireless_ifaces()
         self.wif = iface if iface in self.wifs else (self.wifs[0] if self.wifs else None)
         self.message = ""
+        self._ident = {}
         super().__init__(app)
 
     def build(self):
@@ -69,7 +70,9 @@ class HeatmapSetupScreen(Screen):
             cfg.get("survey_order") if cfg.get("survey_order") in HM.ORDERS else "snake"]
         n = cfg.get("survey_samples") or 3
         b["samples"].sub = f"{n} scan{'s' if n != 1 else ''} averaged · about {n * 4} s"
-        b["adapter"].sub = self.wif or "no Wi-Fi adapter"
+        ident = self.identity()
+        b["adapter"].sub = " · ".join(x for x in (self.wif, ident.get("label"), ident.get("mac"))
+                                      if x) if self.wif else "no Wi-Fi adapter"
         b["storage"].sub = storage_label(cfg.get("survey_storage"))
         saved = HM.load_autosave()
         self.b_resume.enabled = saved is not None
@@ -111,6 +114,17 @@ class HeatmapSetupScreen(Screen):
         self.cfg.set("survey_samples", opts[(opts.index(cur) + 1) % len(opts)] if cur in opts else 3)
         self.refresh()
 
+    def identity(self):
+        """Adapter record for the selected interface (cached: `iw` is slow on some radios)."""
+        if not self.wif:
+            return {}
+        if self.wif not in self._ident:
+            try:
+                self._ident[self.wif] = W.adapter_identity(self.wif)
+            except OSError:
+                self._ident[self.wif] = {"iface": self.wif}
+        return self._ident[self.wif]
+
     def cycle_adapter(self):
         self.wifs = W.wireless_ifaces()
         if self.wifs:
@@ -137,20 +151,27 @@ class HeatmapSetupScreen(Screen):
         order = self.cfg.get("survey_order") if self.cfg.get("survey_order") in HM.ORDERS else "snake"
         survey = HM.new_survey(self.cfg.get("survey_name") or "Wi-Fi survey",
                                self.cfg.get("device_name"), self.wif,
-                               self.cfg.get("survey_samples") or 3, grid, order)
+                               self.cfg.get("survey_samples") or 3, grid, order,
+                               adapter=self.identity())
         self.app.push(SurveyScreen(self.app, survey, self.wif))
 
     def resume(self):
         survey = HM.load_autosave()
         if survey:
             iface = survey["adapter"].get("iface")
-            self.app.push(SurveyScreen(self.app, survey, iface if iface in W.wireless_ifaces()
-                                       else self.wif))
+            if iface not in W.wireless_ifaces():
+                # The original radio is gone: record the one that takes the remaining points.
+                iface = self.wif
+                if iface:
+                    survey["adapter"] = dict(self.identity(), iface=iface)
+            self.app.push(SurveyScreen(self.app, survey, iface))
 
     def draw_body(self, s):
-        text(s, self.message or "Readings are averaged scans of every network heard. "
+        gap = HM.scan_gap_note(self.identity())
+        note = self.message or gap
+        text(s, note or "Readings are averaged scans of every network heard. "
              "Save to USB for heatmap.html.", (P(6), self.H - P(56)), 11,
-             T.WARN if self.message else T.DIM, max_w=self.W - P(12))
+             T.WARN if note else T.DIM, max_w=self.W - P(12))
 
 
 class CellButton(Button):
@@ -195,7 +216,9 @@ class SurveyScreen(Screen):
         self.job = None
         self.save_job = None
         self.saved_points = None
-        self.message = ("Stand at the first point and press Record.", T.DIM)
+        gap = HM.scan_gap_note(survey.get("adapter"))
+        self.message = (gap + ". Stand at the first point and press Record.", T.WARN) if gap \
+            else ("Stand at the first point and press Record.", T.DIM)
         self.shown = None
         self.target = HM.next_cell(survey) if survey.get("grid") else None
         super().__init__(app)
