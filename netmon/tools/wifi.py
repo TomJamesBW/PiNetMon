@@ -57,7 +57,7 @@ def parse_iw_phy(out):
         if depth == 1:                            # wiphy-level line: a new band or end of bands
             m = re.match(r"Band (\d+):", s)
             cur = {"ht": False, "vht": False, "he": False, "eht": False, "freqs": [],
-                   "enabled": 0} if m else None
+                   "enabled": 0, "on": [], "off": []} if m else None
             if m:
                 bands[m.group(1)] = cur
             in_freq = False
@@ -76,21 +76,29 @@ def parse_iw_phy(out):
                 cur["eht"] = True
             continue
         if in_freq and s.startswith("*"):
-            fm = re.match(r"\*\s+([\d.]+) MHz", s)
+            fm = re.match(r"\*\s+([\d.]+) MHz(?:\s*\[(\d+)\])?", s)
             if fm:
-                cur["freqs"].append(float(fm.group(1)))
+                f = float(fm.group(1))
+                ch = int(fm.group(2)) if fm.group(2) else freq_to_channel(f)
+                cur["freqs"].append(f)
                 if "disabled" not in s:
                     cur["enabled"] += 1
+                    cur["on"].append(ch)
+                else:
+                    cur["off"].append(ch)
         elif s.startswith(("HE MAC Capabilities", "HE PHY")):
             cur["he"] = True
         elif s.startswith(("EHT MAC Capabilities", "EHT PHY")):
             cur["eht"] = True
-    caps = {"bands": {}, "gen": None}
+    caps = {"bands": {}, "gen": None, "channels": {}}
     for b in bands.values():
         if not b["freqs"]:
             continue
         name = band(b["freqs"][0])
         caps["bands"][name] = {"enabled": b["enabled"], "total": len(b["freqs"])}
+        # Channel numbers the adapter may scan / may not, as the driver reports them for
+        # the current regulatory country (some firmware blocks channels the country allows).
+        caps.setdefault("channels", {})[name] = {"enabled": b["on"], "disabled": b["off"]}
         g = 7 if b["eht"] else 6 if b["he"] else 5 if b["vht"] else 4 if b["ht"] else None
         if g and (caps["gen"] is None or g > caps["gen"]):
             caps["gen"] = g
@@ -115,13 +123,77 @@ def adapter_caps(iface):
         return _caps_cache[iface]
     phy = N.readf(f"/sys/class/net/{iface}/phy80211/name")
     caps = {"bands": {}, "gen": None, "std": "", "summary": "", "six_ghz": False,
-            "six_ghz_usable": False, "band_text": ""}
+            "six_ghz_usable": False, "band_text": "", "channels": {}}
     if phy and N.have("iw"):
         rc, out = N.sh(["iw", "phy", phy, "info"], 5)
         if rc == 0:
             caps = parse_iw_phy(out)
     _caps_cache[iface] = caps
     return caps
+
+
+def parse_iw_reg(out, phy=None):
+    """Regulatory country from `iw reg get`: the phy's own (self-managed) entry if it has one,
+    else the global one. '00' means no country set (world rules)."""
+    section, found = "global", {}
+    for raw in out.splitlines():
+        s = raw.strip()
+        m = re.match(r"(phy#\d+)", s)
+        if s == "global" or m:
+            section = m.group(1) if m else "global"
+            continue
+        m = re.match(r"country (\w\w):", s)
+        if m and section not in found:
+            found[section] = m.group(1)
+    if phy:
+        key = "phy#" + phy[3:] if phy.startswith("phy") else phy
+        if key in found:
+            return found[key]
+    return found.get("global", "")
+
+
+def reg_country(iface):
+    if not N.have("iw"):
+        return ""
+    rc, out = N.sh(["iw", "reg", "get"], 5)
+    if rc != 0:
+        return ""
+    return parse_iw_reg(out, N.readf(f"/sys/class/net/{iface}/phy80211/name"))
+
+
+def adapter_identity(iface):
+    """Which radio did the scanning: name, MAC, driver, USB product, country, channels."""
+    d = N.iface_details(iface)
+    caps = adapter_caps(iface)
+    return {"iface": iface,
+            "mac": N.readf(f"/sys/class/net/{iface}/address").lower(),
+            "label": d.get("label", ""), "bus": d.get("bus", ""),
+            "driver": d.get("driver", ""), "product": d.get("product", ""),
+            "std": caps.get("std", ""), "bands": caps.get("band_text", ""),
+            "country": reg_country(iface),
+            "channels": caps.get("channels", {})}
+
+
+def blocked_channels(adapter, band_name="5 GHz"):
+    """Channels the adapter could not scan in a band (from the survey's adapter record)."""
+    ch = ((adapter or {}).get("channels") or {}).get(band_name) or {}
+    return sorted(ch.get("disabled") or [])
+
+
+def channel_ranges(chs):
+    """[36, 40, 44, 149, 153] -> '36–44, 149–153' (5 GHz steps of 4, 2.4 GHz steps of 1)."""
+    out, run = [], []
+    for c in sorted(chs):
+        step = 4 if c > 14 else 1
+        if run and c - run[-1] == step:
+            run.append(c)
+            continue
+        if run:
+            out.append(str(run[0]) if len(run) == 1 else f"{run[0]}–{run[-1]}")
+        run = [c]
+    if run:
+        out.append(str(run[0]) if len(run) == 1 else f"{run[0]}–{run[-1]}")
+    return ", ".join(out)
 
 
 def wireless_ifaces():

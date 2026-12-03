@@ -111,6 +111,26 @@ class MeasureTests(unittest.TestCase):
             HM.new_survey('t', '', 'wlan0', samples=4)
 
 
+class AdapterRecordTests(unittest.TestCase):
+    ADAPTER = dict(iface='wlan0', mac='dc:a6:32:00:11:22', label='Onboard Wi-Fi', bus='onboard',
+                   driver='brcmfmac', product='', std='Wi-Fi 5', bands='2.4/5 GHz', country='GB',
+                   channels={'5 GHz': {'enabled': [36, 40, 132], 'disabled': [144, 149, 153, 157, 161, 165]}})
+
+    def test_survey_records_the_scanning_adapter(self):
+        s = HM.new_survey('t', '', 'wlan0', 3, adapter=self.ADAPTER)
+        self.assertEqual(s['adapter']['mac'], 'dc:a6:32:00:11:22')
+        self.assertEqual(s['adapter']['iface'], 'wlan0')
+        self.assertEqual(HM.new_survey('t', '', 'wlan1')['adapter'], {'iface': 'wlan1'})
+        HM.validate_survey(json.loads(json.dumps(s)))
+
+    def test_scan_gap_note(self):
+        note = HM.scan_gap_note(self.ADAPTER)
+        self.assertIn('144, 149–165', note)
+        self.assertIn('country GB', note)
+        self.assertEqual(HM.scan_gap_note({'iface': 'wlan0'}), '')
+        self.assertEqual(HM.scan_gap_note(None), '')
+
+
 class StorageTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

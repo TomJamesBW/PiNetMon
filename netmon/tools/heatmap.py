@@ -138,7 +138,7 @@ def measure(job, iface, samples, scan=None, link=None, pause=0.5):
 
 
 # --------------------------------------------------------------------------- survey model
-def new_survey(name, device_name, iface, samples=3, grid=None, order="rows"):
+def new_survey(name, device_name, iface, samples=3, grid=None, order="rows", adapter=None):
     if samples not in SAMPLE_CHOICES:
         raise ValueError("Unsupported samples per point")
     if order not in ORDERS:
@@ -146,7 +146,8 @@ def new_survey(name, device_name, iface, samples=3, grid=None, order="rows"):
     return dict(schema=SCHEMA, schema_version=1, id=uuid.uuid4().hex,
                 name=" ".join(str(name or "").split())[:60] or "Wi-Fi survey",
                 device_name=device_name or "", app_version=__version__,
-                created_at=utc_now(), updated_at=utc_now(), adapter=dict(iface=iface),
+                created_at=utc_now(), updated_at=utc_now(),
+                adapter=dict(adapter, iface=iface) if adapter else dict(iface=iface),
                 samples_per_point=samples, order=order,
                 grid=dict(rows=grid[0], cols=grid[1]) if grid else None, points=[])
 
@@ -184,6 +185,16 @@ def best_signal(point, ssid=None):
     """Strongest averaged signal at a point, for one SSID or for any network."""
     values = [r["signal"] for r in point["readings"] if ssid is None or r.get("ssid") == ssid]
     return max(values) if values else None
+
+
+def scan_gap_note(adapter):
+    """One line when the scanning adapter could not hear some 5 GHz channels, else ''."""
+    blocked = W.blocked_channels(adapter, "5 GHz")
+    if not blocked:
+        return ""
+    country = (adapter or {}).get("country") or "?"
+    return (f"{adapter.get('iface', 'Adapter')} cannot scan 5 GHz ch "
+            f"{W.channel_ranges(blocked)} (country {country}): APs there will be missed")
 
 
 def validate_survey(survey):

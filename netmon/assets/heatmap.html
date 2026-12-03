@@ -101,6 +101,8 @@ tr.detail table{font-size:13px}
 <div class="eyebrow" id="eyebrow"></div>
 <h1 id="title"></h1>
 <p class="sub" id="subtitle"></p>
+<p class="sub" id="adapter"></p>
+<div class="notice" id="adapter-note" hidden></div>
 <div class="metrics" id="metrics"></div>
 <div class="map-wrap">
 <canvas id="map" width="900" height="600" aria-label="Signal heat map"></canvas>
@@ -171,6 +173,56 @@ function placements() {
   return {placed, unplaced};
 }
 
+// ---------------------------------------------------------------- access points and adapter
+// One physical AP advertises each SSID on each radio under its own BSSID. Meraki (and many
+// others) derive them from the AP's MAC by changing the first octet per SSID, and Meraki also
+// flips 0x10 in the third octet for the 5 GHz radio (e5 -> f5). Ignoring both groups them.
+function apKey(bssid) {
+  const o = String(bssid || '').toLowerCase().split(':');
+  if (o.length !== 6 || !o.every(x => /^[0-9a-f]{2}$/.test(x))) return String(bssid || '');
+  o[2] = (parseInt(o[2], 16) & 0xef).toString(16).padStart(2, '0');
+  return o.slice(1).join(':');
+}
+function apLabel(key) { return key.includes(':') ? 'xx:' + key : key; }
+let apSizes = null, apSizesFor = null;
+function apGroup(bssid) {
+  // AP label for a BSSID that shares its AP with other BSSIDs in this survey, else ''.
+  if (apSizesFor !== current) {
+    const m = new Map();
+    current.points.forEach(p => p.readings.forEach(r => {
+      const k = apKey(r.bssid); (m.get(k) || m.set(k, new Set()).get(k)).add(r.bssid);
+    }));
+    apSizes = m; apSizesFor = current;
+  }
+  const k = apKey(bssid);
+  return (apSizes.get(k)?.size || 0) > 1 ? apLabel(k) : '';
+}
+function channelRanges(chs) {
+  const out = []; let run = [];
+  const flush = () => { if (run.length) out.push(run.length === 1 ? String(run[0]) : `${run[0]}–${run[run.length - 1]}`); };
+  [...chs].sort((a, b) => a - b).forEach(c => {
+    if (run.length && c - run[run.length - 1] === (c > 14 ? 4 : 1)) run.push(c); else { flush(); run = [c]; }
+  });
+  flush();
+  return out.join(', ');
+}
+function adapterText(a) {
+  a = a || {};
+  const what = [a.label, a.product].filter(Boolean).join(', ');
+  const bits = [`${a.iface || '?'}${what ? ' (' + what + ')' : ''}`];
+  if (a.mac) bits.push('MAC ' + a.mac);
+  if (a.driver) bits.push('driver ' + a.driver);
+  if (a.country) bits.push('country ' + a.country);
+  if (!a.mac && !a.channels) bits.push('adapter details not recorded by this PiNetMon version');
+  return 'Scanned with ' + bits.join(' · ');
+}
+function adapterWarning(a) {
+  const blocked = ((((a || {}).channels || {})['5 GHz'] || {}).disabled) || [];
+  if (!blocked.length) return '';
+  return `This adapter could not scan 5 GHz channels ${channelRanges(blocked)}` +
+    `${a.country ? ' (country ' + a.country + ')' : ''}. Access points on those channels are missing from this survey; use an adapter that supports them.`;
+}
+
 // ---------------------------------------------------------------- networks and values
 function readingsFor(p) {
   return p.readings.filter(r => !layout.band || r.band === layout.band);
@@ -180,14 +232,19 @@ function valueAt(p) {
   let pick;
   if (net === '*') pick = rs;
   else if (net.startsWith('ssid:')) pick = rs.filter(r => r.ssid === net.slice(5));
+  else if (net.startsWith('ap:')) pick = rs.filter(r => apKey(r.bssid) === net.slice(3));
   else pick = rs.filter(r => r.bssid === net.slice(6));
   if (!pick.length) return null;
   return pick.reduce((a, b) => (b.signal > a.signal ? b : a));
 }
 function networkOptions() {
-  const ssid = new Map(), ap = new Map();
+  const ssid = new Map(), ap = new Map(), phys = new Map();
   current.points.forEach(p => readingsFor(p).forEach(r => {
     if (r.ssid) ssid.set(r.ssid, Math.max(ssid.get(r.ssid) ?? -200, r.signal));
+    const k = apKey(r.bssid), g = phys.get(k) || {best: -200, ssids: new Set(), chans: new Set(), bssids: new Set()};
+    g.best = Math.max(g.best, r.signal); g.bssids.add(r.bssid); if (r.channel) g.chans.add(r.channel);
+    if (r.ssid) g.ssids.add(r.ssid);
+    phys.set(k, g);
     const prev = ap.get(r.bssid);
     if (!prev || r.signal > prev.signal) ap.set(r.bssid, r);
   }));
@@ -197,10 +254,14 @@ function networkOptions() {
   add('*', 'Strongest signal from any network');
   const g1 = node('optgroup'); g1.label = 'Network (strongest access point)';
   [...ssid.entries()].sort((a, b) => b[1] - a[1]).forEach(([s]) => add('ssid:' + s, s, g1));
+  const g3 = node('optgroup'); g3.label = 'Access point (every SSID and radio)';
+  [...phys.entries()].filter(([, g]) => g.bssids.size > 1).sort((a, b) => b[1].best - a[1].best)
+    .forEach(([k, g]) => add('ap:' + k, `AP ${apLabel(k)} · ${[...g.ssids].join(', ') || '(hidden)'} · ch ${[...g.chans].sort((a, b) => a - b).join(', ')}`, g3));
   const g2 = node('optgroup'); g2.label = 'Single access point (BSSID)';
   [...ap.values()].sort((a, b) => (a.ssid || '').localeCompare(b.ssid || '') || b.signal - a.signal)
     .forEach(r => add('bssid:' + r.bssid, `${r.ssid || '(hidden)'} · ${r.bssid} · ch ${r.channel} ${r.band}`, g2));
   if (g1.children.length) sel.appendChild(g1);
+  if (g3.children.length) sel.appendChild(g3);
   if (g2.children.length) sel.appendChild(g2);
   const values = [...sel.querySelectorAll('option')].map(o => o.value);
   if (!values.includes(layout.network)) layout.network = '*';
@@ -328,8 +389,11 @@ function render() {
   const s = current;
   $('eyebrow').textContent = 'Wi-Fi survey' + (s.device_name ? ' · ' + s.device_name : '');
   $('title').textContent = s.name;
-  $('subtitle').textContent = `${s.created_at} · adapter ${s.adapter?.iface || '?'} · ${s.samples_per_point} scans per point` +
+  $('subtitle').textContent = `${s.created_at} · ${s.samples_per_point} scans per point` +
     (s.grid ? ` · grid ${s.grid.rows} × ${s.grid.cols} chosen on the unit` : ' · points numbered in walk order');
+  $('adapter').textContent = adapterText(s.adapter);
+  const warn = adapterWarning(s.adapter);
+  $('adapter-note').textContent = warn; $('adapter-note').hidden = !warn;
   const {placed, unplaced, samples} = draw();
   const vals = samples.map(x => x.r.signal);
   const metrics = $('metrics'); metrics.replaceChildren();
@@ -361,12 +425,12 @@ function renderRaw(placed) {
     if (allExpanded || expanded.has(p.n)) {
       const dr = node('tr', null, 'detail'), td = node('td'); td.colSpan = 8;
       const inner = node('table'), h2 = node('tr');
-      ['SSID', 'BSSID', 'Band', 'Ch', 'Avg dBm', 'Min', 'Max', 'Heard', 'Security', 'Standard'].forEach(h => h2.append(node('th', h)));
+      ['SSID', 'BSSID', 'AP', 'Band', 'Ch', 'Avg dBm', 'Min', 'Max', 'Heard', 'Security', 'Standard'].forEach(h => h2.append(node('th', h)));
       inner.append(h2);
       readingsFor(p).forEach(x => {
         const row = node('tr');
-        [x.ssid || '(hidden)', x.bssid, x.band, x.channel, x.signal, x.signal_min, x.signal_max,
-         `${x.seen}/${p.scans}`, x.security || '', x.std || ''].forEach((v, i) => row.append(node('td', v, i === 1 ? 'mono' : null)));
+        [x.ssid || '(hidden)', x.bssid, apGroup(x.bssid) || '–', x.band, x.channel, x.signal, x.signal_min, x.signal_max,
+         `${x.seen}/${p.scans}`, x.security || '', x.std || ''].forEach((v, i) => row.append(node('td', v, i === 1 || i === 2 ? 'mono' : null)));
         inner.append(row);
       });
       td.append(inner); dr.append(td); table.append(dr);
@@ -474,9 +538,10 @@ $('export-csv').addEventListener('click', () => {
   if (!current) return;
   const {placed} = placements(), cells = new Map(placed.map(x => [x.point.n, x.cell]));
   const q = v => { const t = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(t) || /^[=+\-@]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-  const rows = [['point', 'cell', 'time_utc', 'ssid', 'bssid', 'band', 'channel', 'freq_mhz', 'signal_avg_dbm', 'signal_min_dbm', 'signal_max_dbm', 'heard', 'scans', 'security', 'standard']];
+  const a = current.adapter || {};
+  const rows = [['point', 'cell', 'time_utc', 'ssid', 'bssid', 'band', 'channel', 'freq_mhz', 'signal_avg_dbm', 'signal_min_dbm', 'signal_max_dbm', 'heard', 'scans', 'security', 'standard', 'ap_group', 'scan_iface', 'scan_mac']];
   current.points.forEach(p => p.readings.forEach(r => rows.push([p.n, cellLabel(cells.get(p.n)), p.at, r.ssid, r.bssid, r.band, r.channel, r.freq,
-    r.signal, r.signal_min, r.signal_max, r.seen, p.scans, r.security, r.std])));
+    r.signal, r.signal_min, r.signal_max, r.seen, p.scans, r.security, r.std, apGroup(r.bssid), a.iface, a.mac])));
   const csv = rows.map(r => r.map(q).join(',')).join('\r\n');
   download(safeName(current.name) + '-raw.csv', 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv));
 });
@@ -672,8 +737,11 @@ function buildReport() {
   doc.text(M, doc.y + 10, 'WI-FI SURVEY' + (s.device_name ? ' · ' + s.device_name.toUpperCase() : ''), 8, true, [0, 126, 131]);
   doc.text(M, doc.y + 32, clip(s.name, 20, width, true), 20, true);
   doc.y += 44;
-  doc.paragraph(`Surveyed ${String(s.created_at).replace('T', ' ').replace('Z', ' UTC')} · adapter ${s.adapter?.iface || '?'} · ${s.samples_per_point} scans per point · ${s.points.length} points` +
+  doc.paragraph(`Surveyed ${String(s.created_at).replace('T', ' ').replace('Z', ' UTC')} · ${s.samples_per_point} scans per point · ${s.points.length} points` +
     ` · report ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`);
+  doc.paragraph(adapterText(s.adapter));
+  const warn = adapterWarning(s.adapter);
+  if (warn) doc.paragraph('Warning: ' + warn, 9, [178, 43, 61]);
   doc.paragraph(`Showing: ${shown}${layout.band ? ' · ' + layout.band : ''} · grid ${layout.rows} × ${layout.cols} over ${fmt(layout.width)} × ${fmt(layout.height)} m` +
     (planImage ? ' · with floor plan' : ''));
   doc.y += 6;

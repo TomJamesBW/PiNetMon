@@ -107,6 +107,19 @@ BSS aa:00:00:00:00:06(on wlan1)
     assert lk["gen"] == 6 and lk["std"] == "Wi-Fi 6E" and lk["band"] == "6 GHz", lk
     assert W.parse_iw_link("Connected to aa:00:00:00:00:02 (on wlan0)\n\tfreq: 5180\n\ttx bitrate: 433.3 MBit/s VHT-MCS 9 80MHz short GI VHT-NSS 1\n")["std"] == "Wi-Fi 5"
     assert W.parse_iw_link("Connected to aa:00:00:00:00:02 (on wlan0)\n\tfreq: 2437\n\ttx bitrate: 72.2 MBit/s MCS 7 short GI\n")["std"] == "Wi-Fi 4"
+    # Per-channel scan availability (Pi 4 onboard radio in GB blocks UNII-3).
+    pi4gb = W.parse_iw_phy(phy({1: (HT, g24), 2: (VHT, [(5180, False), (5200, False), (5720, True),
+                                                       (5745, True), (5765, True), (5785, True)])}))
+    assert pi4gb["channels"]["5 GHz"] == {"enabled": [36, 40], "disabled": [144, 149, 153, 157]}, pi4gb["channels"]
+    assert pi4gb["channels"]["2.4 GHz"]["disabled"] == [14]
+    assert W.channel_ranges([144, 149, 153, 157, 161, 165]) == "144, 149–165"
+    assert W.channel_ranges([1, 2, 3, 6, 36, 40, 44, 100]) == "1–3, 6, 36–44, 100"
+    assert W.blocked_channels({"channels": pi4gb["channels"]}) == [144, 149, 153, 157]
+    assert W.blocked_channels({"iface": "wlan0"}) == []
+    REG = ("global\ncountry GB: DFS-ETSI\n\t(2400 - 2483 @ 40), (N/A, 20), (N/A)\n\n"
+           "phy#1 (self-managed)\ncountry US: DFS-FCC\n\t(2402 - 2472 @ 40), (N/A, 30), (N/A)\n")
+    assert W.parse_iw_reg(REG, "phy0") == "GB" and W.parse_iw_reg(REG, "phy1") == "US"
+    assert W.parse_iw_reg("global\ncountry 00: DFS-UNSET\n") == "00" and W.parse_iw_reg("") == ""
     print("wifi6: ALL PASS")
 
 

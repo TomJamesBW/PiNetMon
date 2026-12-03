@@ -1,5 +1,20 @@
 # Release history
 
+## 1.2.8 — 3 December 2026
+
+- **Wi-Fi heat map: scanning adapter recorded.** Each survey's JSON now stores the adapter
+  that scanned: interface, MAC, type (onboard/USB), driver, USB product, regulatory
+  country and, per band, which channels it can and cannot scan. heatmap.html and its PDF
+  show this under the title, and the CSV adds `scan_iface` and `scan_mac` columns.
+- **Blocked-channel warning.** If the adapter cannot scan some 5 GHz channels in the
+  current country, heat map setup, the survey screen, heatmap.html and the PDF say which ones.
+  The Pi 4's onboard radio with country GB, for example, cannot scan UNII-3 (149–165), so
+  an AP on those channels was missing from the survey without any warning.
+- **Access point grouping in heatmap.html.** **Show** has a new *Access point* group that
+  combines every SSID and radio of one physical AP (Meraki-style per-SSID BSSIDs), so an
+  AP heard on only one band stands out. Point details and the CSV (`ap_group`) show
+  the AP each BSSID belongs to.
+
 ## 1.2.7 — 3 December 2026
 
 - **Device → Host SMB.** Shares the **Share** folder of a USB drive prepared with Make USB
