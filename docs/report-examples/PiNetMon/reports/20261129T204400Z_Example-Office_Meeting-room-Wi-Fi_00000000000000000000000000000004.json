@@ -12,7 +12,7 @@
   "local_timezone": "GMT",
   "device": {
     "name": "Field Kit 01",
-    "version": "1.0"
+    "version": "1.2.7"
   },
   "adapter": {
     "name": "wlan0",

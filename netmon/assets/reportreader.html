@@ -78,13 +78,23 @@ function valid(r) {
     states.has(r.status) && Array.isArray(r.checks) && r.checks.every(c => c && typeof c.name === 'string' && states.has(c.status));
 }
 function badge(status) { return node('span',status,'badge '+status); }
+// Unknown checks do not turn an otherwise passing run Unknown (reports before 1.2.7 did).
+function overallStatus(r) {
+  const seen = new Set(r.checks.map(c => c.status));
+  return r.status === 'unknown' && seen.has('pass') && !seen.has('fail') && !seen.has('warning') ? 'pass' : r.status;
+}
+function overallLabel(r) {
+  const s = overallStatus(r);
+  return s === 'pass' && r.checks.some(c => c.status === 'unknown') ? 'Pass (with Unknown)' : s;
+}
+function overallBadge(r) { return node('span',overallLabel(r),'badge '+overallStatus(r)); }
 function dateLabel(r) {
   return new Date(r.started_at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}) +
     (r.clock_synchronised === true ? '' : ' · Time unverified');
 }
 function matching() {
   const query = $('search').value.trim().toLowerCase(), status = $('status').value;
-  return [...reports.values()].filter(r => (!status || r.status === status) &&
+  return [...reports.values()].filter(r => (!status || overallStatus(r) === status) &&
     [r.site,r.outlet,r.device.name,r.adapter.name,r.profile,r.technician].join(' ').toLowerCase().includes(query))
     .sort((a,b) => Date.parse(b.started_at)-Date.parse(a.started_at));
 }
@@ -101,7 +111,7 @@ function list() {
     const button = node('button',null,'report-row'+(selected===r.id?' selected':''));
     button.type = 'button'; button.setAttribute('aria-pressed',String(selected===r.id));
     button.append(node('strong',r.site || 'Unnamed site'),node('small',r.outlet || 'Unlabelled outlet'),
-                  node('small',dateLabel(r)),badge(r.status));
+                  node('small',dateLabel(r)),overallBadge(r));
     button.addEventListener('click',() => {selected=r.id;render();});
     $('report-list').append(button);
   }
@@ -132,9 +142,9 @@ function detail() {
   const json=node('button','Download JSON');json.type='button';json.addEventListener('click',() => download(r));
   actions.append(print,json);head.append(title,actions);container.append(head);
   const summary=node('div',null,'summary');
-  const metrics=[['Overall result',r.status.toUpperCase()],['Passed',r.checks.filter(c=>c.status==='pass').length],
+  const metrics=[['Overall result',overallStatus(r).toUpperCase()],['Passed',r.checks.filter(c=>c.status==='pass').length],
     ['Failed',r.checks.filter(c=>c.status==='fail').length],['Duration',Number.isFinite(r.duration_seconds)?r.duration_seconds.toFixed(1)+' s':'Not reported']];
-  for(const [label,v] of metrics) {const box=node('div',null,'metric');box.append(node('span',label),node('strong',v));summary.append(box);}
+  for(const [label,v] of metrics) {const box=node('div',null,'metric');box.append(node('span',label),node('strong',v));if(label==='Overall result'&&overallLabel(r)!==overallStatus(r))box.append(node('span','with Unknown checks'));summary.append(box);}
   container.append(summary);
   if(r.clock_synchronised!==true) container.append(node('p','Time unverified: the Pi had not confirmed clock synchronisation. Date and certificate-related failures may need checking.','notice'));
   if(r.status==='cancelled') container.append(node('p','Test stopped by the technician. This report contains partial results.','notice'));

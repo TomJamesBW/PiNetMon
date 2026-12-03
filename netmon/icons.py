@@ -155,6 +155,12 @@ def tool_icon(s, name, box, colour, width=2):
         line((2, -9), (2, -8))
         rect(-8, -5, 16, 16, r=3)
         line((-3.5, 3), (-1, 5.5), (4, .5))
+    elif name == 'Host SMB':           # folder shared to the network
+        poly((-10, -8), (-3, -8), (-1, -5), (10, -5), (10, 5), (-10, 5))
+        line((0, 5), (0, 9))
+        line((-8, 9), (8, 9))
+        dot(-8, 9, 1.6)
+        dot(8, 9, 1.6)
     elif name == 'Update':             # download into a tray
         line((0, -10), (0, 3))
         line((-5, -2), (0, 3), (5, -2))

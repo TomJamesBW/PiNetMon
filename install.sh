@@ -82,7 +82,7 @@ apt-get update -q
 apt-get install -y -q --no-install-recommends \
   python3 python3-pygame python3-numpy python3-evdev fonts-dejavu-core \
   iputils-ping iputils-arping curl ca-certificates traceroute dnsutils iperf3 lldpd ethtool iproute2 iw rfkill ieee-data coreutils \
-  bluez python3-dbus tcpdump kmod exfatprogs dosfstools
+  bluez python3-dbus tcpdump kmod exfatprogs dosfstools samba
 if [ "$DEVICE" = pocketterm35 ]; then
   # I2C tools let a future battery-gauge check (i2cdetect) run without another install.
   apt-get install -y -q --no-install-recommends i2c-tools || true
@@ -152,6 +152,15 @@ else
 fi
 systemctl enable lldpd >/dev/null 2>&1 || true
 systemctl restart lldpd || true
+
+# Device > Host SMB runs its own temporary smbd (config and passwords under /run, gone at
+# reboot). The distribution's always-on Samba services would hold port 445, so turn them off.
+echo "==> Preparing Host SMB"
+systemctl disable --now smbd nmbd samba-ad-dc >/dev/null 2>&1 || true
+# Share logins map to this locked account; it owns nothing and cannot log in.
+if ! id pinetmon-smb >/dev/null 2>&1; then
+  useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin pinetmon-smb
+fi
 
 echo "==> Installing NetMon to /opt/netmon"
 rm -rf /opt/netmon/netmon

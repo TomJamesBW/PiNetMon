@@ -272,6 +272,68 @@ def heatmap_shots(app):
     cfg.data.update(survey_storage=dict(kind="local"))
 
 
+def usb_and_share_shots(app):
+    """Profile import, Make USB ready and Host SMB with fake drives: nothing is erased or shared."""
+    from unittest.mock import patch
+    from netmon.screens import autotest as AS
+    from netmon.screens.usbprep import UsbPrepScreen
+    from netmon.screens.smbshare import SmbShareScreen
+    from netmon.tools import autotest as A, usbprep as U, smbshare as S
+    gb = 1024 ** 3
+    imported = [("PiNetMonUSB", "a.json", dict(A.PROFILES[1], id="custom-5e2a91c0d4", name="Kent office · floor 2")),
+                ("PiNetMonUSB", "b.json", dict(A.PROFILES[0], id="custom-77b10f3e2a", name="Warehouse dock doors")),
+                ("PiNetMonUSB", "c.json", dict(A.PROFILES[2], id="custom-0c4d8e1f9b", name="Guest Wi-Fi check",
+                                               wifi_ssid="Example Guest"))]
+    def found(job):
+        job.found, job.warnings = imported, []
+    with patch.object(AS, "scan_usb_profiles", side_effect=found):
+        screen = AS.ProfileImportScreen(app, lambda message: None)
+        app.push(screen)
+        for _ in range(100):
+            if screen.update():
+                break
+            time.sleep(.01)
+        snap(app, "54-autotest-import", "AutoTest: import a profile from USB"); app.pop()
+
+    disks = U.usb_disks({"blockdevices": [
+        {"name": "sda", "path": "/dev/sda", "tran": "usb", "rm": True, "type": "disk", "size": 32 * gb,
+         "vendor": "SanDisk", "model": "Ultra Fit", "children": [
+             {"name": "sda1", "path": "/dev/sda1", "label": "OLDSTICK", "fstype": "vfat"}]},
+        {"name": "sdb", "path": "/dev/sdb", "tran": "usb", "rm": True, "type": "disk", "size": 64 * gb,
+         "vendor": "Kingston", "model": "DataTraveler", "children": []}]})
+    with patch.object(U, "usb_disks", return_value=disks), \
+            patch.object(U, "filesystem", return_value=("exfat", U.LABEL_EXFAT)):
+        screen = UsbPrepScreen(app)
+        app.push(screen)
+        screen.pick(disks[0])
+        for line, colour in [("── SanDisk Ultra Fit · /dev/sda · 11:20 ──", T.HEAD), ("• Unmount /media/netmon-usb", T.FG),
+                             ("• Erase old partitions", T.FG), ("• Create partition table", T.FG),
+                             ("• Format exFAT · label PiNetMonUSB", T.FG), ("• Mount", T.FG),
+                             ("• Copy readers, Profile Creator and folders", T.FG),
+                             ("✓ PiNetMonUSB is ready. Safe to remove.", T.GOOD)]:
+            screen.log.append(line, colour)
+        screen.message = ("Ready: safe to remove", T.GOOD)
+        snap(app, "55-make-usb-ready", "Device: Make USB ready"); app.pop()
+
+    drive = {"path": "/dev/sda1", "label": "PiNetMonUSB", "fstype": "exfat", "size": 32 * gb, "mountpoint": None}
+    cfg.set("smb_user", "fieldtech", save=False)
+    cfg.set("smb_min_protocol", "SMB3_00", save=False)
+    app.smb_password = "documentation-only"
+    state = dict(drive="/dev/sda1", label="PiNetMonUSB", user="fieldtech", protocol="SMB3_00",
+                 share="Share", started_at="2026-12-03 11:24")
+    with patch.object(S, "prepared_drives", return_value=[drive]), patch.object(S, "status", return_value={}), \
+            patch.object(S, "addresses", return_value=[("eth0", "192.168.10.37")]):
+        screen = SmbShareScreen(app)
+        app.push(screen)
+        snap(app, "56-host-smb-setup", "Device: Host SMB setup"); app.pop()
+    with patch.object(S, "prepared_drives", return_value=[drive]), patch.object(S, "status", return_value=state), \
+            patch.object(S, "addresses", return_value=[("eth0", "192.168.10.37"), ("wlan1", "192.168.50.23")]):
+        screen = SmbShareScreen(app)
+        app.push(screen)
+        snap(app, "57-host-smb-on", "Device: Host SMB sharing"); app.pop()
+    app.smb_password = None
+
+
 def pocket_extras():
     """PocketTerm35 only: D-pad focus ring and the low-power header marker."""
     app = new_app()
@@ -341,6 +403,7 @@ def main():
     wifi_profile=ProfileScreen(app,dict(PROFILES[2],wifi_ssid="Example Office Wi-Fi"))
     wifi_profile.list.offset=55
     app.push(wifi_profile);snap(app,"44-autotest-wifi","AutoTest: SSID and session password");app.pop()
+    usb_and_share_shots(app)
     menu.select_tab(0)
 
     # Port Info
