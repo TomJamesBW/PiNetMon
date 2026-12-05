@@ -12,6 +12,30 @@ public interface IMdio : IDisposable
     void Write(int reg, int value);
 }
 
+/// <summary>Simulated BCM54213PE for --selftest and screenshots: expansion registers return set values.</summary>
+public sealed class FakeMdio : IMdio
+{
+    readonly Dictionary<int, int> regs = new() { [0] = 0x1140, [2] = 0x600d, [3] = 0x84a2, [4] = 0x1e1, [9] = 0x200, [0x1f] = 0 };
+    readonly Queue<int> ctrls;
+    readonly int fault;
+    readonly int[] lengths;
+    int sel;
+    public FakeMdio(int fault, int[] lengths, params int[] ctrlSequence) { this.fault = fault; this.lengths = lengths; ctrls = new(ctrlSequence.Length > 0 ? ctrlSequence : new[] { 0 }); }
+    public int Read(int reg)
+    {
+        if (reg != 0x15) return regs.GetValueOrDefault(reg);
+        return sel switch
+        {
+            0xfc0 => ctrls.Count > 1 ? ctrls.Dequeue() : ctrls.Peek(),
+            0xfc1 => fault,
+            >= 0xfc2 and <= 0xfc5 => lengths[sel - 0xfc2],
+            _ => 0,
+        };
+    }
+    public void Write(int reg, int value) { if (reg == 0x17) sel = value; else regs[reg] = value; }
+    public void Dispose() { }
+}
+
 /// <summary>Clause-22 MDIO access through SIOCGMIIPHY / SIOCGMIIREG / SIOCSMIIREG.</summary>
 public sealed unsafe class Mdio : IMdio
 {
@@ -47,11 +71,17 @@ public sealed unsafe class Mdio : IMdio
 
 public sealed record PairResult(string Pair, string Status, double? Distance, int Raw, int Code);
 
+/// <summary>Plain-language result: Kind is pass/fail/warn; Notes give each pair's label and kind.</summary>
+public sealed record CableVerdict(string Kind, string Headline, string Detail, Dictionary<string, (string Label, string Kind)> Notes);
+
 public sealed class CableJob : N.ThreadJob
 {
     public volatile List<PairResult> Pairs = new();
     public volatile string Summary = "Pi 4 onboard · test interrupts link";
     public volatile string RestoreError = "";
+    public volatile string Reason = "";
+    public volatile CableVerdict? Verdict;
+    public volatile bool FarEndLive;
     public CableJob(string iface, double nvp, Func<IMdio>? factory = null) : base(_ => { }, false) { Start(_ => CableTest.Run(this, iface, nvp, factory)); }
 }
 
@@ -86,6 +116,65 @@ public static class CableTest
         return pairs;
     }
 
+    public const int Attempts = 3;   // a busy/invalid reading is retried; a far-end device often disturbs one
+
+    /// <summary>
+    /// An open pair reflects where the copper ends. All four open at about the same distance is a
+    /// good cable with nothing terminating the far end; one open noticeably short of the others is
+    /// a break at that point (cable.verdict in the Python app).
+    /// </summary>
+    public static CableVerdict? Verdict(List<PairResult> pairs, bool farEndLive = false)
+    {
+        if (pairs.Count == 0) return null;
+        var notes = new Dictionary<string, (string, string)>();
+        var unknown = pairs.Where(p => p.Status == "Unknown").Select(p => p.Pair).ToList();
+        var shorts = pairs.Where(p => p.Status is "Short" or "Cross-short").ToList();
+        var opens = pairs.Where(p => p.Status == "Open").ToList();
+        var oks = pairs.Where(p => p.Status == "OK").ToList();
+        var reached = opens.Where(p => p.Distance != null).Select(p => p.Distance!.Value).ToList();
+        double? far = reached.Count > 0 ? reached.Max() : null;
+        double tolerance = far is double f ? Math.Max(0.5, 0.10 * f) : 0;
+        var breaks = new List<PairResult>();
+        foreach (var p in opens)
+        {
+            if (p.Distance is not double d) notes[p.Pair] = ("Open", "warn");
+            else if (oks.Count > 0 || d < far!.Value - tolerance) { breaks.Add(p); notes[p.Pair] = ("Break", "fail"); }
+            else notes[p.Pair] = ("Reaches end", "pass");
+        }
+        foreach (var p in oks) notes[p.Pair] = ("Terminated", "pass");
+        foreach (var p in shorts) notes[p.Pair] = (p.Status, "fail");
+        foreach (var l in unknown) notes[l] = ("No reading", "warn");
+        static string Where(PairResult p) => p.Distance is double d ? $" at {d:0.0} m" : "";
+        if (shorts.Count > 0)
+        {
+            var p = shorts[0];
+            var kind = p.Status == "Short" ? "short" : "cross-short";
+            var more = shorts.Count > 1 ? $" (+{shorts.Count - 1} more)" : "";
+            return new("fail", $"Pair {p.Pair} {kind}{Where(p)}{more}", "Wires touching or mis-terminated at that point; re-terminate or replace the cable.", notes);
+        }
+        if (breaks.Count > 0)
+        {
+            var p = breaks.OrderBy(b => b.Distance).First();
+            var rest = oks.Count == 0 && far != null ? $"; others reach ≈ {far:0.0} m" : "";
+            var more = breaks.Count > 1 ? $" (+{breaks.Count - 1} more)" : "";
+            return new("fail", $"Pair {p.Pair} break{Where(p)}{more}", $"Copper ends early on that pair{rest}.", notes);
+        }
+        if (unknown.Count > 0)
+            return new("warn", $"No reading on pair{(unknown.Count > 1 ? "s" : "")} {string.Join(", ", unknown)}", "Retry with the far end unplugged.", notes);
+        if (opens.Count == pairs.Count && far != null)
+        {
+            var detail = $"Cable ≈ {far:0.0} m · nothing terminating the far end";
+            if (farEndLive) detail += " (a device was connected; unplug it if this is unexpected)";
+            return new("pass", $"All {pairs.Count} pairs reach the far end", detail, notes);
+        }
+        if (oks.Count == pairs.Count)
+            return new("pass", $"All {pairs.Count} pairs terminated at the far end", "A device is connected. Unplug the far end to measure the length.", notes);
+        return new("warn", "Mixed result", "Retry with the far end unplugged.", notes);
+    }
+
+    /// <summary>True when the link was up before the test: a device is signalling at the far end.</summary>
+    public static bool FarEndActive(string iface) => N.ReadF($"/sys/class/net/{iface}/carrier") == "1";
+
     public static bool Supported(string iface)
     {
         var model = N.ReadF("/proc/device-tree/model").TrimEnd('\0');
@@ -97,14 +186,23 @@ public static class CableTest
         job.Pairs = new();
         job.Summary = "Preparing hardware";
         job.RestoreError = "";
+        job.Reason = "";
+        job.Verdict = null;
+        job.FarEndLive = false;
         job.Emit("Experimental Broadcom ECD. Link drops during testing; far end unplugged gives cleaner reflections.", T.WARN);
         if (factory == null && !Supported(iface))
         {
             job.Summary = "Use the Pi 4 onboard Ethernet port";
+            job.Reason = "Cable testing needs the Pi 4 onboard Ethernet port; USB adapters are not supported.";
             job.Emit(job.Summary + "; USB adapters are not supported by this backend.", T.WARN);
             return;
         }
-        if (!Monitor.TryEnter(Lock)) { job.Summary = "Another cable test is finishing"; job.Emit(job.Summary, T.WARN); return; }
+        if (!Monitor.TryEnter(Lock)) { job.Summary = "Another cable test is finishing"; job.Reason = job.Summary + "; try again in a moment."; job.Emit(job.Summary, T.WARN); return; }
+        if (factory == null && FarEndActive(iface))
+        {
+            job.FarEndLive = true;
+            job.Emit("A device is connected at the far end. Its link signals disturb the measurement: unplug the cable from the switch or device for reliable results.", T.WARN);
+        }
         IMdio? mdio = null;
         var saved = new Dictionary<int, int>();
         int? legacy = null;
@@ -142,21 +240,35 @@ public static class CableTest
             mdio.Write(ADV, 1);
             mdio.Write(GIG, 0);
             job.Summary = "Measuring four copper pairs";
-            WriteExp(mdio, CTRL, RUN | 0x1000);
-            var sw = Stopwatch.StartNew();
-            Thread.Sleep(250);
-            int ctrl;
-            while (true)
+            int ctrl = 0, fault = 0;
+            int[] lengths = Array.Empty<int>();
+            bool timedOut = false;
+            for (int attempt = 1; attempt <= Attempts; attempt++)
             {
-                if (job.Cancel) { job.Summary = "Stopped; restoring link"; return; }
-                ctrl = ReadExp(mdio, CTRL);
-                if ((ctrl & (RUN | BUSY)) == 0) break;
-                if (sw.Elapsed.TotalSeconds >= 3) throw new TimeoutException("TDR did not finish; no cable verdict available");
-                Thread.Sleep(50);
+                WriteExp(mdio, CTRL, RUN | 0x1000);
+                var sw = Stopwatch.StartNew();
+                Thread.Sleep(250);
+                timedOut = false;
+                while (true)
+                {
+                    if (job.Cancel) { job.Summary = "Stopped; restoring link"; return; }
+                    ctrl = ReadExp(mdio, CTRL);
+                    if ((ctrl & (RUN | BUSY)) == 0) break;
+                    if (sw.Elapsed.TotalSeconds >= 3) { timedOut = true; break; }
+                    Thread.Sleep(50);
+                }
+                if (!timedOut)
+                {
+                    fault = ReadExp(mdio, FAULT);
+                    lengths = Enumerable.Range(0, 4).Select(i => ReadExp(mdio, LENGTH + i)).ToArray();
+                    job.Emit($"ECD ctrl=0x{ctrl:x4} fault=0x{fault:x4} lengths=" + string.Join(",", lengths.Select(x => $"0x{x:x4}")), T.HEAD);
+                }
+                bool usable = !timedOut && (ctrl & (RUN | BUSY | INVALID | METRES)) == 0;
+                if (usable || attempt == Attempts) break;
+                job.Emit($"Attempt {attempt} of {Attempts}: {(timedOut ? "did not finish" : "reading was invalid")}; retrying", T.WARN);
+                Thread.Sleep(1000);
             }
-            int fault = ReadExp(mdio, FAULT);
-            var lengths = Enumerable.Range(0, 4).Select(i => ReadExp(mdio, LENGTH + i)).ToArray();
-            job.Emit($"ECD ctrl=0x{ctrl:x4} fault=0x{fault:x4} lengths=" + string.Join(",", lengths.Select(x => $"0x{x:x4}")), T.HEAD);
+            if (timedOut) throw new TimeoutException("TDR did not finish; no cable verdict available");
             job.Pairs = Decode(ctrl, fault, lengths, nvp);
             foreach (var p in job.Pairs)
             {
@@ -164,10 +276,16 @@ public static class CableTest
                 job.Emit($"Pair {p.Pair}: {p.Status}; reflection {distance}", p.Status == "OK" ? T.GOOD : T.WARN);
             }
             job.Summary = job.Pairs.All(p => p.Status != "Unknown") ? "Measurement complete" : "Inconclusive pairs; see RAW";
+            var v = Verdict(job.Pairs, job.FarEndLive);
+            job.Verdict = v;
+            if (v != null) job.Emit($"{v.Headline}. {v.Detail}", v.Kind == "pass" ? T.GOOD : v.Kind == "fail" ? T.BAD : T.WARN);
         }
         catch (Exception e) when (e is IOException or ArgumentException or TimeoutException or KeyNotFoundException or IndexOutOfRangeException)
         {
             job.Summary = "Inconclusive / unavailable";
+            job.Reason = job.FarEndLive && e is not IOException
+                ? "No usable reading with a device connected at the far end. Unplug the cable from the switch and test again."
+                : e.Message;
             job.Emit(e.Message, T.WARN);
         }
         finally

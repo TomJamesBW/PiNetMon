@@ -77,6 +77,75 @@ def decode(ctrl, fault, lengths, nvp=69):
     return pairs
 
 
+ATTEMPTS = 3          # a busy/invalid reading is retried; a far-end device often disturbs one
+
+
+def verdict(pairs, far_end_live=False):
+    """Plain-language result for four decoded pairs.
+
+    An open pair reflects at the point the copper ends. All four open at about the same
+    distance is a good cable with nothing terminating the far end; one open noticeably short of
+    the others is a break at that point. Returns None without pairs, else a dict with kind
+    (pass/fail/warn), headline, detail and per-pair notes {letter: (label, kind)}.
+    """
+    if not pairs:
+        return None
+    notes = {}
+    by = {p['pair']: p for p in pairs}
+    unknown = [p['pair'] for p in pairs if p['status'] == 'Unknown']
+    shorts = [p for p in pairs if p['status'] in ('Short', 'Cross-short')]
+    opens = [p for p in pairs if p['status'] == 'Open']
+    oks = [p for p in pairs if p['status'] == 'OK']
+    far = max((p['distance'] for p in opens if p['distance'] is not None), default=None)
+    tolerance = max(0.5, 0.10 * far) if far is not None else 0
+    breaks = []
+    for p in opens:
+        d = p['distance']
+        if d is None:
+            notes[p['pair']] = ('Open', 'warn')
+        elif oks or d < far - tolerance:
+            breaks.append(p)
+            notes[p['pair']] = ('Break', 'fail')
+        else:
+            notes[p['pair']] = ('Reaches end', 'pass')
+    for p in oks:
+        notes[p['pair']] = ('Terminated', 'pass')
+    for p in shorts:
+        notes[p['pair']] = ('Short' if p['status'] == 'Short' else 'Cross-short', 'fail')
+    for letter in unknown:
+        notes[letter] = ('No reading', 'warn')
+    where = lambda p: f" at {p['distance']:.1f} m" if p['distance'] is not None else ''
+    if shorts:
+        p = shorts[0]
+        kind = 'short' if p['status'] == 'Short' else 'cross-short'
+        others = f" (+{len(shorts) - 1} more)" if len(shorts) > 1 else ''
+        return dict(kind='fail', headline=f"Pair {p['pair']} {kind}{where(p)}{others}",
+                    detail='Wires touching or mis-terminated at that point; re-terminate or replace the cable.', notes=notes)
+    if breaks:
+        p = min(breaks, key=lambda b: b['distance'])
+        rest = f"; others reach ≈ {far:.1f} m" if not oks and far is not None else ''
+        others = f" (+{len(breaks) - 1} more)" if len(breaks) > 1 else ''
+        return dict(kind='fail', headline=f"Pair {p['pair']} break{where(p)}{others}",
+                    detail=f"Copper ends early on that pair{rest}.", notes=notes)
+    if unknown:
+        return dict(kind='warn', headline=f"No reading on pair{'s' if len(unknown) > 1 else ''} {', '.join(unknown)}",
+                    detail='Retry with the far end unplugged.', notes=notes)
+    if opens and len(opens) == len(pairs) and far is not None:
+        detail = f"Cable ≈ {far:.1f} m · nothing terminating the far end"
+        if far_end_live:
+            detail += ' (a device was connected; unplug it if this is unexpected)'
+        return dict(kind='pass', headline=f"All {len(pairs)} pairs reach the far end", detail=detail, notes=notes)
+    if oks and len(oks) == len(pairs):
+        return dict(kind='pass', headline=f"All {len(pairs)} pairs terminated at the far end",
+                    detail='A device is connected. Unplug the far end to measure the length.', notes=notes)
+    return dict(kind='warn', headline='Mixed result', detail='Retry with the far end unplugged.', notes=notes)
+
+
+def far_end_active(iface):
+    """True when the link was up before the test: a device is signalling at the far end."""
+    return N.readf(f'/sys/class/net/{iface}/carrier') == '1'
+
+
 def supported(iface):
     details = N.iface_details(iface)
     model = N.readf('/proc/device-tree/model').rstrip('\0')
@@ -88,15 +157,24 @@ def run(job, iface, nvp=69, mdio_factory=None):
     job.pairs = []
     job.summary = 'Preparing hardware'
     job.restore_error = ''
+    job.reason = ''
+    job.verdict = None
+    job.far_end_live = False
     job.emit('Experimental Broadcom ECD. Link drops during testing; far end unplugged gives cleaner reflections.', T.WARN)
     if mdio_factory is None and not supported(iface):
         job.summary = 'Use the Pi 4 onboard Ethernet port'
+        job.reason = 'Cable testing needs the Pi 4 onboard Ethernet port; USB adapters are not supported.'
         job.emit(job.summary + '; USB adapters are not supported by this backend.', T.WARN)
         return
     if not _LOCK.acquire(blocking=False):
         job.summary = 'Another cable test is finishing'
+        job.reason = job.summary + '; try again in a moment.'
         job.emit(job.summary, T.WARN)
         return
+    if mdio_factory is None and far_end_active(iface):
+        job.far_end_live = True
+        job.emit('A device is connected at the far end. Its link signals disturb the measurement: '
+                 'unplug the cable from the switch or device for reliable results.', T.WARN)
     mdio = None
     saved = {}
     legacy = None
@@ -139,31 +217,50 @@ def run(job, iface, nvp=69, mdio_factory=None):
         mdio.write(ADV, 1)
         mdio.write(GIG, 0)
         job.summary = 'Measuring four copper pairs'
-        mdio.write_exp(CTRL, RUN | 0x1000)
-        deadline = time.monotonic()+3
-        time.sleep(.25)
-        while True:
-            if job.cancel:
-                job.summary = 'Stopped; restoring link'
-                return
-            ctrl = mdio.read_exp(CTRL)
-            if not ctrl & (RUN | BUSY):
+        for attempt in range(1, ATTEMPTS + 1):
+            mdio.write_exp(CTRL, RUN | 0x1000)
+            deadline = time.monotonic()+3
+            time.sleep(.25)
+            timed_out = False
+            while True:
+                if job.cancel:
+                    job.summary = 'Stopped; restoring link'
+                    return
+                ctrl = mdio.read_exp(CTRL)
+                if not ctrl & (RUN | BUSY):
+                    break
+                if time.monotonic() >= deadline:
+                    timed_out = True
+                    break
+                time.sleep(.05)
+            fault = mdio.read_exp(FAULT) if not timed_out else 0
+            lengths = [mdio.read_exp(LENGTH+i) for i in range(4)] if not timed_out else []
+            if not timed_out:
+                job.emit(f'ECD ctrl=0x{ctrl:04x} fault=0x{fault:04x} lengths=' +
+                         ','.join(f'0x{x:04x}' for x in lengths), T.HEAD)
+            usable = not timed_out and not ctrl & (RUN | BUSY | INVALID | METRES)
+            if usable or attempt == ATTEMPTS:
                 break
-            if time.monotonic() >= deadline:
-                raise TimeoutError('TDR did not finish; no cable verdict available')
-            time.sleep(.05)
-        fault = mdio.read_exp(FAULT)
-        lengths = [mdio.read_exp(LENGTH+i) for i in range(4)]
-        job.emit(f'ECD ctrl=0x{ctrl:04x} fault=0x{fault:04x} lengths=' +
-                 ','.join(f'0x{x:04x}' for x in lengths), T.HEAD)
+            why = 'did not finish' if timed_out else 'reading was invalid'
+            job.emit(f'Attempt {attempt} of {ATTEMPTS}: {why}; retrying', T.WARN)
+            time.sleep(1)
+        if timed_out:
+            raise TimeoutError('TDR did not finish; no cable verdict available')
         job.pairs = decode(ctrl, fault, lengths, nvp)
         for pair in job.pairs:
             distance = 'not measured' if pair['distance'] is None else f"~{pair['distance']:.1f} m"
             job.emit(f"Pair {pair['pair']}: {pair['status']}; reflection {distance}",
                      T.GOOD if pair['status']=='OK' else T.WARN)
         job.summary = 'Measurement complete' if all(p['status']!='Unknown' for p in job.pairs) else 'Inconclusive pairs; see RAW'
+        job.verdict = verdict(job.pairs, job.far_end_live)
+        if job.verdict:
+            job.emit(job.verdict['headline'] + '. ' + job.verdict['detail'],
+                     T.GOOD if job.verdict['kind'] == 'pass' else T.BAD if job.verdict['kind'] == 'fail' else T.WARN)
     except (OSError, ValueError, TimeoutError, KeyError, IndexError) as error:
         job.summary = 'Inconclusive / unavailable'
+        job.reason = str(error)
+        if job.far_end_live and not isinstance(error, OSError):
+            job.reason = 'No usable reading with a device connected at the far end. Unplug the cable from the switch and test again.'
         job.emit(str(error), T.WARN)
     finally:
         errors = []

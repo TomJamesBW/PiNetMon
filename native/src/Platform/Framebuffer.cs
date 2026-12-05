@@ -53,6 +53,23 @@ public sealed unsafe class Framebuffer : IDisposable
         ConsoleGraphics(true);
     }
 
+    /// <summary>In-memory panel for --selftest: same conversion and diffing, no device.</summary>
+    public Framebuffer(int physW, int physH, int bpp, string rotation)
+    {
+        Device = "memory"; fd = -1;
+        PhysW = physW; PhysH = physH; Bpp = bpp; Stride = physW * bpp / 8;
+        (rLen, gLen, bLen) = bpp == 16 ? (5, 6, 5) : (8, 8, 8);
+        (rOff, gOff, bOff) = bpp == 16 ? (11, 5, 0) : (16, 8, 0);
+        length = (nint)Stride * physH;
+        mapBase = System.Runtime.InteropServices.NativeMemory.AllocZeroed((nuint)length);
+        mem = (byte*)mapBase;
+        Rotation = ResolveRotation(rotation, PhysW, PhysH);
+    }
+
+    /// <summary>Panel memory as it stands (in-memory panel only, for --selftest).</summary>
+    public byte[] Contents() => new ReadOnlySpan<byte>(mem, (int)length).ToArray();
+    public long RowsWritten;
+
     public string Describe() => $"{Device} {PhysW}x{PhysH} {Bpp}bpp rot {Rotation}";
 
     static string ReadSys(string p) { try { return File.ReadAllText(p).Trim('\0', '\n', ' '); } catch { return ""; } }
@@ -186,12 +203,46 @@ public sealed unsafe class Framebuffer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Show a frame. The canvas is converted into a panel-format copy first, then only the panel
+    /// rows that changed are written. Comparing in panel space matters when the display is rotated:
+    /// a few changed canvas rows become a few panel columns, which touch every panel row, so a
+    /// canvas-space diff rewrote the whole SPI panel each frame (the screensaver ran at ~3 fps).
+    /// </summary>
     public void Present(Canvas c)
     {
+        int rowBytes = PhysW * (Bpp / 8);
         last ??= new uint[c.PixelWidth * c.PixelHeight];
-        Write(c, mem, lastValid ? last : null, last);
+        if (phys == null) { phys = new byte[rowBytes * PhysH]; shown = new byte[rowBytes * PhysH]; }
+        bool full = !lastValid;
+        fixed (byte* p = phys)
+            if (!Write(c, p, rowBytes, full ? null : last, last)) return;   // nothing changed
+        var cur = phys.AsSpan();
+        var old = shown!.AsSpan();
+        int y = 0;
+        while (y < PhysH)
+        {
+            if (!full && cur.Slice(y * rowBytes, rowBytes).SequenceEqual(old.Slice(y * rowBytes, rowBytes))) { y++; continue; }
+            // Copy a run of changed rows at once (gaps of a few unchanged rows are included).
+            int start = y, end = y + 1, quiet = 0;
+            while (end < PhysH && quiet < SpanGap)
+            {
+                bool same = !full && cur.Slice(end * rowBytes, rowBytes).SequenceEqual(old.Slice(end * rowBytes, rowBytes));
+                quiet = same ? quiet + 1 : 0;
+                end++;
+            }
+            end -= quiet;
+            for (int r = start; r < end; r++)
+                cur.Slice(r * rowBytes, rowBytes).CopyTo(new Span<byte>(mem + r * Stride, rowBytes));
+            RowsWritten += end - start;
+            cur.Slice(start * rowBytes, (end - start) * rowBytes).CopyTo(old.Slice(start * rowBytes));
+            y = end;
+        }
         lastValid = true;
     }
+
+    const int SpanGap = 16;   // as display.FBDisplay.SPAN_GAP
+    byte[]? phys, shown;
 
     /// <summary>Full raw framebuffer image for the dependency-free final shutdown hook (display.frame_bytes).</summary>
     public byte[] FrameBytes(Canvas c)
@@ -199,23 +250,26 @@ public sealed unsafe class Framebuffer : IDisposable
         int bppB = Bpp / 8;
         long baseOff = (byte*)mem - (byte*)mapBase;
         var data = new byte[baseOff + (long)Stride * (PhysH - 1) + PhysW * bppB];
-        fixed (byte* d = data) Write(c, d + baseOff, null, null);
+        fixed (byte* d = data) Write(c, d + baseOff, Stride, null, null);
         return data;
     }
 
-    /// <summary>Convert the canvas into panel format at dst; rows equal to prev are skipped.</summary>
-    void Write(Canvas c, byte* dstBase, uint[]? prev, uint[]? store)
+    /// <summary>Convert the canvas into panel format at dst (rows dstStride apart). Canvas rows equal
+    /// to prev are skipped; returns whether anything was converted.</summary>
+    bool Write(Canvas c, byte* dstBase, int dstStride, uint[]? prev, uint[]? store)
     {
         int w = c.PixelWidth, h = c.PixelHeight;
         if (w != Width || h != Height) throw new ArgumentException("frame dimensions do not match the display");
         byte* src = c.Pixels;
         int sstride = c.Stride;
         int bppB = Bpp / 8;
+        bool any = false;
         for (int y = 0; y < h; y++)
         {
             uint* row = (uint*)(src + y * sstride);
             if (prev != null)
                 fixed (uint* p = prev) if (RowEqual(row, p + y * w, w)) continue;
+            any = true;
             if (store != null) new ReadOnlySpan<uint>(row, w).CopyTo(store.AsSpan(y * w, w));
             for (int x = 0; x < w; x++)
             {
@@ -229,7 +283,7 @@ public sealed unsafe class Framebuffer : IDisposable
                     case 270: px_ = PhysW - 1 - y; py_ = x; break;
                     default: px_ = x; py_ = y; break;
                 }
-                byte* dst = dstBase + py_ * Stride + px_ * bppB;
+                byte* dst = dstBase + py_ * dstStride + px_ * bppB;
                 uint r = (px >> 16) & 255, g = (px >> 8) & 255, b = px & 255;
                 uint v = ((r >> (8 - rLen)) << rOff) | ((g >> (8 - gLen)) << gOff) | ((b >> (8 - bLen)) << bOff);
                 if (Bpp == 16) *(ushort*)dst = (ushort)v;
@@ -241,6 +295,7 @@ public sealed unsafe class Framebuffer : IDisposable
                 }
             }
         }
+        return any;
     }
 
     bool lastValid;
@@ -255,6 +310,7 @@ public sealed unsafe class Framebuffer : IDisposable
         // Keep the last frame (and graphics mode) through restarts, like the Python app.
         if (RestoreConsole) ConsoleGraphics(false);
         if (ttyFd >= 0) { Libc.close(ttyFd); ttyFd = -1; }
+        if (fd < 0) { System.Runtime.InteropServices.NativeMemory.Free(mapBase); return; }
         Libc.munmap(mapBase, length);
         Libc.close(fd);
     }

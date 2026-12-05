@@ -122,10 +122,67 @@ public static class Cli
         }
         SpeedStopChecks(Check);
         UpdateScreenChecks(Check);
+        CableChecks(Check);
+        PanelChecks(Check);
         var (src, so) = N.Sh(new[] { "sh", "-c", "echo sh-ok" }, 5);
         Check("N.Sh", src == 0 && so.Trim() == "sh-ok", $"rc={src}");
         Console.WriteLine(failures == 0 ? "All checks passed" : $"{failures} check(s) failed");
         return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>Screensaver on a rotated SPI panel: only the rows the ball crosses are written, and
+    /// the panel always matches a full redraw.</summary>
+    static void PanelChecks(Action<string, bool, string> check)
+    {
+        foreach (var (name, rotation) in new[] { ("landscape", "landscape"), ("portrait", "portrait") })
+        {
+            using var fb = new Framebuffer(320, 480, 16, rotation);
+            using var canvas = new Canvas(fb.Width, fb.Height, 1);
+            var app = new App(Config.InMemory(), canvas, headless: true);
+            var saver = new ScreensaverScreen(app);
+            saver.EnsureBuilt();
+            app.Stack.Add(saver);
+            int frames = 60;
+            saver.Update(); app.Dirty = true; app.Render(); fb.Present(canvas);   // first, full frame
+            long before = fb.RowsWritten;
+            var t0 = App.Now();
+            for (int i = 0; i < frames; i++)
+            {
+                Thread.Sleep(5);
+                saver.Update(); app.Dirty = true; app.Render(); fb.Present(canvas);
+            }
+            double perFrame = (fb.RowsWritten - before) / (double)frames;
+            check($"screensaver ({name}): rows written per frame", perFrame < fb.PhysH * 0.35, $"{perFrame:0} of {fb.PhysH} panel rows");
+            check($"screensaver ({name}): panel matches a full redraw", fb.Contents().AsSpan().SequenceEqual(fb.FrameBytes(canvas)), "");
+        }
+    }
+
+    /// <summary>Cable verdicts (same cases as the Python tests) and a retried invalid reading.</summary>
+    static void CableChecks(Action<string, bool, string> check)
+    {
+        PairResult P(string l, string s, double? d = null) => new(l, s, d, 0, 0);
+        var good = CableTest.Verdict(new() { P("A", "Open", 2.5), P("B", "Open", 2.4), P("C", "Open", 2.6), P("D", "Open", 2.5) })!;
+        check("cable: four equal opens = good cable", good.Kind == "pass" && good.Headline == "All 4 pairs reach the far end" && good.Detail.Contains("2.6 m"), good.Headline);
+        var brk = CableTest.Verdict(new() { P("A", "Open", 25.0), P("B", "Open", 11.2), P("C", "Open", 24.6), P("D", "Open", 25.1) })!;
+        check("cable: one short open = break", brk.Kind == "fail" && brk.Headline == "Pair B break at 11.2 m", brk.Headline);
+        var near = CableTest.Verdict(new() { P("A", "Open", 2.0), P("B", "Open", 2.5), P("C", "Open", 2.4), P("D", "Open", 2.5) })!;
+        check("cable: short runs allow half a metre", near.Kind == "pass", near.Headline);
+        var term = CableTest.Verdict(new() { P("A", "OK"), P("B", "OK"), P("C", "OK"), P("D", "OK") })!;
+        check("cable: all OK = terminated", term.Kind == "pass" && term.Headline.Contains("terminated"), term.Headline);
+        var mixed = CableTest.Verdict(new() { P("A", "OK"), P("B", "OK"), P("C", "Open", 3.1), P("D", "OK") })!;
+        check("cable: open beside terminated = break", mixed.Headline == "Pair C break at 3.1 m", mixed.Headline);
+        var sh = CableTest.Verdict(new() { P("A", "Open", 5.0), P("B", "Short", 1.5), P("C", "Open", 5.0), P("D", "Cross-short", 1.6) })!;
+        check("cable: short reported first", sh.Headline == "Pair B short at 1.5 m (+1 more)", sh.Headline);
+        // 244 ticks ≈ 2.5 m at 69% NVP; first reading invalid (0x0008), second good.
+        var job = new CableJob("eth0", 69, () => new FakeMdio(0x2222, new[] { 244, 240, 248, 244 }, 0x0008, 0));
+        var until = DateTime.UtcNow.AddSeconds(15);
+        while (job.Running && DateTime.UtcNow < until) Thread.Sleep(50);
+        var lines = job.Lines.All().Select(l => l.Text).ToList();
+        check("cable: invalid reading retried", lines.Any(l => l.StartsWith("Attempt 1 of 3")) && job.Verdict?.Kind == "pass", job.Verdict?.Headline ?? job.Reason);
+        var bad = new CableJob("eth0", 69, () => new FakeMdio(0x2222, new[] { 244, 240, 248, 244 }, 0x0008));
+        until = DateTime.UtcNow.AddSeconds(15);
+        while (bad.Running && DateTime.UtcNow < until) Thread.Sleep(50);
+        check("cable: always invalid gives a reason", bad.Pairs.Count == 0 && bad.Reason.Contains("unplug the far end"), bad.Reason);
     }
 
     /// <summary>Device → Update with a stand-in updater: the check finishes, then Install runs it.</summary>
@@ -465,6 +522,10 @@ static class Screenshots
             var first = bt.Scanner.Devices.Keys.First();
             Shot("bluetooth-find", new BtFindScreen(app, bt, first), null, 2);
             Shot("bluetooth-detail", new BtDeviceScreen(app, bt, bt.Scanner.Devices.Keys.Skip(1).First()));
+            var cableGood = new CableScreen(app);
+            Shot("cable-good", cableGood, () => { var j = cableGood.StartSimulated(() => new FakeMdio(0x2222, new[] { 244, 240, 248, 244 })); while (j.Running) Thread.Sleep(20); }, 2);
+            var cableBreak = new CableScreen(app);
+            Shot("cable-break", cableBreak, () => { var j = cableBreak.StartSimulated(() => new FakeMdio(0x2222, new[] { 2440, 1090, 2400, 2445 })); while (j.Running) Thread.Sleep(20); }, 2);
             Shot("interfaces", new InterfaceScreen(app));
             Shot("ip-settings", new IpConfigScreen(app));
             Shot("settings", new SettingsScreen(app));

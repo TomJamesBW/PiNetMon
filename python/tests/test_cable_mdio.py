@@ -30,6 +30,43 @@ class FakeMdio:
     def close(self):self.closed=True
 
 
+def pair(letter,status,distance=None):
+    return dict(pair=letter,status=status,distance=distance,raw=0,code=0)
+
+
+class CableVerdictTests(unittest.TestCase):
+    def test_all_open_same_length_is_a_good_cable(self):
+        v=C.verdict([pair('A','Open',2.5),pair('B','Open',2.4),pair('C','Open',2.6),pair('D','Open',2.5)])
+        self.assertEqual(v['kind'],'pass')
+        self.assertEqual(v['headline'],'All 4 pairs reach the far end')
+        self.assertIn('2.6 m',v['detail'])
+        self.assertEqual(set(n for n,_ in v['notes'].values()),{'Reaches end'})
+    def test_one_short_open_is_a_break(self):
+        v=C.verdict([pair('A','Open',25.0),pair('B','Open',11.2),pair('C','Open',24.6),pair('D','Open',25.1)])
+        self.assertEqual(v['kind'],'fail')
+        self.assertEqual(v['headline'],'Pair B break at 11.2 m')
+        self.assertIn('others reach ≈ 25.1 m',v['detail'])
+        self.assertEqual(v['notes']['B'],('Break','fail'))
+        self.assertEqual(v['notes']['A'],('Reaches end','pass'))
+    def test_short_runs_allow_half_a_metre(self):
+        v=C.verdict([pair('A','Open',2.0),pair('B','Open',2.5),pair('C','Open',2.4),pair('D','Open',2.5)])
+        self.assertEqual(v['kind'],'pass')
+    def test_all_ok_means_terminated(self):
+        v=C.verdict([pair(x,'OK') for x in 'ABCD'])
+        self.assertEqual(v['kind'],'pass')
+        self.assertIn('terminated',v['headline'])
+    def test_open_beside_terminated_pairs_is_a_break(self):
+        v=C.verdict([pair('A','OK'),pair('B','OK'),pair('C','Open',3.1),pair('D','OK')])
+        self.assertEqual((v['kind'],v['headline']),('fail','Pair C break at 3.1 m'))
+    def test_short_wins(self):
+        v=C.verdict([pair('A','Open',5.0),pair('B','Short',1.5),pair('C','Open',5.0),pair('D','Cross-short',1.6)])
+        self.assertEqual(v['headline'],'Pair B short at 1.5 m (+1 more)')
+    def test_unknown_is_inconclusive(self):
+        v=C.verdict([pair('A','Open',5.0),pair('B','Unknown'),pair('C','Open',5.0),pair('D','Open',5.0)])
+        self.assertEqual(v['kind'],'warn')
+        self.assertIsNone(C.verdict([]))
+
+
 class CableMdioTests(unittest.TestCase):
     def job(self):
         j=SimpleNamespace(cancel=False,lines=[])
@@ -52,6 +89,28 @@ class CableMdioTests(unittest.TestCase):
         self.assertIsNone(j.pairs[0]['distance'])
         self.assertEqual(j.pairs[1]['distance'],10)
         self.assert_restored(phy)
+    def test_invalid_reading_is_retried(self):
+        phy=FakeMdio(fault=0x2222);reads=[C.INVALID,0];phy.ctrl=None
+        phy.on_ctrl=lambda:setattr(phy,'ctrl',reads.pop(0) if reads else 0)
+        j=self.run_phy(phy)
+        self.assertEqual([p['status'] for p in j.pairs],['Open']*4)
+        self.assertTrue(any('Attempt 1 of 3' in t for t,_ in j.lines))
+        self.assertEqual(j.verdict['kind'],'fail')        # 0xffff on A has no distance; B..D differ
+        self.assert_restored(phy)
+    def test_invalid_every_time_gives_a_reason(self):
+        phy=FakeMdio(ctrl=C.INVALID);j=self.run_phy(phy)
+        self.assertEqual(j.pairs,[])
+        self.assertEqual(sum('ECD ctrl' in t for t,_ in j.lines),C.ATTEMPTS)
+        self.assertIn('unplug the far end',j.reason)
+    def test_far_end_device_is_reported(self):
+        phy=FakeMdio(ctrl=C.INVALID);j=self.job()
+        with patch.object(C,'far_end_active',return_value=True),patch.object(C,'supported',return_value=True), \
+             patch.object(C,'Mdio',return_value=phy),patch.object(C.N,'sh',return_value=(0,'[{"flags":["UP"]}]')), \
+             patch.object(C.time,'sleep'):
+            C.run(j,'eth0')
+        self.assertTrue(j.far_end_live)
+        self.assertIn('Unplug the cable from the switch',j.reason)
+        self.assertTrue(any('device is connected at the far end' in t for t,_ in j.lines))
     def test_wrong_phy_has_no_writes(self):
         phy=FakeMdio(uid=0x600d84a0);j=self.run_phy(phy)
         self.assertEqual(phy.writes,[])
@@ -67,7 +126,8 @@ class CableMdioTests(unittest.TestCase):
         self.assert_restored(phy)
     def test_busy_timeout_returns_no_pairs(self):
         phy=FakeMdio(ctrl=C.RUN|C.BUSY)
-        with patch.object(C.time,'monotonic',side_effect=[0,4]):
+        clock=iter(range(0,1000,4))
+        with patch.object(C.time,'monotonic',side_effect=lambda:next(clock)):
             j=self.run_phy(phy)
         self.assertEqual(j.pairs,[])
         self.assert_restored(phy)

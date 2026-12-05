@@ -76,29 +76,48 @@ class CableScreen(Screen):
 
     def draw_body(self,s):
         job=self.job
-        summary=self.ifc+' · '+getattr(job,'summary','Pi 4 onboard · test interrupts link')
-        text(s,summary,(P(8),self.hdr+P(45)),11,T.WARN if job and getattr(job,'restore_error','') else T.DIM,max_w=self.W-P(16))
+        verdict=getattr(job,'verdict',None)
+        reason=getattr(job,'reason','') if job and not job.running else ''
+        if verdict:
+            col={'pass':T.GOOD,'fail':T.BAD}.get(verdict['kind'],T.WARN)
+            text(s,verdict['headline'],(P(8),self.hdr+P(38)),13,col,True,max_w=self.W-P(16))
+            text(s,verdict['detail'],(P(8),self.hdr+P(53)),10,T.DIM,max_w=self.W-P(16))
+        elif reason:
+            text(s,'Not measured',(P(8),self.hdr+P(38)),13,T.WARN,True,max_w=self.W-P(16))
+            text(s,reason,(P(8),self.hdr+P(53)),10,T.DIM,max_w=self.W-P(16))
+        else:
+            summary=self.ifc+' · '+getattr(job,'summary','Pi 4 onboard · test interrupts link')
+            text(s,summary,(P(8),self.hdr+P(45)),11,T.WARN if job and getattr(job,'restore_error','') else T.DIM,max_w=self.W-P(16))
         footer=f'Results at {self.test_nvp}% NVP · estimated reflection distance' if getattr(job,'pairs',[]) and hasattr(self,'test_nvp') else 'Experimental · estimated reflection distance'
-        text(s,footer,(P(8),self.H-P(18)),10,T.DIM,max_w=self.W-P(16))
+        if job and getattr(job,'restore_error',''):
+            footer='Link recovery needs attention: '+job.restore_error
+        text(s,footer,(P(8),self.H-P(18)),10,T.WARN if job and getattr(job,'restore_error','') else T.DIM,max_w=self.W-P(16))
         if self.raw:
             return
         pairs=getattr(job,'pairs',[])
+        notes=verdict['notes'] if verdict else {}
         gap=P(8)
         w=(self.body.w-gap)//2
         h=(self.body.h-gap)//2
         for i,letter in enumerate('ABCD'):
             p=next((p for p in pairs if p['pair']==letter),None)
             status=p['status'] if p else ('Testing' if job and job.running else 'Not measured')
-            col=T.GOOD if status=='OK' else T.BAD if status in ('Open','Short','Cross-short') else T.DIM
+            label,kind=notes.get(letter,(status,None))
+            if kind is None:
+                kind='pass' if status=='OK' else 'fail' if status in ('Open','Short','Cross-short') else None
+            col={'pass':T.GOOD,'fail':T.BAD,'warn':T.WARN}.get(kind,T.DIM)
             r=pygame.Rect(self.body.x+(i%2)*(w+gap),self.body.y+(i//2)*(h+gap),w,h)
             pygame.draw.rect(s,T.PANEL,r,border_radius=P(7))
             pygame.draw.rect(s,col,(r.x+P(4),r.y+P(8),P(3),r.h-P(16)),border_radius=P(2))
             text(s,f'Pair {letter}',(r.x+P(13),r.y+P(6)),11,T.DIM)
-            verdict=T.status_kind(col)
-            if verdict:
+            verdict_kind=T.status_kind(col)
+            if verdict_kind:
                 from ..icons import draw_glyph
-                draw_glyph(s,'✓' if verdict=='pass' else '✗',pygame.Rect(r.right-P(22),r.y+P(8),P(13),P(12)),col)
-            text(s,status,(r.x+P(13),r.y+P(26)),18,col if verdict else T.FG,True,max_w=r.w-P(24))
+                draw_glyph(s,'✓' if verdict_kind=='pass' else '✗',pygame.Rect(r.right-P(22),r.y+P(8),P(13),P(12)),col)
+            text(s,label,(r.x+P(13),r.y+P(26)),18,col if verdict_kind else T.FG,True,max_w=r.w-P(24))
             distance=p.get('distance') if p else None
-            label=f'~ {distance:.1f} m to reflection' if distance is not None else 'Distance not measured'
-            text(s,label,(r.x+P(13),r.bottom-P(23)),11,T.DIM,max_w=r.w-P(24))
+            if distance is not None:
+                where='≈ {:.1f} m (cable end)'.format(distance) if label=='Reaches end' else f'at ~ {distance:.1f} m'
+            else:
+                where='Distance needs far end unplugged' if label=='Terminated' else 'Distance not measured'
+            text(s,where,(r.x+P(13),r.bottom-P(23)),11,T.DIM,max_w=r.w-P(24))

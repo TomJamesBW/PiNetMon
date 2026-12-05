@@ -1,5 +1,22 @@
 # Release history
 
+## 2.0.3 — 5 December 2026
+
+- **Cable Test says what it found.** All four pairs open at about the same distance now reads
+  **All 4 pairs reach the far end · cable ≈ 2.5 m** (a good cable with nothing at the far end)
+  instead of four red "Open" results. A pair that stops noticeably short of the others is
+  reported as a **break at that distance**; shorts and cross-shorts name the pair and distance;
+  all pairs terminated means a device is connected (unplug it to measure length). Python and
+  native apps.
+- **Cable Test with a switch connected.** A live device at the far end disturbs the
+  measurement. The test now warns when the link was up beforehand, retries an invalid reading
+  up to three times, and says why when it still cannot measure ("unplug the cable from the
+  switch") instead of four "Not measured" cards.
+- **Native screensaver and screen updates on the SPI panel.** In landscape the native app
+  rewrote the whole panel every frame (changed rows become columns once the frame is turned
+  to the panel), so the screensaver ran at 2–3 fps. It now compares and writes in panel rows,
+  like the Python app: about 30 of 480 rows per screensaver frame.
+
 ## 2.0.2 — 5 December 2026
 
 - **No more "com.apple.provenance" messages.** Packages built on a Mac carried macOS file
