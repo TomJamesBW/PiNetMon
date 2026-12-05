@@ -111,6 +111,25 @@ class CableMdioTests(unittest.TestCase):
         self.assertTrue(j.far_end_live)
         self.assertIn('Unplug the cable from the switch',j.reason)
         self.assertTrue(any('device is connected at the far end' in t for t,_ in j.lines))
+    def test_far_end_live_is_measured_once_then_link_recovered(self):
+        phy=FakeMdio(ctrl=C.INVALID);j=self.job()
+        with patch.object(C,'far_end_active',return_value=True),patch.object(C,'supported',return_value=True), \
+             patch.object(C,'Mdio',return_value=phy),patch.object(C.N,'sh',return_value=(0,'[{"flags":["UP"]}]')), \
+             patch.object(C.N,'ipv4_cidr',return_value='192.0.2.5/24'), \
+             patch.object(C,'recover_link') as recover,patch.object(C.time,'sleep'):
+            C.run(j,'eth0')
+        self.assertEqual(sum('ECD ctrl' in t for t,_ in j.lines),1)
+        self.assertFalse(any('Attempt 1' in t for t,_ in j.lines))
+        recover.assert_called_once_with(j,'eth0','192.0.2.5/24')
+        self.assert_restored(phy)
+    def test_restore_read_back_mismatch_is_reported(self):
+        phy=FakeMdio();real=phy.write
+        def sticky(r,v):
+            real(r,v)
+            if r==C.ADV and v==0x1e1:phy.regs[C.ADV]=1
+        phy.write=sticky
+        j=self.run_phy(phy)
+        self.assertIn('reg 0x04 is 0x0001, expected 0x01e1',j.restore_error)
     def test_wrong_phy_has_no_writes(self):
         phy=FakeMdio(uid=0x600d84a0);j=self.run_phy(phy)
         self.assertEqual(phy.writes,[])
@@ -165,6 +184,7 @@ class CableMdioTests(unittest.TestCase):
     def test_admin_down_is_restored_after_success(self):
         phy=FakeMdio();job=self.job()
         with patch.object(C,'supported',return_value=True),patch.object(C,'Mdio',return_value=phy), \
+             patch.object(C,'far_end_active',return_value=False), \
              patch.object(C.N,'sh',side_effect=[(0,'[{"flags":[]}]'),(0,''),(0,'')]) as shell, \
              patch.object(C.time,'sleep'):
             C.run(job,'eth0')
@@ -173,6 +193,7 @@ class CableMdioTests(unittest.TestCase):
     def test_admin_down_restored_even_when_phy_identity_is_wrong(self):
         phy=FakeMdio(uid=0x12345678)
         with patch.object(C,'supported',return_value=True),patch.object(C,'Mdio',return_value=phy), \
+             patch.object(C,'far_end_active',return_value=False), \
              patch.object(C.N,'sh',side_effect=[(0,'[{"flags":[]}]'),(0,''),(0,'')]) as shell:
             C.run(self.job(),'eth0')
         self.assertEqual(phy.writes,[])
@@ -181,6 +202,48 @@ class CableMdioTests(unittest.TestCase):
     def test_lock_released_after_error(self):
         phy=FakeMdio();phy.error_read=C.FAULT;self.run_phy(phy)
         self.assertTrue(C._LOCK.acquire(False));C._LOCK.release()
+
+
+class LinkRecoveryTests(unittest.TestCase):
+    def job(self):
+        j=SimpleNamespace(cancel=False,lines=[],summary='',link_note='',link_ok=True)
+        j.emit=lambda t,c=None:j.lines.append((t,c))
+        return j
+    def test_address_returns_without_help(self):
+        j=self.job();addr=iter(['','','192.0.2.5/24'])
+        with patch.object(C,'_carrier',return_value=True),patch.object(C.N,'ipv4_cidr',side_effect=lambda _:next(addr)), \
+             patch.object(C.N,'sh') as shell:
+            C.recover_link(j,'eth0','192.0.2.5/24',sleep=lambda _:None)
+        shell.assert_not_called()
+        self.assertEqual((j.link_note,j.link_ok),('Link restored · 192.0.2.5/24',True))
+    def test_network_service_is_asked_to_reconnect(self):
+        j=self.job();calls=[]
+        def cidr(_):
+            calls.append(1);return '192.0.2.5/24' if len(calls)>C.KICK_AFTER*2+2 else ''
+        with patch.object(C,'_carrier',return_value=True),patch.object(C.N,'ipv4_cidr',side_effect=cidr), \
+             patch.object(C,'_reconnect_cmd',return_value=('NetworkManager',['nmcli','device','connect','eth0'])), \
+             patch.object(C.N,'sh',return_value=(0,'')) as shell:
+            C.recover_link(j,'eth0','192.0.2.5/24',sleep=lambda _:None)
+        shell.assert_called_once()
+        self.assertTrue(j.link_ok)
+    def test_no_link_is_reported(self):
+        j=self.job()
+        with patch.object(C,'_carrier',return_value=False):
+            C.recover_link(j,'eth0','192.0.2.5/24',sleep=lambda _:None)
+        self.assertFalse(j.link_ok)
+        self.assertIn('did not come back',j.link_note)
+    def test_no_address_after_wait_is_reported(self):
+        j=self.job()
+        with patch.object(C,'_carrier',return_value=True),patch.object(C.N,'ipv4_cidr',return_value=''), \
+             patch.object(C,'_reconnect_cmd',return_value=None):
+            C.recover_link(j,'eth0','192.0.2.5/24',sleep=lambda _:None)
+        self.assertEqual((j.link_note,j.link_ok),('Link restored · no IPv4 address yet',False))
+    def test_no_address_before_means_no_dhcp_wait(self):
+        j=self.job()
+        with patch.object(C,'_carrier',return_value=True),patch.object(C.N,'ipv4_cidr') as cidr:
+            C.recover_link(j,'eth0','',sleep=lambda _:None)
+        cidr.assert_not_called()
+        self.assertEqual(j.link_note,'Link restored')
 
 
 if __name__=='__main__':unittest.main()

@@ -89,9 +89,15 @@ class CableScreen(Screen):
             summary=self.ifc+' · '+getattr(job,'summary','Pi 4 onboard · test interrupts link')
             text(s,summary,(P(8),self.hdr+P(45)),11,T.WARN if job and getattr(job,'restore_error','') else T.DIM,max_w=self.W-P(16))
         footer=f'Results at {self.test_nvp}% NVP · estimated reflection distance' if getattr(job,'pairs',[]) and hasattr(self,'test_nvp') else 'Experimental · estimated reflection distance'
+        footer_col=T.DIM
+        if job and getattr(job,'link_note',''):
+            footer=job.link_note
+            ok=getattr(job,'link_ok',True)
+            footer_col=T.DIM if ok is None else T.GOOD if ok else T.WARN
         if job and getattr(job,'restore_error',''):
             footer='Link recovery needs attention: '+job.restore_error
-        text(s,footer,(P(8),self.H-P(18)),10,T.WARN if job and getattr(job,'restore_error','') else T.DIM,max_w=self.W-P(16))
+            footer_col=T.WARN
+        text(s,footer,(P(8),self.H-P(18)),10,footer_col,max_w=self.W-P(16))
         if self.raw:
             return
         pairs=getattr(job,'pairs',[])

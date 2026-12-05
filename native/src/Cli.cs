@@ -126,6 +126,15 @@ public static class Cli
         PanelChecks(Check);
         var (src, so) = N.Sh(new[] { "sh", "-c", "echo sh-ok" }, 5);
         Check("N.Sh", src == 0 && so.Trim() == "sh-ok", $"rc={src}");
+        var swc = System.Diagnostics.Stopwatch.StartNew();
+        var (brc, bo) = N.Sh(new[] { "sh", "-c", "sleep 30 & echo bg-ok" }, 2);
+        Check("N.Sh not held open by a background child", brc == 0 && bo.Contains("bg-ok") && swc.Elapsed.TotalSeconds < 5, $"rc={brc} {swc.Elapsed.TotalSeconds:0.0}s");
+        swc.Restart();
+        var wide = TcpPortScan.ParsePorts("1-2000000000");
+        Check("port range is clamped before expanding", wide.Count == 65535 && swc.Elapsed.TotalSeconds < 2, $"{wide.Count} ports {swc.Elapsed.TotalSeconds:0.00}s");
+        bool overflow = false;
+        try { IpConfig.ParseMask("99999999999"); } catch (FormatException) { overflow = true; }
+        Check("oversized prefix is a FormatException", overflow, "");
         Console.WriteLine(failures == 0 ? "All checks passed" : $"{failures} check(s) failed");
         return failures == 0 ? 0 : 1;
     }

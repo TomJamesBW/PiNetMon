@@ -129,7 +129,7 @@ public sealed class SettingsScreen : Screen
     void EditIperf() => Keyboard("iperf3 server (host[:port])", Cfg.Str("iperf_server"), v =>
     {
         var parts = v.Split(':');
-        if (parts.Length == 2 && parts[1].Length > 0 && parts[1].All(char.IsDigit)) { v = parts[0]; Cfg.Set("iperf_port", int.Parse(parts[1])); }
+        if (parts.Length == 2 && int.TryParse(parts[1], out var port) && port is >= 1 and <= 65535) { v = parts[0]; Cfg.Set("iperf_port", port); }
         Cfg.Set("iperf_server", v);
         Refresh();
     });

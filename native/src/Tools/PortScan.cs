@@ -59,6 +59,8 @@ public sealed class TcpPortScan
         return etcServices.GetValueOrDefault(port, "");
     }
 
+    static int Port(string s) => int.TryParse(s, out var v) ? v : throw new FormatException($"invalid port '{s}'");
+
     public static List<int> ParsePorts(string spec, int limit = 65535)
     {
         var outp = new HashSet<int>();
@@ -68,11 +70,12 @@ public sealed class TcpPortScan
             if (part.Contains('-'))
             {
                 var ab = part.Split('-', 2);
-                int a = int.Parse(ab[0]), b = int.Parse(ab[1]);
+                int a = Port(ab[0]), b = Port(ab[1]);
                 if (a > b) (a, b) = (b, a);
-                for (int p = a; p <= b; p++) outp.Add(p);
+                // Clamp before expanding: "1-2000000000" must not build a two-billion-entry set.
+                for (int p = Math.Max(a, 1); p <= Math.Min(b, limit); p++) outp.Add(p);
             }
-            else outp.Add(int.Parse(part));
+            else outp.Add(Port(part));
         }
         var ports = outp.Where(p => p >= 1 && p <= limit).OrderBy(p => p).ToList();
         if (ports.Count == 0) throw new FormatException("no valid ports");

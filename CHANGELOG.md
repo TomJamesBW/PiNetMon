@@ -1,5 +1,21 @@
 # Release history
 
+## 2.0.4 — 5 December 2026
+
+- **Cable Test gives the network back.** The test drops the link for several seconds, long
+  enough for NetworkManager to remove the IP address; the Pi then took minutes to settle.
+  With a device connected at the far end the test now measures once (retries only added more
+  link drops), waits for the link to return, and if no address comes back within 8 s asks
+  NetworkManager (or dhcpcd) to reconnect. The footer shows **Link restored · <address>** or
+  says what is still missing. The restored PHY registers are also read back and checked.
+  Python and native apps.
+- **Port scan: wide custom ranges.** A range such as 1-2000000000 is clamped to 1–65535 before
+  it is expanded, instead of freezing the screen while it built two billion entries.
+- **Native fixes from a code review.** An oversized subnet prefix or iperf3 port is rejected
+  cleanly instead of raising an unexpected error; shell commands that leave a background child
+  holding their output no longer wait forever after they finish; a failed USB report write
+  is reported as itself rather than hidden behind the unmount message.
+
 ## 2.0.3 — 5 December 2026
 
 - **Cable Test says what it found.** All four pairs open at about the same distance now reads

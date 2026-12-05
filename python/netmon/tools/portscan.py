@@ -57,7 +57,8 @@ def parse_ports(spec, limit=65535):
             a, b = int(a), int(b)
             if a > b:
                 a, b = b, a
-            out.update(range(a, b + 1))
+            # Clamp before expanding: "1-2000000000" must not build a two-billion-entry set.
+            out.update(range(max(a, 1), min(b, limit) + 1))
         else:
             out.add(int(part))
     ports = sorted(p for p in out if 1 <= p <= limit)

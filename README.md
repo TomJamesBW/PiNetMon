@@ -7,7 +7,7 @@ switch-port identification, connectivity checks, scans, packet capture, wireless
 and experimental copper-cable diagnostics. It starts at boot, runs without a desktop,
 and draws directly to the LCD framebuffer.
 
-**Version 2.0.3** · **Raspberry Pi 3 minimum** · **Raspberry Pi 4 recommended** ·
+**Version 2.0.4** · **Raspberry Pi 3 minimum** · **Raspberry Pi 4 recommended** ·
 **[Waveshare PocketTerm35 build](#waveshare-pocketterm35)**
 
 [Installation](#installation) · [User guide](#navigation-and-controls) ·

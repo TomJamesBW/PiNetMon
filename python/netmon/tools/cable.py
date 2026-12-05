@@ -77,7 +77,10 @@ def decode(ctrl, fault, lengths, nvp=69):
     return pairs
 
 
-ATTEMPTS = 3          # a busy/invalid reading is retried; a far-end device often disturbs one
+ATTEMPTS = 3          # a busy/invalid reading is retried when nothing is plugged in at the far end
+LINK_WAIT = 12        # seconds to wait for the link to come back after the test
+ADDR_WAIT = 30        # seconds to wait for an IPv4 address once the link is back
+KICK_AFTER = 8        # seconds without an address before asking the network service to reconnect
 
 
 def verdict(pairs, far_end_live=False):
@@ -146,6 +149,68 @@ def far_end_active(iface):
     return N.readf(f'/sys/class/net/{iface}/carrier') == '1'
 
 
+def _carrier(iface):
+    return N.readf(f'/sys/class/net/{iface}/carrier') == '1'
+
+
+def _reconnect_cmd(iface):
+    """Command that makes the network service bring the interface back now, or None."""
+    from . import ipconfig
+    be = ipconfig.backend()
+    if be == 'nm':
+        # Also clears NetworkManager's autoconnect block after repeated failures.
+        return 'NetworkManager', ['nmcli', '--wait', '20', 'device', 'connect', iface]
+    if be == 'dhcpcd':
+        return 'dhcpcd', ['dhcpcd', '-n', iface]
+    return None
+
+
+def recover_link(job, iface, had_ipv4, sleep=None):
+    """After the PHY is restored: wait for the link, then make sure the address comes back.
+
+    The test drops the link for several seconds, long enough for NetworkManager or dhcpcd to
+    remove the address. Each wait is counted in half-second steps, so tests can patch sleep.
+    Sets job.link_note / job.link_ok for the screen.
+    """
+    sleep = sleep or time.sleep
+    job.summary = 'Waiting for the link to return'
+    job.link_note, job.link_ok = 'Waiting for the link to return…', None
+    for _ in range(LINK_WAIT * 2):
+        if job.cancel or _carrier(iface):
+            break
+        sleep(.5)
+    if not _carrier(iface):
+        job.link_note, job.link_ok = 'Link did not come back; check the cable and switch port', False
+        job.emit(f'Link did not come back within {LINK_WAIT} s. Check the cable and the switch port.', T.WARN)
+        return
+    job.emit('Link is back.', T.DIM)
+    if not had_ipv4:
+        job.link_note, job.link_ok = 'Link restored', True
+        return
+    job.summary = 'Waiting for an IP address'
+    kicked = False
+    for step in range(ADDR_WAIT * 2):
+        cidr = N.ipv4_cidr(iface)
+        if cidr:
+            job.link_note, job.link_ok = f'Link restored · {cidr}', True
+            job.emit(f'IPv4 address back: {cidr}', T.GOOD)
+            return
+        if job.cancel:
+            break
+        if not kicked and step >= KICK_AFTER * 2:
+            kicked = True
+            cmd = _reconnect_cmd(iface)
+            if cmd:
+                job.emit(f'No address yet; asking {cmd[0]} to reconnect {iface}', T.DIM)
+                rc, output = N.sh(cmd[1], 25)
+                if rc:
+                    job.emit(f'{cmd[0]}: {output.strip()[:120]}', T.WARN)
+        sleep(.5)
+    job.link_note, job.link_ok = 'Link restored · no IPv4 address yet', False
+    job.emit(f'Link is up but no IPv4 address after {ADDR_WAIT} s. Check DHCP, and the switch port '
+             '(spanning tree can hold a port for 30 s after it comes up).', T.WARN)
+
+
 def supported(iface):
     details = N.iface_details(iface)
     model = N.readf('/proc/device-tree/model').rstrip('\0')
@@ -160,6 +225,8 @@ def run(job, iface, nvp=69, mdio_factory=None):
     job.reason = ''
     job.verdict = None
     job.far_end_live = False
+    job.link_note = ''
+    job.link_ok = True
     job.emit('Experimental Broadcom ECD. Link drops during testing; far end unplugged gives cleaner reflections.', T.WARN)
     if mdio_factory is None and not supported(iface):
         job.summary = 'Use the Pi 4 onboard Ethernet port'
@@ -171,8 +238,13 @@ def run(job, iface, nvp=69, mdio_factory=None):
         job.reason = job.summary + '; try again in a moment.'
         job.emit(job.summary, T.WARN)
         return
+    had_ipv4 = ''
     if mdio_factory is None and far_end_active(iface):
         job.far_end_live = True
+        try:
+            had_ipv4 = N.ipv4_cidr(iface)
+        except Exception:
+            had_ipv4 = ''
         job.emit('A device is connected at the far end. Its link signals disturb the measurement: '
                  'unplug the cable from the switch or device for reliable results.', T.WARN)
     mdio = None
@@ -217,7 +289,10 @@ def run(job, iface, nvp=69, mdio_factory=None):
         mdio.write(ADV, 1)
         mdio.write(GIG, 0)
         job.summary = 'Measuring four copper pairs'
-        for attempt in range(1, ATTEMPTS + 1):
+        # Each attempt drops the link again; with a live far end the switch keeps disturbing the
+        # reading, so retrying only adds link flaps. Retry only when the far end is unplugged.
+        attempts = 1 if job.far_end_live else ATTEMPTS
+        for attempt in range(1, attempts + 1):
             mdio.write_exp(CTRL, RUN | 0x1000)
             deadline = time.monotonic()+3
             time.sleep(.25)
@@ -239,10 +314,10 @@ def run(job, iface, nvp=69, mdio_factory=None):
                 job.emit(f'ECD ctrl=0x{ctrl:04x} fault=0x{fault:04x} lengths=' +
                          ','.join(f'0x{x:04x}' for x in lengths), T.HEAD)
             usable = not timed_out and not ctrl & (RUN | BUSY | INVALID | METRES)
-            if usable or attempt == ATTEMPTS:
+            if usable or attempt == attempts:
                 break
             why = 'did not finish' if timed_out else 'reading was invalid'
-            job.emit(f'Attempt {attempt} of {ATTEMPTS}: {why}; retrying', T.WARN)
+            job.emit(f'Attempt {attempt} of {attempts}: {why}; retrying', T.WARN)
             time.sleep(1)
         if timed_out:
             raise TimeoutError('TDR did not finish; no cable verdict available')
@@ -277,6 +352,17 @@ def run(job, iface, nvp=69, mdio_factory=None):
                         mdio.write(reg,value)
                     except OSError as error:
                         errors.append(f'reg 0x{reg:02x}: {error}')
+                if not errors:
+                    # Read back what was restored; reset and restart-autoneg bits self-clear.
+                    expect = [(ADV, saved[ADV], 0xffff), (GIG, saved[GIG], 0xffff), (BMCR, original, ~0x8200 & 0xffff)]
+                    for reg, value, mask in expect:
+                        try:
+                            got = mdio.read(reg)
+                        except OSError as error:
+                            errors.append(f'reg 0x{reg:02x} read-back: {error}')
+                            continue
+                        if got & mask != value & mask:
+                            errors.append(f'reg 0x{reg:02x} is 0x{got:04x}, expected 0x{value & mask:04x}')
             try:
                 mdio.close()
             except OSError as error:
@@ -292,5 +378,10 @@ def run(job, iface, nvp=69, mdio_factory=None):
         elif changed:
             if job.cancel:
                 job.summary = 'Stopped · link settings restored'
-            job.emit('Original advertised capabilities and PHY mode restored; link may take a few seconds to renegotiate.', T.DIM)
+            job.emit('Original advertised capabilities and PHY mode restored (verified); link may take a few seconds to renegotiate.', T.DIM)
+        if changed and not errors and job.far_end_live and not admin_changed and mdio_factory is None:
+            try:
+                recover_link(job, iface, had_ipv4)
+            except Exception as error:
+                job.emit(f'Link check failed: {error}', T.WARN)
         _LOCK.release()

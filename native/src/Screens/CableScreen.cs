@@ -110,8 +110,14 @@ public sealed class CableScreen : Screen
             Ui.Text(summary, 8, Hdr + 45, 11, job != null && job.RestoreError != "" ? T.WARN : T.DIM, maxW: W - 16);
         }
         var footer = job != null && job.Pairs.Count > 0 ? $"Results at {testNvp}% NVP · estimated reflection distance" : "Experimental · estimated reflection distance";
-        if (job != null && job.RestoreError != "") footer = "Link recovery needs attention: " + job.RestoreError;
-        Ui.Text(footer, 8, H - 18, 10, job != null && job.RestoreError != "" ? T.WARN : T.DIM, maxW: W - 16);
+        var footerCol = T.DIM;
+        if (job != null && job.LinkNote != "")
+        {
+            footer = job.LinkNote;
+            footerCol = job.LinkOk is bool ok ? (ok ? T.GOOD : T.WARN) : T.DIM;
+        }
+        if (job != null && job.RestoreError != "") { footer = "Link recovery needs attention: " + job.RestoreError; footerCol = T.WARN; }
+        Ui.Text(footer, 8, H - 18, 10, footerCol, maxW: W - 16);
         if (raw) return;
         var pairs = job?.Pairs ?? new();
         int gap = 8, w = (body.W - gap) / 2, h = (body.H - gap) / 2;

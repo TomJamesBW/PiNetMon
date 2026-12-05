@@ -82,6 +82,9 @@ public sealed class CableJob : N.ThreadJob
     public volatile string Reason = "";
     public volatile CableVerdict? Verdict;
     public volatile bool FarEndLive;
+    public volatile string LinkNote = "";
+    /// <summary>null while waiting, true when the link (and address) came back, false otherwise.</summary>
+    public volatile object? LinkOk;
     public CableJob(string iface, double nvp, Func<IMdio>? factory = null) : base(_ => { }, false) { Start(_ => CableTest.Run(this, iface, nvp, factory)); }
 }
 
@@ -116,7 +119,10 @@ public static class CableTest
         return pairs;
     }
 
-    public const int Attempts = 3;   // a busy/invalid reading is retried; a far-end device often disturbs one
+    public const int Attempts = 3;   // a busy/invalid reading is retried when nothing is plugged in at the far end
+    public const int LinkWait = 12;  // seconds to wait for the link to come back after the test
+    public const int AddrWait = 30;  // seconds to wait for an IPv4 address once the link is back
+    public const int KickAfter = 8;  // seconds without an address before asking the network service to reconnect
 
     /// <summary>
     /// An open pair reflects where the copper ends. All four open at about the same distance is a
@@ -175,6 +181,59 @@ public static class CableTest
     /// <summary>True when the link was up before the test: a device is signalling at the far end.</summary>
     public static bool FarEndActive(string iface) => N.ReadF($"/sys/class/net/{iface}/carrier") == "1";
 
+    static bool Carrier(string iface) => N.ReadF($"/sys/class/net/{iface}/carrier") == "1";
+
+    static (string Name, string[] Cmd)? ReconnectCmd(string iface) => IpConfig.Backend() switch
+    {
+        // Also clears NetworkManager's autoconnect block after repeated failures.
+        "nm" => ("NetworkManager", new[] { "nmcli", "--wait", "20", "device", "connect", iface }),
+        "dhcpcd" => ("dhcpcd", new[] { "dhcpcd", "-n", iface }),
+        _ => null,
+    };
+
+    /// <summary>After the PHY is restored: wait for the link, then make sure the address comes back.
+    /// The test drops the link for several seconds, long enough for NetworkManager or dhcpcd to remove the address.</summary>
+    public static void RecoverLink(CableJob job, string iface, string hadIpv4)
+    {
+        job.Summary = "Waiting for the link to return";
+        job.LinkNote = "Waiting for the link to return…"; job.LinkOk = null;
+        for (int i = 0; i < LinkWait * 2 && !job.Cancel && !Carrier(iface); i++) Thread.Sleep(500);
+        if (!Carrier(iface))
+        {
+            job.LinkNote = "Link did not come back; check the cable and switch port"; job.LinkOk = false;
+            job.Emit($"Link did not come back within {LinkWait} s. Check the cable and the switch port.", T.WARN);
+            return;
+        }
+        job.Emit("Link is back.", T.DIM);
+        if (hadIpv4 == "") { job.LinkNote = "Link restored"; job.LinkOk = true; return; }
+        job.Summary = "Waiting for an IP address";
+        bool kicked = false;
+        for (int step = 0; step < AddrWait * 2; step++)
+        {
+            var cidr = N.Ipv4Cidr(iface);
+            if (cidr != "")
+            {
+                job.LinkNote = $"Link restored · {cidr}"; job.LinkOk = true;
+                job.Emit($"IPv4 address back: {cidr}", T.GOOD);
+                return;
+            }
+            if (job.Cancel) break;
+            if (!kicked && step >= KickAfter * 2)
+            {
+                kicked = true;
+                if (ReconnectCmd(iface) is { } cmd)
+                {
+                    job.Emit($"No address yet; asking {cmd.Name} to reconnect {iface}", T.DIM);
+                    var (rc, o) = N.Sh(cmd.Cmd, 25);
+                    if (rc != 0) job.Emit($"{cmd.Name}: {o.Trim()[..Math.Min(120, o.Trim().Length)]}", T.WARN);
+                }
+            }
+            Thread.Sleep(500);
+        }
+        job.LinkNote = "Link restored · no IPv4 address yet"; job.LinkOk = false;
+        job.Emit($"Link is up but no IPv4 address after {AddrWait} s. Check DHCP, and the switch port (spanning tree can hold a port for 30 s after it comes up).", T.WARN);
+    }
+
     public static bool Supported(string iface)
     {
         var model = N.ReadF("/proc/device-tree/model").TrimEnd('\0');
@@ -189,6 +248,8 @@ public static class CableTest
         job.Reason = "";
         job.Verdict = null;
         job.FarEndLive = false;
+        job.LinkNote = "";
+        job.LinkOk = true;
         job.Emit("Experimental Broadcom ECD. Link drops during testing; far end unplugged gives cleaner reflections.", T.WARN);
         if (factory == null && !Supported(iface))
         {
@@ -198,9 +259,11 @@ public static class CableTest
             return;
         }
         if (!Monitor.TryEnter(Lock)) { job.Summary = "Another cable test is finishing"; job.Reason = job.Summary + "; try again in a moment."; job.Emit(job.Summary, T.WARN); return; }
+        string hadIpv4 = "";
         if (factory == null && FarEndActive(iface))
         {
             job.FarEndLive = true;
+            try { hadIpv4 = N.Ipv4Cidr(iface); } catch { hadIpv4 = ""; }
             job.Emit("A device is connected at the far end. Its link signals disturb the measurement: unplug the cable from the switch or device for reliable results.", T.WARN);
         }
         IMdio? mdio = null;
@@ -243,7 +306,10 @@ public static class CableTest
             int ctrl = 0, fault = 0;
             int[] lengths = Array.Empty<int>();
             bool timedOut = false;
-            for (int attempt = 1; attempt <= Attempts; attempt++)
+            // Each attempt drops the link again; with a live far end the switch keeps disturbing the
+            // reading, so retrying only adds link flaps. Retry only when the far end is unplugged.
+            int attempts = job.FarEndLive ? 1 : Attempts;
+            for (int attempt = 1; attempt <= attempts; attempt++)
             {
                 WriteExp(mdio, CTRL, RUN | 0x1000);
                 var sw = Stopwatch.StartNew();
@@ -264,8 +330,8 @@ public static class CableTest
                     job.Emit($"ECD ctrl=0x{ctrl:x4} fault=0x{fault:x4} lengths=" + string.Join(",", lengths.Select(x => $"0x{x:x4}")), T.HEAD);
                 }
                 bool usable = !timedOut && (ctrl & (RUN | BUSY | INVALID | METRES)) == 0;
-                if (usable || attempt == Attempts) break;
-                job.Emit($"Attempt {attempt} of {Attempts}: {(timedOut ? "did not finish" : "reading was invalid")}; retrying", T.WARN);
+                if (usable || attempt == attempts) break;
+                job.Emit($"Attempt {attempt} of {attempts}: {(timedOut ? "did not finish" : "reading was invalid")}; retrying", T.WARN);
                 Thread.Sleep(1000);
             }
             if (timedOut) throw new TimeoutException("TDR did not finish; no cable verdict available");
@@ -302,6 +368,19 @@ public static class CableTest
                     writes.Add((BMCR, original | ((original & 0x1000) != 0 ? 0x200 : 0)));
                     foreach (var (reg, value) in writes)
                         try { mdio.Write(reg, value); } catch (Exception e) { errors.Add($"reg 0x{reg:x2}: {e.Message}"); }
+                    if (errors.Count == 0)
+                    {
+                        // Read back what was restored; reset and restart-autoneg bits self-clear.
+                        foreach (var (reg, value, mask) in new[] { (ADV, saved[ADV], 0xffff), (GIG, saved[GIG], 0xffff), (BMCR, original, ~0x8200 & 0xffff) })
+                        {
+                            try
+                            {
+                                int got = mdio.Read(reg);
+                                if ((got & mask) != (value & mask)) errors.Add($"reg 0x{reg:x2} is 0x{got:x4}, expected 0x{value & mask:x4}");
+                            }
+                            catch (Exception e) { errors.Add($"reg 0x{reg:x2} read-back: {e.Message}"); }
+                        }
+                    }
                 }
                 try { mdio.Dispose(); } catch (Exception e) { errors.Add(e.Message); }
             }
@@ -319,7 +398,12 @@ public static class CableTest
             else if (changed)
             {
                 if (job.Cancel) job.Summary = "Stopped · link settings restored";
-                job.Emit("Original advertised capabilities and PHY mode restored; link may take a few seconds to renegotiate.", T.DIM);
+                job.Emit("Original advertised capabilities and PHY mode restored (verified); link may take a few seconds to renegotiate.", T.DIM);
+            }
+            if (changed && errors.Count == 0 && job.FarEndLive && !adminChanged && factory == null)
+            {
+                try { RecoverLink(job, iface, hadIpv4); }
+                catch (Exception e) { job.Emit($"Link check failed: {e.Message}", T.WARN); }
             }
             Monitor.Exit(Lock);
         }

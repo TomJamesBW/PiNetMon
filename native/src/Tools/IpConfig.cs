@@ -30,8 +30,7 @@ public static class IpConfig
         if (m == "") throw new FormatException("subnet mask is required");
         if (m.All(char.IsDigit))
         {
-            int p = int.Parse(m);
-            if (p is < 1 or > 32) throw new FormatException("prefix must be 1–32");
+            if (!int.TryParse(m, out var p) || p is < 1 or > 32) throw new FormatException("prefix must be 1–32");
             return p;
         }
         if (IPAddress.TryParse(m, out var ip) && ip.AddressFamily == AddressFamily.InterNetwork && m.Count(c => c == '.') == 3)

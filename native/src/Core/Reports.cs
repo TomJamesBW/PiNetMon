@@ -207,11 +207,13 @@ public static class Reports
                 var (rc, o) = N.Sh(new[] { "mount", "-o", "nodev,nosuid,noexec", part.Path, mount }, 10);
                 if (rc != 0) throw new IOException("USB mount failed: " + Tail(o.Trim(), 150));
             }
-            try { return body(mount); }
+            bool done = false;
+            try { var result = body(mount); done = true; return result; }
             finally
             {
                 var (rc, o) = N.Sh(new[] { "umount", mount }, 10);
-                if (rc != 0) throw new IOException("USB is still mounted; use Eject before removal: " + Tail(o.Trim(), 100));
+                // Only report the unmount when the work itself succeeded; otherwise keep the real error.
+                if (rc != 0 && done) throw new IOException("USB is still mounted; use Eject before removal: " + Tail(o.Trim(), 100));
             }
         }
     }

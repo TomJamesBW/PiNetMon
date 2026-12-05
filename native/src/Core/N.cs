@@ -73,17 +73,22 @@ public static partial class N
             using var p = Process.Start(Psi(cmd, env))!;
             var sb = new StringBuilder();
             var gate = new object();
-            p.OutputDataReceived += (_, e) => { if (e.Data != null) lock (gate) sb.Append(e.Data).Append('\n'); };
-            p.ErrorDataReceived += (_, e) => { if (e.Data != null) lock (gate) sb.Append(e.Data).Append('\n'); };
+            var eof = new CountdownEvent(2);   // both streams closed; not disposed, a late callback may still signal
+            var sw = Stopwatch.StartNew();
+            p.OutputDataReceived += (_, e) => { if (e.Data == null) eof.Signal(); else lock (gate) sb.Append(e.Data).Append('\n'); };
+            p.ErrorDataReceived += (_, e) => { if (e.Data == null) eof.Signal(); else lock (gate) sb.Append(e.Data).Append('\n'); };
             p.BeginOutputReadLine(); p.BeginErrorReadLine();
             if (input != null) p.StandardInput.Write(input);
             p.StandardInput.Close();
-            if (!p.WaitForExit((int)(timeout * 1000)))
+            int ms = (int)(timeout * 1000);
+            if (!p.WaitForExit(ms))
             {
                 try { p.Kill(true); } catch { }
                 lock (gate) return (124, sb.ToString());
             }
-            p.WaitForExit();
+            // Collect the remaining output, but a background child that inherited stdout must not
+            // hold this call open past its timeout (the parameterless WaitForExit waits for it forever).
+            eof.Wait(Math.Max(1000, ms - (int)sw.ElapsedMilliseconds));
             lock (gate) return (p.ExitCode, sb.ToString());
         }
         catch (Exception e) { return (1, e.Message); }
