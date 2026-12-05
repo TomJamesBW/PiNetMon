@@ -7,7 +7,7 @@ switch-port identification, connectivity checks, scans, packet capture, wireless
 and experimental copper-cable diagnostics. It starts at boot, runs without a desktop,
 and draws directly to the LCD framebuffer.
 
-**Version 1.2** · **Raspberry Pi 3 minimum** · **Raspberry Pi 4 recommended** ·
+**Version 2.0.3** · **Raspberry Pi 3 minimum** · **Raspberry Pi 4 recommended** ·
 **[Waveshare PocketTerm35 build](#waveshare-pocketterm35)**
 
 [Installation](#installation) · [User guide](#navigation-and-controls) ·
@@ -229,6 +229,9 @@ The native build is published per CPU in `dist/native/` (`pinetmon-linux-arm64.t
 right one, checks its `.sha256` and falls back to the mirror, like the updater. It needs
 ARMv7 or newer (Pi 2 and later; not Pi Zero/Pi 1).
 
+On a unit running the native build, `pinetmon --selftest` checks the command runner,
+Traceroute, Speed Test Stop and the Update screen (the check finishes and Install runs).
+
 ### Standard and Extended Ethernet drivers
 
 The installer asks for **Standard** (normal OS Ethernet support) or **Extended** Ethernet
@@ -275,6 +278,10 @@ install finished. When the unit is already up to date the button offers **Reinst
 The install runs as its own systemd unit (`pinetmon-update`), so it carries on even though the
 app restarts part way through. Its output is kept in `/var/log/pinetmon-update.log`.
 
+> **Units on 2.0.0:** the native Update screen in 2.0.0 cannot finish its check (fixed in
+> 2.0.1). Update those units once from a shell with `sudo netmon-update`; after that,
+> **Device → Update** works as described.
+
 From a shell, update over the network with:
 
 ```bash
@@ -301,7 +308,8 @@ To publish an update, set the release number in `VERSION` and `python/netmon/__i
 run `./tools/make_package.sh` on your computer. It writes `dist/PiNetMon-<version>.tar.gz`,
 `dist/PiNetMon-latest.tar.gz` and a `.sha256` for each, and builds the native app into
 `dist/native/` (this needs the .NET 8 SDK; `--python-only` skips it and keeps the last native
-build).
+build). Packages built on a Mac leave out macOS file attributes (such as
+`com.apple.provenance`), and the installer and updater ignore them in older packages.
 Commit `dist/` and push to `main`: units pick the release up from GitHub straight away
 (GitHub caches files for up to 5 minutes). Uploading the same four files to the mirror keeps
 the fallback current. `PINETMON_UPDATE_BASE=<https://…folder>` points the updater at a single
@@ -1542,9 +1550,22 @@ UDP 123.
 Open **Link → Cable Test**. It identifies the Pi 4 onboard `bcmgenet` port even if another
 adapter is selected for normal tests. Pi 3 and USB Ethernet adapters are excluded.
 Select the NVP preset (Cat5e 69%, Cat6 72%, Cat6A 76%) and tap Test cable. The link is
-interrupted temporarily; Stop or Back cancels and attempts recovery. For cleaner
-reflections, unplug the far end. Distances are estimates to an open/short reflection,
-not certification or a complete wire map. Unknown, invalid and timed-out data stay
+interrupted temporarily; Stop or Back cancels and attempts recovery. Unplug the far end
+for a measurement: a live switch or device there disturbs it.
+
+The result says what was found rather than listing four pair codes:
+
+| Result | Meaning |
+|---|---|
+| **All 4 pairs reach the far end · cable ≈ 2.5 m** | All pairs open at about the same distance: a good cable with nothing connected at the far end. |
+| **Break at ≈ _n_ m** on a pair | That pair stops noticeably short of the others. |
+| **Short** / **Cross-short** | Names the pair (and the pair it is shorted to) with the distance. |
+| All pairs terminated | A device is connected at the far end; unplug it to measure length. |
+
+If the link was up before the test, it warns that a connected device can disturb the
+reading. An invalid reading is retried up to three times; if it still cannot measure, the
+result says why (for example "unplug the cable from the switch"). Distances are estimates
+to a reflection, not certification or a complete wire map. Unknown and timed-out data stay
 inconclusive. All cable results pictured are simulated; hardware validation is pending.
 
 ## Paged results and full text
@@ -1810,8 +1831,9 @@ python3 -m netmon --window --device pocketterm35
 The builder reads `docs/screenshots` and writes
 `output/pdf/PiNetMon-Installation-and-User-Guide.pdf` by default. Pass an output path as its
 first argument to write elsewhere. The checked-in guide at the project root is linked above.
-The current PDF builder uses macOS Arial/Andale font paths; adjust its font mapping when
-building on another OS. Interface text uses the bundled Barlow Semi Condensed fonts in `netmon/assets/fonts`. RAW
+The edition and date on the cover come from `VERSION` and the latest `CHANGELOG.md` entry.
+The builder uses macOS Arial/Andale fonts, falling back to Liberation Sans and DejaVu Sans
+Mono on Linux. Interface text uses the bundled Barlow Semi Condensed fonts in `netmon/assets/fonts`. RAW
 evidence and fallback symbols use DejaVu; if DejaVu fonts are absent, set `NETMON_FONT_DIR` to the
 directory containing the four DejaVu Sans/Mono regular and bold TTF files for consistent screenshots.
 

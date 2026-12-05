@@ -9,12 +9,16 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.lib.utils import ImageReader
 from PIL import Image
 import html
+import re
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 SHOTS=ROOT.parent/'docs/screenshots'
 OUT=Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent/'output/pdf/PiNetMon-Installation-and-User-Guide.pdf'
 OUT.parent.mkdir(parents=True, exist_ok=True)
+EDITION=(ROOT.parent/'VERSION').read_text().strip()
+_rel=re.search(r'^## (\S+) \S (.+)$',(ROOT.parent/'CHANGELOG.md').read_text(),re.M)
+PREPARED=_rel.group(2).strip() if _rel else ''
 FONT=Path('/System/Library/Fonts/Supplemental')
 # macOS fonts first; on Linux, Liberation Sans (metric-compatible with Arial) and DejaVu Sans Mono.
 LINUX={'Arial.ttf':'/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
@@ -130,7 +134,7 @@ def pg_cover():
     p('Raspberry Pi 3 minimum. Raspberry Pi 4 recommended.<br/>A network toolkit with a 3.5-inch Waveshare touchscreen,<br/>or the Waveshare PocketTerm35 handheld.',44,553,500,13,colors.HexColor('#C6D8E6'),19)
     shot('01-menu.png',97,453,400)
     label('IDENTIFY  /  TEST  /  DISCOVER  /  CAPTURE',44,129,colors.HexColor('#73D8D0'),10)
-    p('Requirements, features, installation and illustrated workflows.<br/>Prepared 3 December 2026 | Edition 1.2.8b',44,105,490,10,colors.HexColor('#C6D8E6'),15)
+    p('Requirements, features, installation and illustrated workflows.<br/>Prepared '+PREPARED+' | Edition '+EDITION,44,105,490,10,colors.HexColor('#C6D8E6'),15)
     c.bookmarkPage('page1');c.addOutlineEntry('PiNetMon', 'page1',0);end()
 
 def pg_built_for_the_network_edge():
@@ -171,7 +175,7 @@ def pg_install_calibrate_and_verify():
     y=bodyblock('1. Transfer the supplied project folder','Copy the application folder to the Pi, or install from GitHub (next page). Here the folder is <b>netmon</b>; replace <b>&lt;user&gt;</b> and <b>&lt;pi-ip&gt;</b> with your login and address.',651)
     y=code(['scp -r netmon <user>@<pi-ip>:','ssh <user>@<pi-ip>','cd netmon','sudo ./install.sh --piscreen'],y)
     y=p('If the LCD is already configured, use <b>sudo ./install.sh</b> without the display option.',42,y,511,10.4)-25
-    y=bodyblock('2. Let the installer configure the system','Choose Standard or Extended Ethernet support when prompted (see Choose Ethernet driver support). It installs packages, copies the application to <b>/opt/netmon</b> and enables the <b>netmon</b> systemd service. Dependencies include pygame, NumPy, evdev, iperf3, DNS utilities, traceroute, lldpd, ethtool, iw, BlueZ/D-Bus, tcpdump, arping, curl, CA certificates and IEEE vendor data.',y)
+    y=bodyblock('2. Answer the installer questions','It asks three numbered questions, Enter keeping the current choice: hardware (touch screen or PocketTerm35), app (Python or Native) and Ethernet drivers (Standard or Extended), then confirms. It installs the network tools plus pygame/NumPy/evdev for Python or Cairo/FreeType for Native, copies the app to <b>/opt/netmon</b> and enables the <b>netmon</b> service.',y)
     y=bodyblock('3. Calibrate and check first startup','Tap the five calibration crosshairs precisely, ideally with a stylus. The PiNetMon menu opens in landscape by default; choose Link > Port Info to begin listening. Confirm the header shows the intended interface, a link and an IP address. Tap the status to change interfaces.',y)
     y=bodyblock('Service and configuration reference','Use the commands below to inspect the service and follow its log. Saved configuration is in <b>/etc/netmon/config.json</b> (created on first save). After manual edits, restart the service.',y)
     y=code(['systemctl status netmon','journalctl -u netmon -f','sudo systemctl restart netmon'],y)
@@ -181,7 +185,7 @@ def pg_install_from_github():
     page('03 / Installation','Install from GitHub','Download the release onto the Pi over SSH: no file copying needed.')
     y=bodyblock('1. Download and check the release','From an SSH session on the Pi. The repository is public, so no GitHub login is needed; curl is included with Raspberry Pi OS Lite. sha256sum confirms the download is intact before anything runs.',651)
     y=code(['cd ~','U=https://raw.githubusercontent.com/TomJamesBW/PiNetMon/main/dist','curl -fsSLO $U/PiNetMon-latest.tar.gz','curl -fsSLO $U/PiNetMon-latest.tar.gz.sha256','sha256sum -c PiNetMon-latest.tar.gz.sha256','tar -xzf PiNetMon-latest.tar.gz','cd PiNetMon-*/','sudo ./install.sh'],y)
-    y=bodyblock('2. Add installer options if needed','<b>--piscreen</b> adds the 3.5-inch SPI display overlay; <b>--device pocketterm35</b> builds for the PocketTerm35; <b>--drivers standard</b> or <b>--drivers extended</b> chooses the Ethernet profile without a prompt. Reboot if the installer changed config.txt.',y)
+    y=bodyblock('2. Add installer options if needed','The installer asks for hardware, app and Ethernet drivers. Answer up front with <b>--device standard|pocketterm35</b>, <b>--app python|native</b> and <b>--drivers standard|extended</b>; <b>--yes</b> keeps the previous choices. <b>--piscreen</b> adds the 3.5-inch SPI display overlay. Reboot if the installer changed config.txt.',y)
     y=bodyblock('Or follow the development code','Cloning gets the latest code on main rather than the tested release. Install git first on Raspberry Pi OS Lite.',y)
     y=code(['sudo apt-get install -y git','git clone https://github.com/TomJamesBW/PiNetMon.git','cd PiNetMon && sudo ./install.sh'],y)
     note('Afterwards','The unit updates itself from GitHub: run sudo netmon-update or use Device &gt; Update. Calibrate touch and check first startup as described on the previous page.',100);end()
@@ -200,13 +204,27 @@ def pg_choose_ethernet_driver_support():
     p('Successfully loaded extended modules are saved in <b>/etc/modules-load.d/netmon-ethernet.conf</b>. Choosing Standard later removes only this managed preload list; it does not unload active interfaces. Non-interactive installs default to Standard unless --drivers is supplied.',42,y-12,511,10,INK,14)
     note('Kernel and hardware limits','No vendor/DKMS drivers are downloaded and active NIC drivers are not replaced. Missing support may require a suitable OS/kernel update and reboot. Driver coverage does not imply full USB line rate.',100);end()
 
+def pg_choose_python_or_native():
+    page('03 / Installation','Choose the Python or native app','Two builds with the same tools, screens, settings and files.')
+    p('PiNetMon comes in two builds. Only one is installed at a time; the installer asks which, or use <b>--app python</b> / <b>--app native</b>. <b>/etc/netmon/app</b> records the choice.',42,652,511,10.5,INK,15)
+    y=600
+    for name,detail,height in [
+    ('Python','The original app, built on Python and pygame. Established and used in the field; the default choice.',58),
+    ('Native','A compiled C# / .NET 8 app drawn with Cairo: anti-aliased shapes and text and vector icons. It needs no Python or .NET on the Pi. New in 2.0.0 and still being proven on hardware.',72),
+    ('Download','The native build is one download of about 35 MB for the Pi\'s CPU: arm64 for 64-bit Raspberry Pi OS, arm for 32-bit. The installer checks its .sha256 and falls back to the mirror.',72),
+    ('Requirements','Native needs ARMv7 or newer: Pi 2 and later, not Pi Zero or Pi 1. It installs libcairo2 and libfreetype6; Python installs pygame, NumPy, evdev and D-Bus packages.',72)]:
+        y=row(name,detail,y,height)
+    y=bodyblock('Switch later','Configuration, calibration, reports and surveys in <b>/etc/netmon</b> are shared, so switching keeps everything.',y-22)
+    y=code(['sudo netmon-update --app native      # or --app python'],y)
+    note('Self-test','On a unit running the native build, <b>pinetmon --selftest</b> checks the command runner, Traceroute, Speed Test Stop and the Update screen.',100);end()
+
 def pg_update_pinetmon():
-    page('03 / Installation','Update PiNetMon','Download the latest version and run the installer from the Pi.')
-    y=bodyblock('1. Open the project folder','Connect to the Pi over SSH or open a terminal. Change to the PiNetMon project folder containing <b>update.sh</b>. The Pi needs Internet access to download the update.',651)
-    y=bodyblock('2. Run the updater','Run the following command from that folder. It downloads the latest version and runs the installer.',y)
-    y=code(['sudo ./update.sh'],y)
-    y=bodyblock('3. Follow the installer','Let the download and installation finish, then follow any instructions shown in the terminal.',y)
-    note('Installed command','On an installed Pi, you can also run <b>sudo netmon-update</b> without changing to the project folder. The device build chosen at install time is kept.',100);end()
+    page('03 / Installation','Update PiNetMon','Install a new release from the unit itself or from a shell.')
+    y=bodyblock('1. On the unit: Device > Update','The screen checks GitHub straight away and shows the installed and latest versions. Tap <b>Install update</b>, then again within 3 seconds to confirm. The log follows the install and PiNetMon restarts on the new version; when already current the button offers <b>Reinstall</b>.',651)
+    y=bodyblock('2. From a shell','Over SSH, run the installed updater, or <b>sudo ./update.sh</b> from a copy of the project. It downloads the latest package from GitHub (falling back to the mirror), checks its .sha256 and runs that package\'s installer.',y)
+    y=code(['sudo netmon-update'],y)
+    y=bodyblock('Updater options','<b>--check</b> verifies the latest package without installing; <b>--force</b> reinstalls; <b>--app</b>, <b>--device</b> and <b>--drivers</b> change those choices; <b>--url</b> installs a specific package. Settings in /etc/netmon and the earlier choices are otherwise kept. The install runs as its own unit and logs to <b>/var/log/pinetmon-update.log</b>.',y)
+    note('Units on 2.0.0','The native Update screen on 2.0.0 cannot finish its check. Update those units once from a shell with <b>sudo netmon-update</b>; later releases update from Device &gt; Update.',100);end()
 
 def pg_install_on_a_pocketterm35():
     page('03 / Installation','Install on a PocketTerm35','A build for the Waveshare PocketTerm35 handheld with a Raspberry Pi 4B.')
@@ -393,8 +411,8 @@ def pg_test_the_pi_4_copper_pairs():
     page('04 / How to use','Test the Pi 4 copper pairs','Experimental diagnostics use only the Pi 4 internal Ethernet port.')
     module('Cable Test - pair results','33-cable-test.png',[
     ('Choose the onboard port.','Open Link > Cable Test. The tool identifies the Pi 4 bcmgenet interface independently of the network adapter selected for other tests. Pi 3 and USB Ethernet adapters cannot use this backend.'),
-    ('Run a measurement.','Select the cable NVP preset, then Test cable. Testing briefly interrupts Ethernet. Unplug the far end for cleaner reflections. Stop or Back cancels and attempts to restore link settings.'),
-    ('Read each pair.','OK, Open, Short, Cross-short and Unknown come from PHY results. Estimated distance is to a reflection, not a certified total cable length or full pin-by-pin wire map.')])
+    ('Run a measurement.','Select the cable NVP preset, then Test cable. Testing briefly interrupts Ethernet. Unplug the far end: a live switch disturbs the reading, so the test warns, retries invalid readings up to three times and says why if it still cannot measure.'),
+    ('Read the verdict.','All pairs open at a similar distance reads as all 4 pairs reaching the far end, with the cable length. A short pair is reported as a break at that distance; shorts and cross-shorts name the pair; all terminated means a device is connected. Distances are estimates, not certification.')])
     note('Illustrative results','The screenshot is simulated. Hardware accuracy still needs validation on known cables. An active gigabit link is never substituted for a valid TDR measurement.',100);end()
 
 def pg_inspect_cable_test_evidence():
@@ -630,7 +648,7 @@ def pg_manage_the_system():
     module('System info','26-system-info.png',[
     ('Inspect the platform.','Review Pi model, OS, kernel, uptime, memory, disk, interface state and Bluetooth adapters.'),
     ('Check power and heat.','CPU temperature turns amber above 70 C. Under-voltage or throttling warnings can explain unstable behaviour.'),
-    ('Check application details.','Review Version 1.0, display, touch and missing tools. Cloudflare is built in; an absent Ookla CLI is optional.')],y=370)
+    ('Check application details.','Review the installed version, display, touch and missing tools. Cloudflare is built in; an absent Ookla CLI is optional.')],y=370)
     note('Protect the SD card','Use Settings > Shut down before disconnecting power. If the Pi reports under-voltage, check its power supply and cable before relying on diagnostic results.',100);end()
 
 def pg_make_a_pinetmon_usb_drive():
@@ -684,13 +702,13 @@ def pg_troubleshooting_and_provenance():
     y=bodyblock('Configuration and removal','Advanced settings are saved in <b>/etc/netmon/config.json</b>. Examples include interface, wifi_country, framebuffer, rotation, port_listen_seconds and capture_max_mb. Remove the application with <b>sudo ./uninstall.sh</b> from the supplied project folder.',y-10)
     label('DOCUMENT BASIS',42,y,NAVY,11)
     p('Prepared from the current <b>README.md</b>, <b>docs/SCREENSHOTS.md</b> and application source, with regenerated landscape and portrait screenshots, including all current menu and result modes. The visible app is PiNetMon; backend netmon process, service, command and configuration names remain unchanged. Screenshot names, addresses and results are fictional sample data; this guide does not certify physical hardware testing.',42,y-14,511,9.4,INK,13)
-    p('Optional Ookla CLI: <link href="https://www.speedtest.net/apps/cli" color="#007E87">speedtest.net/apps/cli</link>.<br/>Edition 1.0 | 30 November 2026',42,100,511,8.8,GREY,12)
+    p('Optional Ookla CLI: <link href="https://www.speedtest.net/apps/cli" color="#007E87">speedtest.net/apps/cli</link>.<br/>Edition '+EDITION+' | '+PREPARED,42,100,511,8.8,GREY,12)
     end()
 
 
 OUTLINE = [
     ('01 / Overview', [pg_built_for_the_network_edge, pg_one_toolkit_twenty_five_tools]),
-    ('02 / Installation', [pg_prepare_the_pi_and_display, pg_install_calibrate_and_verify, pg_install_from_github, pg_choose_ethernet_driver_support, pg_update_pinetmon, pg_install_on_a_pocketterm35]),
+    ('02 / Installation', [pg_prepare_the_pi_and_display, pg_install_calibrate_and_verify, pg_install_from_github, pg_choose_python_or_native, pg_choose_ethernet_driver_support, pg_update_pinetmon, pg_install_on_a_pocketterm35]),
     ('03 / Using PiNetMon', [pg_navigate_link_and_tests, pg_navigate_cloud_and_discover, pg_connect_and_configure, pg_use_the_common_controls, pg_read_every_result, pg_open_complete_result_details, pg_choose_the_view_for_the_question, pg_choose_the_viewing_layout, pg_touch_orientation_and_idle_mode, pg_startup_reboot_and_shutdown, pg_pocketterm35_keyboard_and_d_pad, pg_pocketterm35_battery_and_power]),
     ('04 / Link tools', [pg_run_a_repeatable_outlet_test, pg_interpret_autotest_evidence, pg_test_a_chosen_wi_fi_network, pg_take_the_reports_with_you, pg_build_autotest_profiles_on_a_laptop, pg_import_a_profile_from_usb, pg_identify_the_switch_connection, pg_identify_the_connected_port, pg_test_the_pi_4_copper_pairs, pg_inspect_cable_test_evidence, pg_inspect_dhcp_offers, pg_look_for_address_conflicts, pg_check_connectivity_step_by_step]),
     ('05 / Tests tools', [pg_test_reachability_and_routing, pg_enlarge_the_ping_history, pg_query_and_compare_dns, pg_measure_throughput, pg_check_packet_size_limits]),
