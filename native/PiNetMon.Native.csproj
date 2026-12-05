@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>pinetmon</AssemblyName>
+    <RootNamespace>PiNetMon</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <InformationalVersion>$([System.IO.File]::ReadAllText($(MSBuildThisFileDirectory)../VERSION).Trim())</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- Small, fast-starting release builds. No NuGet packages are used:
+         drawing is Cairo + FreeType through P/Invoke (system libraries on Raspberry Pi OS). -->
+    <TieredPGO>true</TieredPGO>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Native-only assets (DejaVu fonts; Raspberry Pi OS has them too, but bundling keeps the build self-contained). -->
+    <None Include="assets/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Shared with the Python app: the offline readers, the profile creator and the Barlow fonts.
+         One copy lives in python/netmon/assets so both apps always ship the same files. -->
+    <None Include="../python/netmon/assets/*.html" Link="assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../python/netmon/assets/fonts/*" Link="assets/fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

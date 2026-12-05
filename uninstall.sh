@@ -7,8 +7,8 @@ systemctl disable --now netmon 2>/dev/null || true
 systemctl disable --now netmon-splash 2>/dev/null || true
 systemctl disable --now netmon-console 2>/dev/null || true
 # Stop all owners before restoring the saved text-console bindings.
-if [ -f /opt/netmon/netmon/console.py ]; then
-  (cd /opt/netmon && /usr/bin/python3 -m netmon.console --restore) || true
+if [ -x /usr/local/bin/netmon ]; then
+  /usr/local/bin/netmon --console-restore || true
 fi
 rm -f /etc/systemd/system/netmon-console.service /etc/systemd/system/netmon.service /etc/systemd/system/netmon-splash.service /usr/local/bin/netmon /usr/local/bin/netmon-update
 rm -f /usr/lib/systemd/system-shutdown/netmon-screen
@@ -17,7 +17,8 @@ if [ -f /etc/modules-load.d/netmon-ethernet.conf ] && grep -q '^# Managed by PiN
 fi
 rm -rf /opt/netmon
 systemctl daemon-reload
-echo "NetMon removed. Config kept in /etc/netmon (delete it manually if wanted)."
+rm -f /etc/netmon/app
+echo "PiNetMon removed. Config kept in /etc/netmon (delete it manually if wanted)."
 for cfg in /boot/firmware/config.txt /boot/config.txt; do
   if [ -f "$cfg" ] && grep -q '^# >>> PiNetMon PocketTerm35' "$cfg"; then
     echo "PocketTerm35 touch/keyboard settings were left in $cfg so the unit stays usable."

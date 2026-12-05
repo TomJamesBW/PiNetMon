@@ -28,6 +28,7 @@ show the interface and available modes, rather than evidence of hardware accurac
 - [Hardware and requirements](#hardware-and-requirements)
 - [Tools at a glance](#tools-at-a-glance)
 - [Installation](#installation)
+- [Python or native app](#python-or-native-app)
 - [Waveshare PocketTerm35](#waveshare-pocketterm35)
 - [Navigation and controls](#navigation-and-controls)
 - [Menu tabs](#menu-tabs)
@@ -144,6 +145,13 @@ cd PiNetMon-*/
 sudo ./install.sh            # or: sudo ./install.sh --piscreen
 ```
 
+The installer asks three questions, each a numbered list where Enter keeps the current
+choice, then shows a summary to confirm:
+
+1. **Hardware** — Touch screen (3.5" SPI LCD) or [PocketTerm35](#waveshare-pocketterm35).
+2. **App** — [Python or Native](#python-or-native-app).
+3. **Ethernet drivers** — [Standard or Extended](#standard-and-extended-ethernet-drivers).
+
 This is the same tested release package that [`netmon-update`](#updating) installs, and
 `sha256sum -c` confirms the download is intact before anything runs. `curl` is already
 on Raspberry Pi OS Lite.
@@ -163,10 +171,15 @@ Installer options, for either method:
 | Option | When to use it |
 |---|---|
 | `--piscreen` | The 3.5-inch SPI screen still needs its display overlay adding to `config.txt`. |
-| `--device pocketterm35` | Installing on a [Waveshare PocketTerm35](#waveshare-pocketterm35) (Pi 4B). |
+| `--device standard` / `--device pocketterm35` | Touch-screen Pi, or a [Waveshare PocketTerm35](#waveshare-pocketterm35) (Pi 4B), without being asked. |
+| `--app python` / `--app native` | Choose the [Python or native app](#python-or-native-app) without being asked. |
 | `--drivers standard` / `--drivers extended` | Choose the [Ethernet driver profile](#standard-and-extended-ethernet-drivers) without being asked. |
+| `--yes` | Ask nothing: keep the choices from the last install (touch screen, Python, Standard on a new unit). |
 
-For example: `sudo ./install.sh --device pocketterm35 --drivers standard`. Reboot when the
+Anything given as an option isn't asked. Without a terminal (scripts, `netmon-update`) nothing
+is asked and the previous choices are kept.
+
+For example: `sudo ./install.sh --device pocketterm35 --app native --drivers standard`. Reboot when the
 installer has changed `config.txt` (screen or PocketTerm35 setup). After that, the unit
 updates itself from GitHub with `sudo netmon-update` or **Device → Update**.
 
@@ -182,12 +195,39 @@ cd netmon
 sudo ./install.sh            # or: sudo ./install.sh --piscreen
 ```
 
-This installs the dependencies (`python3-pygame python3-numpy python3-evdev iperf3 dnsutils
-traceroute lldpd ethtool iw bluez python3-dbus tcpdump iputils-arping curl ca-certificates ieee-data ...`), copies the app to `/opt/netmon`, and enables the
-`netmon` systemd service so it starts on every boot.
+This installs the dependencies (the network tools `iperf3 dnsutils traceroute lldpd ethtool iw
+bluez tcpdump iputils-arping curl ...`, plus `python3-pygame python3-numpy python3-evdev
+python3-dbus` for the Python app or `libcairo2 libfreetype6` for the native one), copies the
+chosen app to `/opt/netmon`, and enables the `netmon` systemd service so it starts on every boot.
+A project folder copied from a git checkout has no native build in it; the installer downloads
+one when Native is chosen (or uses `native/dist/` after `native/publish.sh`).
 
 On first start you'll see **5 crosshairs**: tap each one precisely (a stylus helps). That
 calibration handles swapped or inverted touch axes automatically.
+
+### Python or native app
+
+PiNetMon comes in two builds with the same tools, screens, settings and files:
+
+| | Python | Native |
+|---|---|---|
+| What it is | The original app (Python + pygame) | A compiled C# / .NET 8 app, no Python or .NET needed on the Pi |
+| Drawing | pygame | Cairo: anti-aliased shapes and text, vector icons |
+| Install size | Python packages from apt | One ~35 MB download for the Pi's CPU (32- or 64-bit Raspberry Pi OS) |
+| Status | Established, used in the field | New in 1.3.0; still being proven on hardware |
+
+Only one is installed at a time. `/etc/netmon/app` records which; `/usr/local/bin/netmon`
+starts it for the `netmon`, `netmon-splash` and `netmon-console` services. Configuration,
+calibration, reports and surveys in `/etc/netmon` are shared, so switching keeps everything:
+
+```bash
+sudo netmon-update --app native      # or --app python
+```
+
+The native build is published per CPU in `dist/native/` (`pinetmon-linux-arm64.tar.gz` for
+64-bit Raspberry Pi OS, `pinetmon-linux-arm.tar.gz` for 32-bit). The installer downloads the
+right one, checks its `.sha256` and falls back to the mirror, like the updater. It needs
+ARMv7 or newer (Pi 2 and later; not Pi Zero/Pi 1).
 
 ### Standard and Extended Ethernet drivers
 
@@ -247,18 +287,21 @@ to the mirror at `https://thevarietyshow.co.uk/PiNetMon/` if GitHub can't be rea
 unpacks it to a temporary folder and runs that package's `install.sh`. Settings in `/etc/netmon` and your Standard/Extended Ethernet
 driver choice are kept. If the installed app already matches the package, nothing is changed;
 add `--force` to reinstall anyway, `--drivers standard|extended` to change the driver choice,
-`--device standard|pocketterm35` to change the device build, or `--url <https://…tar.gz>` to
+`--device standard|pocketterm35` to change the device build, `--app python|native` to switch app, or `--url <https://…tar.gz>` to
 install a specific package. `--check` finds, downloads and verifies the package and reports
-its version without installing anything. The device build chosen at install time is kept
-automatically.
+its version without installing anything. The device build and app chosen at install time are
+kept automatically.
 
 The updater uses `PiNetMon-latest.tar.gz` when it exists, otherwise the highest-versioned
 `PiNetMon*.tar.gz` linked from the folder's listing. When a `<package>.sha256` file is published
 beside the package, the download must match it. It only downloads over HTTPS and refuses
 archives with paths outside the package folder.
 
-To publish an update, run `./tools/make_package.sh` on your computer. It writes
-`dist/PiNetMon-<version>.tar.gz`, `dist/PiNetMon-latest.tar.gz` and a `.sha256` for each.
+To publish an update, set the release number in `VERSION` and `python/netmon/__init__.py`, then
+run `./tools/make_package.sh` on your computer. It writes `dist/PiNetMon-<version>.tar.gz`,
+`dist/PiNetMon-latest.tar.gz` and a `.sha256` for each, and builds the native app into
+`dist/native/` (this needs the .NET 8 SDK; `--python-only` skips it and keeps the last native
+build).
 Commit `dist/` and push to `main`: units pick the release up from GitHub straight away
 (GitHub caches files for up to 5 minutes). Uploading the same four files to the mirror keeps
 the fallback current. `PINETMON_UPDATE_BASE=<https://…folder>` points the updater at a single
@@ -569,7 +612,7 @@ clearly labelled **simulated examples**, not physical test results.
 To refresh a reader manually in an existing directory:
 
 ~~~bash
-python3 -m netmon.reports /path/to/mounted/USB
+cd /opt/netmon && python3 -m netmon.reports /path/to/mounted/USB   # Python app installed
 ~~~
 
 ### AutoTest Profile Creator
@@ -1543,8 +1586,7 @@ To restore local text-console output for maintenance, run over SSH:
 
 ```bash
 sudo systemctl stop netmon netmon-splash netmon-console
-cd /opt/netmon
-sudo python3 -m netmon.console --restore
+sudo netmon --console-restore
 ```
 
 Start PiNetMon again with `sudo systemctl start netmon` (its dependencies restore graphics
@@ -1673,9 +1715,11 @@ has offline register-level tests but still needs validation against known cables
 
 ## Development and documentation
 
-Run a development window with pygame and NumPy installed. The mouse acts as touch input:
+Run a development window with pygame and NumPy installed, from the `python/` folder. The mouse
+acts as touch input:
 
 ```bash
+cd python
 python3 -m netmon --window --scale 2
 python3 -m netmon --window --size 320x480 --scale 2
 ```
@@ -1684,6 +1728,22 @@ The first command previews the default 480 × 320 landscape layout; the second p
 portrait. Hardware diagnostics still require the supported Linux/Pi devices.
 
 ### Source layout
+
+The repository root holds what both apps share: `README.md`, `CHANGELOG.md`, `VERSION`,
+`install.sh`, `update.sh`, `uninstall.sh`, the three `.service` files, `devices/` (PocketTerm35
+overlay), `tools/netmon-shutdown` (final shutdown frame), `tools/make_package.sh`, `docs/` and
+`dist/`. Each app has its own folder:
+
+| Folder | Contents |
+|---|---|
+| `python/netmon/` | The Python app. `python/netmon/assets/` (offline readers, Profile Creator, Barlow fonts) is shared with the native build. |
+| `python/tests/`, `python/tools/` | Python tests, and the screenshot/guide/example generators. |
+| `native/` | The C# / .NET 8 app (`native/src/`), `native/publish.sh` (Pi builds), `native/trial.sh` and native screenshots in `native/docs/`. |
+
+The release package keeps the earlier flat layout (`netmon/` beside `install.sh`), so units
+with an older `netmon-update` can still install it.
+
+Python source, under `python/`:
 
 | Location | Purpose |
 |---|---|
@@ -1699,9 +1759,10 @@ portrait. Hardware diagnostics still require the supported Linux/Pi devices.
 | `tests/` | Offline parsing, UI, recovery and mocked hardware checks, plus explicitly gated live-network tests. |
 | `tools/make_screenshots.py`, `tools/build_guide.py` | Synthetic screenshot generation and PDF authoring. |
 
-Run the full offline suite from the project root:
+Run the full offline suite from the `python/` folder:
 
 ```bash
+cd python
 python3 -m unittest discover -s tests
 ```
 
@@ -1732,11 +1793,11 @@ Screenshot generation uses pygame, NumPy and Scapy with synthetic fixtures. PDF 
 also needs ReportLab and Pillow. It does not run physical network measurements.
 
 ```bash
-python3 tools/make_screenshots.py docs/screenshots --size 480x320
-python3 tools/make_screenshots.py docs/screenshots/portrait --size 320x480
-python3 tools/make_screenshots.py docs/screenshots/pocketterm35 --size 640x480
-python3 tools/make_heatmap_example.py docs/heatmap-example
-python3 tools/build_guide.py
+python3 python/tools/make_screenshots.py docs/screenshots --size 480x320
+python3 python/tools/make_screenshots.py docs/screenshots/portrait --size 320x480
+python3 python/tools/make_screenshots.py docs/screenshots/pocketterm35 --size 640x480
+python3 python/tools/make_heatmap_example.py docs/heatmap-example
+python3 python/tools/build_guide.py
 ```
 
 `--size 640x480` renders the PocketTerm35 build. To try that build in a desktop window,

@@ -7,6 +7,7 @@
 #   sudo ./update.sh --url <package-url>   use a specific .tar.gz
 #   sudo ./update.sh --drivers extended    pass an Ethernet driver choice to install.sh
 #   sudo ./update.sh --device pocketterm35 change the device build (normally kept)
+#   sudo ./update.sh --app native          switch between the Python and native apps (normally kept)
 #
 # Installed copies are also available as: sudo netmon-update
 #
@@ -33,10 +34,11 @@ CHECK=0
 FORCE=0
 DRIVERS=""
 DEVICE=""
+APP=""
 ORIGINAL_ARGS=("$@")
 
 usage() {
-  echo "Usage: sudo $0 [--check] [--force] [--url <package.tar.gz>] [--drivers standard|extended] [--device standard|pocketterm35]"
+  echo "Usage: sudo $0 [--check] [--force] [--url <package.tar.gz>] [--drivers standard|extended] [--device standard|pocketterm35] [--app python|native]"
 }
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -54,6 +56,10 @@ while [ "$#" -gt 0 ]; do
       [ "$#" -ge 2 ] || { usage; exit 1; }
       DEVICE="$2"; shift 2 ;;
     --device=*) DEVICE="${1#*=}"; shift ;;
+    --app)
+      [ "$#" -ge 2 ] || { usage; exit 1; }
+      APP="$2"; shift 2 ;;
+    --app=*) APP="${1#*=}"; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1"; usage; exit 1 ;;
   esac
@@ -65,6 +71,10 @@ esac
 case "$DEVICE" in
   ""|standard|pocketterm35) ;;
   *) echo "Device must be standard or pocketterm35"; exit 1 ;;
+esac
+case "$APP" in
+  ""|python|native) ;;
+  *) echo "App must be python or native"; exit 1 ;;
 esac
 [ "$CHECK" -eq 1 ] || [ "$(id -u)" -eq 0 ] || exec sudo "$0" "${ORIGINAL_ARGS[@]}"
 
@@ -158,11 +168,26 @@ tree_hash() {   # fingerprint of an app folder, ignoring Python caches
   (cd "$1" && find netmon -type f ! -path '*/__pycache__/*' -print0 | sort -z \
      | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
 }
-NEW_VERSION="$(version_of "$SRC/netmon/__init__.py" || true)"
-OLD_VERSION="$(version_of /opt/netmon/netmon/__init__.py || true)"
+release_of() {   # VERSION file (1.3.0+), else the Python package's __version__
+  if [ -f "$1/VERSION" ]; then tr -d '[:space:]' < "$1/VERSION"; else version_of "$1/netmon/__init__.py"; fi
+}
+NEW_VERSION="$(release_of "$SRC" || true)"
+OLD_VERSION="$(release_of /opt/netmon || true)"
+CURRENT_APP="$(tr -d '[:space:]' < /etc/netmon/app 2>/dev/null || true)"
+case "$CURRENT_APP" in python|native) ;; *) CURRENT_APP=python ;; esac
+TARGET_APP="${APP:-$CURRENT_APP}"
+# Python: compare the app files. Native: its binary is downloaded by install.sh, so compare versions.
+installed_matches() {
+  [ "$TARGET_APP" = "$CURRENT_APP" ] || return 1
+  if [ "$TARGET_APP" = native ]; then
+    [ -x /opt/netmon/native/pinetmon ] && [ -n "$NEW_VERSION" ] && [ "$NEW_VERSION" = "$OLD_VERSION" ]
+  else
+    [ "$(tree_hash "$SRC")" = "$(tree_hash /opt/netmon)" ]
+  fi
+}
 echo "    Installed: ${OLD_VERSION:-none}   Package: ${NEW_VERSION:-unknown}"
 if [ "$CHECK" -eq 1 ]; then
-  if [ "$(tree_hash "$SRC")" = "$(tree_hash /opt/netmon)" ]; then
+  if installed_matches; then
     echo "Check only: the installed PiNetMon already matches this package."
   else
     echo "Check only: an update is available. Run sudo netmon-update to install it."
@@ -173,7 +198,10 @@ CURRENT_DEVICE="$(tr -d '[:space:]' < /etc/netmon/device 2>/dev/null || true)"
 if [ -n "$DEVICE" ] && [ "$DEVICE" != "${CURRENT_DEVICE:-standard}" ]; then
   FORCE=1          # switching device builds always reinstalls
 fi
-if [ "$FORCE" -eq 0 ] && [ "$(tree_hash "$SRC")" = "$(tree_hash /opt/netmon)" ]; then
+if [ "$TARGET_APP" != "$CURRENT_APP" ]; then
+  FORCE=1          # switching between the Python and native apps always reinstalls
+fi
+if [ "$FORCE" -eq 0 ] && installed_matches; then
   echo "The installed PiNetMon already matches this package. Use --force to reinstall it."
   exit 0
 fi
@@ -195,8 +223,8 @@ if [ -z "$DEVICE" ]; then
 fi
 
 # --- install --------------------------------------------------------------------------
-echo "==> Running the package installer (drivers: $DRIVERS, device: $DEVICE)"
+echo "==> Running the package installer (drivers: $DRIVERS, device: $DEVICE, app: $TARGET_APP)"
 chmod 755 "$INSTALLER"
-(cd "$SRC" && bash ./install.sh --drivers "$DRIVERS" --device "$DEVICE")
+(cd "$SRC" && bash ./install.sh --drivers "$DRIVERS" --device "$DEVICE" --app "$TARGET_APP")
 echo
 echo "PiNetMon updated to ${NEW_VERSION:-the downloaded version}. Settings in /etc/netmon were kept."

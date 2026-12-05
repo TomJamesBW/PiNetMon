@@ -1,12 +1,12 @@
 [Unit]
-Description=NetMon touchscreen network toolkit
+Description=PiNetMon touchscreen network toolkit (Python or native, see /etc/netmon/app)
 After=local-fs.target netmon-console.service netmon-splash.service lldpd.service
 Wants=netmon-console.service netmon-splash.service lldpd.service
 
 [Service]
 Type=simple
 WorkingDirectory=/opt/netmon
-ExecStart=/usr/bin/python3 -m netmon
+ExecStart=/usr/local/bin/netmon
 Environment=PYTHONUNBUFFERED=1
 StandardInput=null
 StandardOutput=journal

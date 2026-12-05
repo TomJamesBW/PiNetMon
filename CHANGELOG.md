@@ -1,5 +1,25 @@
 # Release history
 
+## 1.3.0 — 5 December 2026
+
+- **Native app.** A compiled C# / .NET 8 build of PiNetMon with every tool and screen, drawn
+  with Cairo (anti-aliased shapes and text, vector icons). It needs no Python or .NET on the Pi.
+  Configuration, calibration, reports and surveys are shared with the Python app. New and not
+  yet proven on hardware: the Python app stays the default.
+- **Installer questions.** `install.sh` asks three numbered questions — hardware (touch screen
+  or PocketTerm35), app (Python or Native) and Ethernet drivers (Standard or Extended) — with
+  Enter keeping the current choice, then confirms. `--device`, `--app` and `--drivers` answer
+  them up front; `--yes` keeps the previous choices. Unattended runs never ask.
+- **Switching app.** `sudo netmon-update --app native` (or `--app python`). `/etc/netmon/app`
+  records the choice; `/usr/local/bin/netmon` starts the chosen app for all three services.
+  Units installed before 1.3.0 stay on Python.
+- **Native downloads.** The native build is published per CPU in `dist/native/` and downloaded
+  by the installer only when Native is chosen, with a `.sha256` check and the mirror as fallback.
+- **Repository layout.** The Python app, tests and generators moved to `python/`; the native
+  app is in `native/`. Install, update and uninstall scripts, services, docs and releases stay in
+  the root. The release package keeps the earlier layout so older `netmon-update` copies can
+  install it. One release number for both apps in `VERSION`.
+
 ## 1.2.8b — 3 December 2026
 
 - **Blocked-channel warning fixed.** It now lists only 5 GHz access point channels (36–165)

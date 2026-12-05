@@ -4,12 +4,12 @@ DefaultDependencies=no
 After=local-fs.target systemd-udev-trigger.service
 Before=sysinit.target netmon-splash.service netmon.service shutdown.target
 Conflicts=shutdown.target
-ConditionPathExists=/opt/netmon/netmon/console.py
+ConditionPathExists=/usr/local/bin/netmon
 
 [Service]
 Type=simple
 WorkingDirectory=/opt/netmon
-ExecStart=/usr/bin/python3 -m netmon.console --watch
+ExecStart=/usr/local/bin/netmon --console-watch
 StandardInput=null
 StandardOutput=journal
 StandardError=journal
