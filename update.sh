@@ -82,6 +82,11 @@ for tool in curl tar gzip; do
   command -v "$tool" >/dev/null 2>&1 || { echo "$tool is required (sudo apt-get install $tool)"; exit 1; }
 done
 
+# Packages built on a Mac before 2.0.2 carry macOS attributes that GNU tar warns about.
+TAR_READ=(tar)
+if tar --warning=no-unknown-keyword --version >/dev/null 2>&1; then
+  TAR_READ=(tar --warning=no-unknown-keyword)
+fi
 WORK="$(mktemp -d /tmp/pinetmon-update.XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
 CURL=(curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 600)
@@ -144,7 +149,7 @@ else
 fi
 
 # Reject archives that would write outside the unpack folder.
-if tar -tzf "$PACKAGE" | grep -qE '(^/|(^|/)\.\.(/|$))'; then
+if "${TAR_READ[@]}" -tzf "$PACKAGE" | grep -qE '(^/|(^|/)\.\.(/|$))'; then
   echo "The package contains unsafe paths. Nothing was installed."
   exit 1
 fi
@@ -152,7 +157,7 @@ fi
 # --- unpack ---------------------------------------------------------------------------
 echo "==> Unpacking"
 mkdir -p "$WORK/src"
-tar -xzf "$PACKAGE" -C "$WORK/src" --no-same-owner --no-same-permissions
+"${TAR_READ[@]}" -xzf "$PACKAGE" -C "$WORK/src" --no-same-owner --no-same-permissions
 INSTALLER="$(find "$WORK/src" -maxdepth 3 -type f -name install.sh | sort | head -n 1)"
 if [ -z "$INSTALLER" ] || [ ! -d "$(dirname "$INSTALLER")/netmon" ]; then
   echo "The package does not contain install.sh beside a netmon/ folder. Nothing was installed."
@@ -190,7 +195,7 @@ if [ "$CHECK" -eq 1 ]; then
   if installed_matches; then
     echo "Check only: the installed PiNetMon already matches this package."
   else
-    echo "Check only: an update is available. Run sudo netmon-update to install it."
+    echo "Check only: an update is available. Install it with Device → Update, or sudo netmon-update."
   fi
   exit 0
 fi

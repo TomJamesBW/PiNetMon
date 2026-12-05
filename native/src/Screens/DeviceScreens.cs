@@ -157,6 +157,9 @@ public sealed class UpdateScreen : Screen
     N.ThreadJob? job;
     int copied;
     string state = "idle";   // idle | checking | available | current | failed | installing | done
+    public string State => state;
+    public bool InstallEnabled => bInstall.Enabled;
+    public void TapInstall() => Install();
     string? latest;
     double armed, nextPoll;
     long tailPos;
@@ -272,7 +275,7 @@ public sealed class UpdateScreen : Screen
         var cmd = $"exec {string.Join(" ", args.Select(a => $"'{a}'"))} >>'{Log}' 2>&1";
         log.Append("", null);
         log.Append($"── Install · {DateTime.Now:HH:mm} ──", T.HEAD);
-        if (N.Have("systemd-run"))
+        if (UnderSystemd)
         {
             N.Sh(new[] { "systemctl", "reset-failed", Unit }, 5);
             var (rc, o) = N.Sh(new[] { "systemd-run", $"--unit={Unit}", "--collect", "--quiet", "--description=PiNetMon update", "/bin/sh", "-c", cmd }, 15);
@@ -287,6 +290,9 @@ public sealed class UpdateScreen : Screen
         state = "installing"; tailPos = 0; nextPoll = App.Now() + 2;
         RefreshButtons();
     }
+
+    /// <summary>systemd-run needs a running systemd, not just the binary (containers, chroots).</summary>
+    static bool UnderSystemd => N.Have("systemd-run") && Directory.Exists("/run/systemd/system");
 
     bool InstallRunning()
     {

@@ -121,10 +121,46 @@ public static class Cli
             Check("Traceroute finishes and offers Start again", !trace.IsRunning && trace.GoButtonLabel.Contains("Start"), trace.GoButtonLabel);
         }
         SpeedStopChecks(Check);
+        UpdateScreenChecks(Check);
         var (src, so) = N.Sh(new[] { "sh", "-c", "echo sh-ok" }, 5);
         Check("N.Sh", src == 0 && so.Trim() == "sh-ok", $"rc={src}");
         Console.WriteLine(failures == 0 ? "All checks passed" : $"{failures} check(s) failed");
         return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>Device → Update with a stand-in updater: the check finishes, then Install runs it.</summary>
+    static void UpdateScreenChecks(Action<string, bool, string> check)
+    {
+        if (Directory.Exists("/run/systemd/system")) return;   // on a unit this would start a real install
+        var dir = Directory.CreateTempSubdirectory("pinetmon-selftest").FullName;
+        var updater = Path.Combine(dir, "netmon-update");
+        File.WriteAllText(updater, "#!/bin/sh\n" +
+            "if [ \"$1\" = --check ]; then echo '    Installed: 2.0.0   Package: 2.0.1'; echo 'Check only: an update is available.'; exit 0; fi\n" +
+            "echo 'PiNetMon updated to 2.0.1.'\n");
+        File.SetUnixFileMode(updater, (UnixFileMode)0b111_101_101);
+        var oldPath = Environment.GetEnvironmentVariable("PATH");
+        Environment.SetEnvironmentVariable("PATH", dir + ":" + oldPath);
+        try
+        {
+            using var canvas = new Canvas(480, 320, 1);
+            var app = new App(Config.InMemory(), canvas, headless: true);
+            var screen = new UpdateScreen(app);
+            screen.EnsureBuilt();
+            screen.OnEnter();
+            var until = DateTime.UtcNow.AddSeconds(10);
+            while (screen.State == "checking" && DateTime.UtcNow < until) { screen.Update(); Thread.Sleep(50); }
+            check("Update check finishes and offers Install", screen.State == "available" && screen.InstallEnabled, screen.State);
+            screen.TapInstall(); screen.TapInstall();   // tap twice to confirm
+            until = DateTime.UtcNow.AddSeconds(10);
+            while (screen.State != "done" && DateTime.UtcNow < until) { screen.Update(); Thread.Sleep(100); }
+            check("Install runs the updater to the end", screen.State == "done", screen.State);
+        }
+        catch (Exception e) { check("Update screen", false, e.Message); }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PATH", oldPath);
+            try { Directory.Delete(dir, true); } catch { }
+        }
     }
 
     /// <summary>Stop must end the built-in speed test promptly in every phase, even mid-transfer.</summary>

@@ -34,6 +34,12 @@ if [ "$NATIVE" -eq 1 ] && ! command -v dotnet >/dev/null 2>&1; then
 fi
 NAME="PiNetMon-$VERSION"
 DIST="$ROOT/dist"
+# macOS tar (bsdtar) stores Finder/Gatekeeper attributes such as com.apple.provenance as
+# pax headers, and Linux tar warns about every one. Leave them out.
+TAR_CREATE=(tar)
+if tar --version 2>/dev/null | grep -q bsdtar; then
+  TAR_CREATE=(tar --no-xattrs --no-mac-metadata --no-acls)
+fi
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
@@ -50,7 +56,7 @@ chmod 755 "$STAGE/$NAME/install.sh" "$STAGE/$NAME/update.sh" "$STAGE/$NAME/unins
           "$STAGE/$NAME/tools/netmon-shutdown"
 
 # COPYFILE_DISABLE stops macOS tar adding AppleDouble (._) files.
-COPYFILE_DISABLE=1 tar -czf "$DIST/$NAME.tar.gz" -C "$STAGE" "$NAME"
+COPYFILE_DISABLE=1 "${TAR_CREATE[@]}" -czf "$DIST/$NAME.tar.gz" -C "$STAGE" "$NAME"
 cp "$DIST/$NAME.tar.gz" "$DIST/PiNetMon-latest.tar.gz"
 
 checksum() {

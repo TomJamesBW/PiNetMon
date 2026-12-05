@@ -1,5 +1,17 @@
 # Release history
 
+## 2.0.2 — 5 December 2026
+
+- **No more "com.apple.provenance" messages.** Packages built on a Mac carried macOS file
+  attributes, and the Pi's tar printed a warning for every file when installing or updating.
+  The packaging scripts now leave them out, and the installer and updater ignore them in
+  older packages.
+- **Update screen.** The check result now says to install with Device → Update (or
+  `sudo netmon-update`) rather than only the command. On 2.0.0 the native Update screen could
+  not finish its check (the command runner fault fixed in 2.0.1), so units on 2.0.0 need one
+  update from a shell: `sudo netmon-update`.
+- `pinetmon --selftest` also checks the Update screen: the check finishes and Install runs.
+
 ## 2.0.1 — 5 December 2026
 
 Native app fixes from the first run on hardware:

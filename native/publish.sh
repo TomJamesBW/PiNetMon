@@ -8,6 +8,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 VERSION="$(tr -d '[:space:]' < ../VERSION)"
+# macOS tar (bsdtar) stores Finder/Gatekeeper attributes such as com.apple.provenance as
+# pax headers, and Linux tar warns about every one. Leave them out.
+TAR_CREATE=(tar)
+if tar --version 2>/dev/null | grep -q bsdtar; then
+  TAR_CREATE=(tar --no-xattrs --no-mac-metadata --no-acls)
+fi
 rm -rf dist
 mkdir -p dist
 for rid in linux-arm64 linux-arm; do
@@ -18,8 +24,9 @@ for rid in linux-arm64 linux-arm; do
     -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none \
     -o "dist/pinetmon-$rid"
   echo "$VERSION" > "dist/pinetmon-$rid/VERSION"
+  command -v xattr >/dev/null 2>&1 && xattr -rc "dist/pinetmon-$rid" 2>/dev/null || true
   cp trial.sh "dist/pinetmon-$rid/"
   # COPYFILE_DISABLE stops macOS tar adding AppleDouble (._) files.
-  COPYFILE_DISABLE=1 tar -C dist -czf "dist/pinetmon-$rid.tar.gz" "pinetmon-$rid"
+  COPYFILE_DISABLE=1 "${TAR_CREATE[@]}" -C dist -czf "dist/pinetmon-$rid.tar.gz" "pinetmon-$rid"
 done
 ls -l dist/*.tar.gz

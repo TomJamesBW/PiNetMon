@@ -173,6 +173,11 @@ if [ "$ASKED" -eq 1 ]; then
   esac
 fi
 # The native app is a separate download per CPU (dist/native in the release locations).
+# Packages built on a Mac before 2.0.2 carry macOS attributes that GNU tar warns about.
+TAR_READ=(tar)
+if tar --warning=no-unknown-keyword --version >/dev/null 2>&1; then
+  TAR_READ=(tar --warning=no-unknown-keyword)
+fi
 NATIVE_TMP=""
 trap 'rm -f "${DRIVER_TMP:-}"; rm -rf "${NATIVE_TMP:-}"' EXIT
 download_native() {
@@ -187,10 +192,10 @@ download_native() {
       if [ "$expected" != "$actual" ]; then echo "    Checksum mismatch; trying the next location."; continue; fi
       echo "    Checksum verified."
     fi
-    if tar -tzf "$NATIVE_TMP/native.tar.gz" | grep -qE '(^/|(^|/)\.\.(/|$))'; then
+    if "${TAR_READ[@]}" -tzf "$NATIVE_TMP/native.tar.gz" | grep -qE '(^/|(^|/)\.\.(/|$))'; then
       echo "    Unsafe paths in the download; trying the next location."; continue
     fi
-    tar -xzf "$NATIVE_TMP/native.tar.gz" -C "$NATIVE_TMP" --no-same-owner
+    "${TAR_READ[@]}" -xzf "$NATIVE_TMP/native.tar.gz" -C "$NATIVE_TMP" --no-same-owner
     if [ -f "$NATIVE_TMP/pinetmon-$NATIVE_RID/pinetmon" ]; then
       NATIVE_SRC="$NATIVE_TMP/pinetmon-$NATIVE_RID"
       return 0
