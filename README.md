@@ -214,7 +214,7 @@ PiNetMon comes in two builds with the same tools, screens, settings and files:
 | What it is | The original app (Python + pygame) | A compiled C# / .NET 8 app, no Python or .NET needed on the Pi |
 | Drawing | pygame | Cairo: anti-aliased shapes and text, vector icons |
 | Install size | Python packages from apt | One ~35 MB download for the Pi's CPU (32- or 64-bit Raspberry Pi OS) |
-| Status | Established, used in the field | New in 1.3.0; still being proven on hardware |
+| Status | Established, used in the field | New in 2.0.0; still being proven on hardware |
 
 Only one is installed at a time. `/etc/netmon/app` records which; `/usr/local/bin/netmon`
 starts it for the `netmon`, `netmon-splash` and `netmon-console` services. Configuration,

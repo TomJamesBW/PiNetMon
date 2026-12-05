@@ -7,7 +7,7 @@
 #                                      and pinetmon-linux-arm.tar.gz (needs the .NET 8 SDK)
 #   ./tools/make_package.sh --python-only   skip the native build (keeps the last one in dist/native)
 #
-# The main package holds the installer and the Python app (same layout as before 1.3.0, so units
+# The main package holds the installer and the Python app (same layout as before 2.0.0, so units
 # with an older netmon-update can still install it). The native app is a separate download per
 # CPU that install.sh fetches only when Native is chosen.
 #

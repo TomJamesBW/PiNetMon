@@ -168,7 +168,7 @@ tree_hash() {   # fingerprint of an app folder, ignoring Python caches
   (cd "$1" && find netmon -type f ! -path '*/__pycache__/*' -print0 | sort -z \
      | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
 }
-release_of() {   # VERSION file (1.3.0+), else the Python package's __version__
+release_of() {   # VERSION file (2.0.0+), else the Python package's __version__
   if [ -f "$1/VERSION" ]; then tr -d '[:space:]' < "$1/VERSION"; else version_of "$1/netmon/__init__.py"; fi
 }
 NEW_VERSION="$(release_of "$SRC" || true)"

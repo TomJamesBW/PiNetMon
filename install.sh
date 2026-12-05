@@ -83,7 +83,7 @@ fi
 CURRENT_DEVICE="$(tr -d '[:space:]' < "$DEVICE_FILE" 2>/dev/null || true)"
 case "$CURRENT_DEVICE" in standard|pocketterm35) ;; *) CURRENT_DEVICE=standard ;; esac
 CURRENT_APP="$(tr -d '[:space:]' < "$APP_FILE" 2>/dev/null || true)"
-case "$CURRENT_APP" in python|native) ;; *) CURRENT_APP=python ;; esac   # units installed before 1.3.0 run Python
+case "$CURRENT_APP" in python|native) ;; *) CURRENT_APP=python ;; esac   # units installed before 2.0.0 run Python
 if [ -f "$DRIVER_CONF" ] && grep -q '^# Managed by PiNetMon:' "$DRIVER_CONF"; then
   CURRENT_DRIVERS=extended
 else

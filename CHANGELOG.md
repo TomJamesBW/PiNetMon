@@ -1,6 +1,6 @@
 # Release history
 
-## 1.3.0 — 5 December 2026
+## 2.0.0 — 5 December 2026
 
 - **Native app.** A compiled C# / .NET 8 build of PiNetMon with every tool and screen, drawn
   with Cairo (anti-aliased shapes and text, vector icons). It needs no Python or .NET on the Pi.
@@ -12,7 +12,7 @@
   them up front; `--yes` keeps the previous choices. Unattended runs never ask.
 - **Switching app.** `sudo netmon-update --app native` (or `--app python`). `/etc/netmon/app`
   records the choice; `/usr/local/bin/netmon` starts the chosen app for all three services.
-  Units installed before 1.3.0 stay on Python.
+  Units installed before 2.0.0 stay on Python.
 - **Native downloads.** The native build is published per CPU in `dist/native/` and downloaded
   by the installer only when Native is chosen, with a `.sha256` check and the mirror as fallback.
 - **Repository layout.** The Python app, tests and generators moved to `python/`; the native
