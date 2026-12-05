@@ -207,6 +207,7 @@ class BootInstallTests(unittest.TestCase):
             for args,profile in [([], 'standard'),(['--drivers','extended'],'extended'),(['--drivers=standard'],'standard')]:
                 result=self.run_installer(args,directory)
                 self.assertEqual(result.returncode,0,result.stderr)
+                self.assertNotIn('No such file',result.stderr)   # fresh unit: no device/app files yet
                 self.assertIn('PROFILE='+profile,result.stdout)
             self.assertNotEqual(self.run_installer(['--drivers','bad'],directory).returncode,0)
             self.assertNotEqual(self.run_installer(['--app','java'],directory).returncode,0)

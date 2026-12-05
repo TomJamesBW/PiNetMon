@@ -80,9 +80,9 @@ if [ -n "$NATIVE_RID" ]; then
 fi
 
 # --- choices: given > asked > kept from the last install > defaults ---------------------
-CURRENT_DEVICE="$(tr -d '[:space:]' < "$DEVICE_FILE" 2>/dev/null || true)"
+CURRENT_DEVICE="$(tr -d '[:space:]' 2>/dev/null < "$DEVICE_FILE" || true)"
 case "$CURRENT_DEVICE" in standard|pocketterm35) ;; *) CURRENT_DEVICE=standard ;; esac
-CURRENT_APP="$(tr -d '[:space:]' < "$APP_FILE" 2>/dev/null || true)"
+CURRENT_APP="$(tr -d '[:space:]' 2>/dev/null < "$APP_FILE" || true)"
 case "$CURRENT_APP" in python|native) ;; *) CURRENT_APP=python ;; esac   # units installed before 2.0.0 run Python
 if [ -f "$DRIVER_CONF" ] && grep -q '^# Managed by PiNetMon:' "$DRIVER_CONF"; then
   CURRENT_DRIVERS=extended
@@ -150,7 +150,7 @@ if [ "$DEVICE" = pocketterm35 ] && [ "$PISCREEN" -eq 1 ]; then
   exit 1
 fi
 if [ "$DEVICE" = pocketterm35 ]; then
-  MODEL="$(tr -d '\0' < /proc/device-tree/model 2>/dev/null || true)"
+  MODEL="$(tr -d '\0' 2>/dev/null < /proc/device-tree/model || true)"
   case "$MODEL" in
     "Raspberry Pi 4"*|"") ;;
     *) echo "The PocketTerm35 build supports the Raspberry Pi 4B only (this is: $MODEL)."
@@ -337,7 +337,7 @@ cat > /usr/local/bin/netmon <<'EOF'
 #   netmon --boot-splash      boot screen (netmon-splash.service)
 #   netmon --console-watch    keep the text console off the panel (netmon-console.service)
 #   netmon --console-restore  give the panel back to the text console
-APP="$(tr -d '[:space:]' < /etc/netmon/app 2>/dev/null)"
+APP="$(tr -d '[:space:]' 2>/dev/null < /etc/netmon/app)"
 if [ "$APP" = native ] && [ -x /opt/netmon/native/pinetmon ]; then
   case "${1:-}" in
     --boot-splash) shift; exec /opt/netmon/native/pinetmon --splash --wait 10 "$@" ;;

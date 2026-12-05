@@ -173,7 +173,7 @@ release_of() {   # VERSION file (2.0.0+), else the Python package's __version__
 }
 NEW_VERSION="$(release_of "$SRC" || true)"
 OLD_VERSION="$(release_of /opt/netmon || true)"
-CURRENT_APP="$(tr -d '[:space:]' < /etc/netmon/app 2>/dev/null || true)"
+CURRENT_APP="$(tr -d '[:space:]' 2>/dev/null < /etc/netmon/app || true)"
 case "$CURRENT_APP" in python|native) ;; *) CURRENT_APP=python ;; esac
 TARGET_APP="${APP:-$CURRENT_APP}"
 # Python: compare the app files. Native: its binary is downloaded by install.sh, so compare versions.
@@ -194,7 +194,7 @@ if [ "$CHECK" -eq 1 ]; then
   fi
   exit 0
 fi
-CURRENT_DEVICE="$(tr -d '[:space:]' < /etc/netmon/device 2>/dev/null || true)"
+CURRENT_DEVICE="$(tr -d '[:space:]' 2>/dev/null < /etc/netmon/device || true)"
 if [ -n "$DEVICE" ] && [ "$DEVICE" != "${CURRENT_DEVICE:-standard}" ]; then
   FORCE=1          # switching device builds always reinstalls
 fi
@@ -218,7 +218,7 @@ fi
 
 # Keep the device build chosen at install time unless one was given.
 if [ -z "$DEVICE" ]; then
-  DEVICE="$(tr -d '[:space:]' < /etc/netmon/device 2>/dev/null || true)"
+  DEVICE="$(tr -d '[:space:]' 2>/dev/null < /etc/netmon/device || true)"
   DEVICE="${DEVICE:-standard}"
 fi
 
