@@ -267,7 +267,19 @@ public static partial class N
             catch (Exception e) { Lines.Add(e.Message, T.BAD); Running = false; Rc = 127; return; }
             proc!.StandardInput.Close();
             int open = 2;
-            void Done() { if (Interlocked.Decrement(ref open) == 0) { proc.WaitForExit(); Rc = proc.ExitCode; Running = false; Version++; } }
+            // Both streams have closed. Wait for the exit code off this callback thread: WaitForExit()
+            // also waits for these output callbacks to finish, so calling it here deadlocked and the
+            // job never reported done (every command "timed out", Stop never took effect).
+            void Done()
+            {
+                if (Interlocked.Decrement(ref open) != 0) return;
+                Task.Run(() =>
+                {
+                    try { proc.WaitForExit(); Rc = proc.ExitCode; }
+                    catch (Exception) { Rc ??= 1; }
+                    Running = false; Version++;
+                });
+            }
             proc.OutputDataReceived += (_, e) => { if (e.Data == null) Done(); else { Lines.Add(e.Data.TrimEnd('\r'), null); Version++; } };
             proc.ErrorDataReceived += (_, e) => { if (e.Data == null) Done(); else { Lines.Add(e.Data.TrimEnd('\r'), null); Version++; } };
             proc.BeginOutputReadLine(); proc.BeginErrorReadLine();

@@ -30,6 +30,7 @@ from `../python/netmon/assets`, so both apps ship the same files. The version co
 ```
 pinetmon [--device standard|pocketterm35] [--config PATH] [--calibrate]
 pinetmon --info                 framebuffers, touch, keyboards, D-Bus and Bluetooth
+pinetmon --selftest             command runner, Traceroute and Speed Test Stop checks
 pinetmon --splash [--wait N]    boot screen (netmon-splash.service)
 pinetmon --console-watch        keep the text console off the panel (netmon-console.service)
 pinetmon --console-restore      give the panel back to the text console

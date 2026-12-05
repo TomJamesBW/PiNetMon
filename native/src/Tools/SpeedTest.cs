@@ -73,24 +73,26 @@ public static class PublicIp
 
     public static string PlaceText(Info? i) => i == null ? "" : string.Join(", ", new[] { i.City, i.Country }.Where(x => x != ""));
 
-    public static (Info?, string Raw) Lookup(HttpClient c)
+    public static (Info?, string Raw) Lookup(HttpClient c, CancellationToken ct = default, string host = "https://speed.cloudflare.com")
     {
         string raw = "";
         try
         {
-            var resp = c.GetAsync("https://speed.cloudflare.com/meta").GetAwaiter().GetResult();
-            raw = resp.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            var resp = c.GetAsync(host + "/meta", ct).GetAwaiter().GetResult();
+            raw = resp.Content.ReadAsStringAsync(ct).GetAwaiter().GetResult();
             var info = resp.IsSuccessStatusCode ? ParseMeta(raw) : null;
             if (info != null) return (info, raw);
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception e) { raw = $"meta lookup failed: {e.Message}"; }
         try
         {
-            var text = c.GetStringAsync("https://speed.cloudflare.com/cdn-cgi/trace").GetAwaiter().GetResult();
+            var text = c.GetStringAsync(host + "/cdn-cgi/trace", ct).GetAwaiter().GetResult();
             var kv = text.Split('\n').Where(l => l.Contains('=')).Select(l => l.Split('=', 2)).ToDictionary(p => p[0], p => p[1]);
             if (kv.TryGetValue("ip", out var ip) && ip != "")
                 return (new Info(ip, null, "", "", kv.GetValueOrDefault("loc", ""), kv.GetValueOrDefault("colo", "")), raw + "\n" + text);
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception e) { raw += $"\ntrace lookup failed: {e.Message}"; }
         return (null, raw);
     }
@@ -109,10 +111,19 @@ public abstract class SpeedTask
     public string? Error;
     public string Server = "", PublicIpAddr = "", Isp = "", Place = "";
 
+    // Stop cancels this token, which aborts any network call in progress (a flag alone only
+    // took effect between calls, so a test could not be stopped mid-transfer).
+    readonly CancellationTokenSource cts = new();
+    protected CancellationToken Ct => cts.Token;
+
     protected SpeedTask(string? iface) { Iface = iface; }
     public void Emit(string t, Rgb? c = null) { Lines.Add(t, c); Bump(); }
     public void Bump() => Version++;
-    public virtual void Stop() => Cancel = true;
+    public virtual void Stop()
+    {
+        Cancel = true;
+        try { cts.Cancel(); } catch (ObjectDisposedException) { }
+    }
     protected void Raw(string s) { lock (RawLines) RawLines.Add(s); }
 
     public void Start() => new Thread(Run) { IsBackground = true, Name = "speed" }.Start();
@@ -120,9 +131,11 @@ public abstract class SpeedTask
     void Run()
     {
         try { Execute(); }
+        catch (Exception) when (Cancel) { }   // stopped by the user: not an error
         catch (Exception e) { Error = e.InnerException?.Message ?? e.Message; Emit($"Error: {Error}", T.BAD); }
         finally
         {
+            if (Cancel && Error == null) Emit("Stopped", T.WARN);
             Done = true; Live = null;
             Phase = Error != null ? "error" : Cancel ? "cancelled" : "done";
             Bump();
@@ -135,7 +148,8 @@ public abstract class SpeedTask
 /// <summary>Built-in test against speed.cloudflare.com: latency, then 4-stream download and upload.</summary>
 public sealed class CloudflareTask : SpeedTask
 {
-    const string Host = "https://speed.cloudflare.com";
+    // PINETMON_SPEED_HOST points the test at another server (used by --selftest).
+    readonly string Host = Environment.GetEnvironmentVariable("PINETMON_SPEED_HOST") ?? "https://speed.cloudflare.com";
     readonly int duration, streams;
 
     public CloudflareTask(string? iface, int duration = 10, int streams = 4) : base(iface) { this.duration = duration; this.streams = streams; }
@@ -144,13 +158,13 @@ public sealed class CloudflareTask : SpeedTask
     {
         Phase = "ping"; Bump();
         using var c = BoundHttp.Client(Iface);
-        var trace = c.GetStringAsync(Host + "/cdn-cgi/trace").GetAwaiter().GetResult();
+        var trace = c.GetStringAsync(Host + "/cdn-cgi/trace", Ct).GetAwaiter().GetResult();
         var info = trace.Split('\n').Where(l => l.Contains('=')).Select(l => l.Split('=', 2)).ToDictionary(p => p[0], p => p[1].Trim());
         Raw(JsonSerializer.Serialize(new { trace = info }));
         Server = $"Cloudflare {info.GetValueOrDefault("colo", "?")}";
         Emit($"Server: {Server}  ({info.GetValueOrDefault("loc", "?")})", T.HEAD);
         PublicIpAddr = info.GetValueOrDefault("ip", "");
-        var (meta, metaRaw) = PublicIp.Lookup(c);
+        var (meta, metaRaw) = PublicIp.Lookup(c, Ct, Host);
         Raw(JsonSerializer.Serialize(new { meta = metaRaw }));
         if (meta != null)
         {
@@ -166,8 +180,8 @@ public sealed class CloudflareTask : SpeedTask
         {
             if (Cancel) return;
             var sw = Stopwatch.StartNew();
-            var r = c.GetAsync(Host + "/__down?bytes=0").GetAwaiter().GetResult();
-            r.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+            var r = c.GetAsync(Host + "/__down?bytes=0", Ct).GetAwaiter().GetResult();
+            r.Content.ReadAsByteArrayAsync(Ct).GetAwaiter().GetResult();
             double dt = sw.Elapsed.TotalMilliseconds;
             if (r.Headers.TryGetValues("Server-Timing", out var st))
             {
@@ -236,17 +250,17 @@ public sealed class CloudflareTask : SpeedTask
                         if (upload)
                         {
                             var content = new UploadContent(size, payload, Over, k => Interlocked.Add(ref total[i], k));
-                            c.PostAsync(Host + "/__up", content).GetAwaiter().GetResult().Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+                            c.PostAsync(Host + "/__up", content, Ct).GetAwaiter().GetResult().Content.ReadAsByteArrayAsync(Ct).GetAwaiter().GetResult();
                         }
                         else
                         {
-                            using var resp = c.GetAsync(Host + $"/__down?bytes={size}", HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
-                            using var s = resp.Content.ReadAsStream();
+                            using var resp = c.GetAsync(Host + $"/__down?bytes={size}", HttpCompletionOption.ResponseHeadersRead, Ct).GetAwaiter().GetResult();
+                            using var s = resp.Content.ReadAsStream(Ct);
                             var buf = new byte[65536];
                             while (true)
                             {
                                 if (Over()) return;
-                                int n = s.Read(buf, 0, buf.Length);
+                                int n = s.ReadAsync(buf, Ct).AsTask().GetAwaiter().GetResult();
                                 if (n <= 0) break;
                                 Interlocked.Add(ref total[i], n);
                             }
@@ -303,7 +317,7 @@ public sealed class OoklaTask : SpeedTask
         return available.Value;
     }
 
-    public override void Stop() { Cancel = true; proc?.Stop(N.SIGTERM); }
+    public override void Stop() { base.Stop(); proc?.Stop(N.SIGTERM); }
 
     protected override void Execute()
     {
@@ -390,7 +404,7 @@ public sealed class IperfTask : SpeedTask
         return new Line(m.Groups[1].Value, N.ParseD(m.Groups[2].Value) ?? 0, N.ParseD(m.Groups[3].Value) ?? 0, mbps, kind);
     }
 
-    public override void Stop() { Cancel = true; proc?.Stop(N.SIGTERM); }
+    public override void Stop() { base.Stop(); proc?.Stop(N.SIGTERM); }
 
     (double?, string?) RunIperf(string phase)
     {

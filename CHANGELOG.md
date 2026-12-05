@@ -1,5 +1,21 @@
 # Release history
 
+## 2.0.1 — 5 December 2026
+
+Native app fixes from the first run on hardware:
+
+- **Commands no longer time out.** The native command runner never noticed that a command had
+  finished, so every tool that runs one (365 / Teams, NAT / STUN, NTP, Connectivity, MTU,
+  Traceroute, Ookla and iperf3 speed tests, Update) waited out its time limit and reported
+  "Command timed out". Fixed; commands now report back as soon as they end.
+- **Traceroute Stop / Start.** Traceroute now returns to Start when it finishes, and Stop works.
+- **Speed Test Stop.** Stop now ends the built-in speed test immediately in any phase (latency,
+  download or upload) instead of waiting for the test to finish, and a stopped test shows as
+  stopped rather than failed.
+- **Installer.** A first install no longer prints "No such file or directory" for the
+  device/app choice files that don't exist yet.
+- `pinetmon --selftest` checks the command runner, Traceroute and Speed Test Stop on a unit.
+
 ## 2.0.0 — 5 December 2026
 
 - **Native app.** A compiled C# / .NET 8 build of PiNetMon with every tool and screen, drawn

@@ -23,6 +23,7 @@ public static class Cli
   --console-watch      keep the text console off the panel (netmon-console.service)
   --console-restore    give the panel back to the text console
   --info               list framebuffers, touch, keyboards and D-Bus, then exit
+  --selftest           check that commands finish and stop cleanly, then exit
   --screenshots DIR    render every screen to PNGs (no hardware needed) and exit
   --version            print the version and exit";
 
@@ -46,6 +47,7 @@ public static class Cli
                 case "--console-restore": restore = true; break;
                 case "--screenshots": shots = Next(); break;
                 case "--dbus-selftest": return DbusSelfTest();
+                case "--selftest": return SelfTest();
                 case "--version": Console.WriteLine($"PiNetMon {App.Version} (native)"); return 0;
                 case "-h": case "--help": Console.WriteLine(Usage); return 0;
                 default: Console.Error.WriteLine($"pinetmon: unknown option {args[i]}\n{Usage}"); return 2;
@@ -60,6 +62,149 @@ public static class Cli
         if (watch) return ConsoleWatch();
         if (splash) return BootSplash(profile, config, wait);
         return RunDevice(profile, config, calibrate);
+    }
+
+    /// <summary>Command runner checks: a finished command must report done, Stop must end a running one.</summary>
+    static int SelfTest()
+    {
+        int failures = 0;
+        void Check(string name, bool ok, string detail)
+        {
+            Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {name}{(detail != "" ? " - " + detail : "")}");
+            if (!ok) failures++;
+        }
+        bool WaitDone(N.JobBase j, double seconds)
+        {
+            var until = DateTime.UtcNow.AddSeconds(seconds);
+            while (j.Running && DateTime.UtcNow < until) Thread.Sleep(20);
+            return !j.Running;
+        }
+        var quick = new N.Job(new[] { "sh", "-c", "echo out; echo err >&2; exit 3" });
+        bool done = WaitDone(quick, 5);
+        Check("finished command reports done", done, "");
+        if (done)
+        {
+            Check("exit code kept", quick.Rc == 3, $"rc={quick.Rc}");
+            var lines = quick.Lines.All().Select(l => l.Text).ToList();
+            Check("stdout and stderr captured", lines.Contains("out") && lines.Contains("err"), string.Join(",", lines));
+        }
+        var silent = new N.Job(new[] { "true" });
+        Check("command with no output reports done", WaitDone(silent, 5), "");
+        var slow = new N.Job(new[] { "sleep", "30" });
+        Thread.Sleep(300);
+        slow.Stop();
+        Check("Stop ends a running command", WaitDone(slow, 5), "");
+        var trap = new N.Job(new[] { "sh", "-c", "trap '' INT; sleep 30" });
+        Thread.Sleep(300);
+        trap.Stop();
+        Check("Stop ends a command that ignores Ctrl+C", WaitDone(trap, 6), "");
+        var diag = new DiagJob(j =>
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var (rc, o) = j.Command(new[] { "sh", "-c", "echo hello" }, 8);
+            j.Emit($"rc={rc} out={o.Trim()} seconds={sw.Elapsed.TotalSeconds:0.0}");
+        });
+        WaitDone(diag, 10);
+        var last = diag.Lines.All().LastOrDefault().Text ?? "";
+        Check("DiagJob.Command returns promptly", last.StartsWith("rc=0 out=hello") && double.Parse(last.Split("seconds=")[1], System.Globalization.CultureInfo.InvariantCulture) < 2, last);
+        if (N.Have("traceroute"))
+        {
+            // Screen level: Traceroute finishes and its button returns to Start.
+            using var canvas = new Canvas(480, 320, 1);
+            var app = new App(Config.InMemory(), canvas, headless: true);
+            var trace = new TraceScreen(app);
+            trace.Preset("127.0.0.1");
+            trace.Go();
+            var until = DateTime.UtcNow.AddSeconds(20);
+            while (trace.IsRunning && DateTime.UtcNow < until) { trace.Update(); Thread.Sleep(50); }
+            trace.Update();
+            Check("Traceroute finishes and offers Start again", !trace.IsRunning && trace.GoButtonLabel.Contains("Start"), trace.GoButtonLabel);
+        }
+        SpeedStopChecks(Check);
+        var (src, so) = N.Sh(new[] { "sh", "-c", "echo sh-ok" }, 5);
+        Check("N.Sh", src == 0 && so.Trim() == "sh-ok", $"rc={src}");
+        Console.WriteLine(failures == 0 ? "All checks passed" : $"{failures} check(s) failed");
+        return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>Stop must end the built-in speed test promptly in every phase, even mid-transfer.</summary>
+    static void SpeedStopChecks(Action<string, bool, string> check)
+    {
+        // Local stand-in for speed.cloudflare.com that stalls: latency replies hang, downloads
+        // trickle forever and uploads are read slowly.
+        var listener = new System.Net.HttpListener();
+        int port = 0;
+        for (int p = 18080; p < 18100 && port == 0; p++)
+        {
+            try { listener = new System.Net.HttpListener(); listener.Prefixes.Add($"http://127.0.0.1:{p}/"); listener.Start(); port = p; }
+            catch (System.Net.HttpListenerException) { }
+        }
+        if (port == 0) { check("speed test stop (local server)", false, "no free port"); return; }
+        string stallPhase = "ping";
+        var server = new Thread(() =>
+        {
+            while (listener.IsListening)
+            {
+                System.Net.HttpListenerContext ctx;
+                try { ctx = listener.GetContext(); } catch { return; }
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try
+                    {
+                        var path = ctx.Request.Url!.PathAndQuery;
+                        var o = ctx.Response;
+                        if (path.StartsWith("/cdn-cgi/trace")) { var b = System.Text.Encoding.ASCII.GetBytes("ip=127.0.0.1\ncolo=TST\nloc=GB\n"); o.OutputStream.Write(b); }
+                        else if (path.StartsWith("/meta")) o.StatusCode = 404;
+                        else if (path == "/__down?bytes=0") { if (stallPhase == "ping") Thread.Sleep(60000); }
+                        else if (path.StartsWith("/__down")) { o.SendChunked = true; var chunk = new byte[1024]; for (int i = 0; i < 6000; i++) { o.OutputStream.Write(chunk); o.OutputStream.Flush(); Thread.Sleep(10); } }
+                        else if (path.StartsWith("/__up")) { var buf = new byte[1024]; while (ctx.Request.InputStream.Read(buf) > 0) Thread.Sleep(10); }
+                        o.Close();
+                    }
+                    catch { }
+                });
+            }
+        }) { IsBackground = true };
+        server.Start();
+        Environment.SetEnvironmentVariable("PINETMON_SPEED_HOST", $"http://127.0.0.1:{port}");
+        try
+        {
+            foreach (var phase in new[] { "ping", "down", "up" })
+            {
+                stallPhase = phase;
+                var task = new CloudflareTask(null, duration: 30, streams: 2);
+                task.Start();
+                var until = DateTime.UtcNow.AddSeconds(15);
+                while (task.Phase != phase && !task.Done && DateTime.UtcNow < until) Thread.Sleep(20);
+                if (phase == "up")   // upload starts after a 30 s download: stop that one first
+                {
+                    check("speed test reached download", task.Phase == "down", task.Phase);
+                    break;
+                }
+                Thread.Sleep(700);
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                task.Stop();
+                while (!task.Done && sw.Elapsed.TotalSeconds < 10) Thread.Sleep(20);
+                check($"speed test Stop during {phase}", task.Done && sw.Elapsed.TotalSeconds < 2,
+                    $"{sw.Elapsed.TotalSeconds:0.00} s, phase {task.Phase}, error {task.Error ?? "none"}");
+                check($"stopped {phase} test shows as stopped, not failed", task.Phase == "cancelled" && task.Error == null, task.Phase);
+            }
+            // Upload: a 1-second download, then stop during the upload.
+            stallPhase = "up";
+            var up = new CloudflareTask(null, duration: 1, streams: 2);
+            up.Start();
+            var deadline = DateTime.UtcNow.AddSeconds(20);
+            while (up.Phase != "up" && !up.Done && DateTime.UtcNow < deadline) Thread.Sleep(20);
+            Thread.Sleep(300);
+            var t = System.Diagnostics.Stopwatch.StartNew();
+            up.Stop();
+            while (!up.Done && t.Elapsed.TotalSeconds < 10) Thread.Sleep(20);
+            check("speed test Stop during up", up.Done && t.Elapsed.TotalSeconds < 2, $"{t.Elapsed.TotalSeconds:0.00} s, phase {up.Phase}, error {up.Error ?? "none"}");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PINETMON_SPEED_HOST", null);
+            listener.Close();
+        }
     }
 
     static int DbusSelfTest()

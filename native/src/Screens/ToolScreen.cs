@@ -52,8 +52,9 @@ public abstract class ToolScreen : Screen
     public void Preset(string v) { EnsureBuilt(); SetTarget(v); }
     /// <summary>Start the test from another screen.</summary>
     public void Go() { if (!IsRunning) Start(); }
+    public string GoButtonLabel => BtnGo.Label;
 
-    protected bool IsRunning => Job != null && Job.Running;
+    public bool IsRunning => Job != null && Job.Running;
 
     protected virtual void Toggle()
     {
