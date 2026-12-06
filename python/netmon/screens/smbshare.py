@@ -1,5 +1,4 @@
 """Device → Host SMB: share the Share folder of a prepared USB drive over the network."""
-import pygame
 
 from .. import netutil as N
 from .. import theme as T

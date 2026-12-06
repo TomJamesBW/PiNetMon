@@ -3,7 +3,7 @@ import pygame
 from .. import __version__, theme as T
 from ..theme import P
 from ..icons import tool_icon
-from ..widgets import Button, Widget, ellipsize, fit_font, text
+from ..widgets import Button, ellipsize, fit_font, text
 from .base import Screen, draw_wire
 
 
@@ -177,7 +177,6 @@ class MenuScreen(Screen):
         bottom = self.H - P(22)
         width = (right-left-(cols-1)*gap)//cols
         height = (bottom-top-(rows-1)*gap)//rows
-        margin = left
         for i, (name, subtitle, icon, cls) in enumerate(specs):
             tile = self.add(ToolTile((left+(i%cols)*(width+gap),top+(i//cols)*(height+gap),width,height),
                 name, subtitle, icon, colour, lambda screen=cls:self.app.push(screen(self.app))))

@@ -1,4 +1,3 @@
-using PiNetMon.Core;
 using PiNetMon.Gfx;
 using PiNetMon.Native;
 

@@ -134,14 +134,7 @@ def _state_path():
 
 
 def run(cmd, timeout=30, input=None):
-    try:
-        p = subprocess.run(cmd, input=input, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                           text=True, errors="replace", timeout=timeout)
-        return p.returncode, p.stdout
-    except FileNotFoundError:
-        return 127, f"{cmd[0]}: not installed"
-    except subprocess.TimeoutExpired:
-        return 124, f"{cmd[0]}: timed out"
+    return N.sh(cmd, timeout, input)
 
 
 def _unit_active():
@@ -196,7 +189,10 @@ def _step(job, label, cmd, timeout=30, input=None):
     job.emit("• " + label)
     rc, out = run(cmd, timeout, input)
     if rc:
-        tail = out.strip().splitlines()[-1] if out.strip() else f"exit {rc}"
+        if rc == 124:
+            tail = f"timed out after {timeout} s"
+        else:
+            tail = out.strip().splitlines()[-1] if out.strip() else f"exit {rc}"
         raise OSError(f"{label} failed: {tail}")
     return out
 

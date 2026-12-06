@@ -137,7 +137,6 @@ class PingChartSpacing(unittest.TestCase):
         from netmon.app import App
         from netmon.config import Config
         from netmon.screens.ping import PingScreen
-        from types import SimpleNamespace
         for size in ((480, 320), (640, 480)):
             with self.subTest(size=size), tempfile.TemporaryDirectory() as d:
                 T.set_ui_scale(min(size) / 360 if size == (640, 480) else 1.0)

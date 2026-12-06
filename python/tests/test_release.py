@@ -6,7 +6,6 @@ import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
-import subprocess
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
@@ -14,7 +13,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 import pygame
 pygame.font.init()
 from netmon import __version__
-from netmon import theme as T
 from netmon.app import App
 from netmon.config import Config
 from netmon.display import HeadlessDisplay

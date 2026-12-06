@@ -9,7 +9,7 @@ from .. import theme as T
 from ..theme import P
 from ..tools import netscan as NS
 from ..tools.portscan import service
-from ..widgets import Button, ListView, LogView, ellipsize, text
+from ..widgets import Button, ListView, LogView, text
 from .base import Screen
 
 SORTS = ["IP", "Name", "Vendor", "Newest"]

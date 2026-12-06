@@ -10,7 +10,7 @@ from .. import netutil
 from .. import theme as T
 from ..theme import P
 from ..tools import wifi as W
-from ..widgets import Button, ListView, LogView, ellipsize, signal_bars, text
+from ..widgets import Button, ListView, LogView, signal_bars, text
 from .base import Screen
 
 PALETTE = [(0, 168, 232), (72, 204, 122), (242, 182, 52), (236, 84, 84), (170, 120, 255),
@@ -24,7 +24,6 @@ class WifiState:
         self.bss = []
         self.scanning = False
         self.error = None
-        self.when = 0
         self.version = 0
 
 
@@ -84,7 +83,7 @@ class WifiScreen(ResultViews, Screen):
 
         def run():
             bss, err = W.scan(iface)
-            st.bss, st.error, st.when = bss, err, time.time()
+            st.bss, st.error = bss, err
             st.scanning = False
             st.version += 1
         threading.Thread(target=run, daemon=True).start()

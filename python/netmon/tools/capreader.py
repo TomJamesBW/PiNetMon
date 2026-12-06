@@ -10,9 +10,6 @@ Refreshing the reader never analyses a capture (that can take minutes on a Pi), 
 is cheap enough to run whenever a drive is inserted.
 """
 import json
-import os
-import re
-import time
 from pathlib import Path
 
 from .. import __version__

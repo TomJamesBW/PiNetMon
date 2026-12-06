@@ -492,7 +492,7 @@ Captures, scans and speed tests keep running in the background.
 
 ## 19. Portrait layout
 
-![Portrait: main menu](screenshots/31-portrait-menu.png) ![Portrait: Port Info](screenshots/32-portrait-port-info.png)
+![Portrait: main menu](screenshots/portrait/01-menu.png) ![Portrait: Port Info](screenshots/32-portrait-port-info.png)
 
 Landscape is the default for new installs. Saved portrait and explicit rotations are
 preserved. Device → Settings → Rotate screen changes the orientation and prompts for
@@ -543,10 +543,10 @@ not a new network capture.
 
 ## 22. Boot and power screens
 
-![SPI boot screen](screenshots/00-boot-portrait.png)
-![Pi Restarting](screenshots/00-restarting-portrait.png)
-![Shutdown in progress](screenshots/00-stopping-portrait.png)
-![Safe power removal preview](screenshots/00-shutdown-portrait.png)
+![SPI boot screen](screenshots/portrait/00-boot-portrait.png)
+![Pi Restarting](screenshots/portrait/00-restarting-portrait.png)
+![Shutdown in progress](screenshots/portrait/00-stopping-portrait.png)
+![Safe power removal preview](screenshots/portrait/00-shutdown-portrait.png)
 
 These are **previews** of the lifecycle graphics. The boot screen starts when the Linux SPI
 framebuffer is ready, not during the earlier firmware stage. Restart/shutdown screens are

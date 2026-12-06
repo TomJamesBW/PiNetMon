@@ -9,7 +9,7 @@ from .. import netutil
 from .. import theme as T
 from ..theme import P
 from ..tools.portinfo import PortScan
-from ..widgets import Button, LogView, ellipsize, text
+from ..widgets import Button, LogView, text
 from .base import Screen
 
 DURATIONS = [65, 35, 125, 300]

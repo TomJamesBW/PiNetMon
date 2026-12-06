@@ -77,7 +77,7 @@ def send(mac, iface, dest="subnet", port=9, repeat=3):
     return sent
 
 
-def wait_awake(job, ip, iface, timeout=180):
+def wait_awake(job, ip, timeout=180):
     """Ping until the host answers (ThreadJob helper). Returns seconds taken or None."""
     from .. import theme as T
     t0 = time.time()

@@ -62,7 +62,7 @@ def parse(data):
     """Parse a BOOTP/DHCP message; returns dict or None."""
     if len(data) < 240 or data[236:240] != MAGIC:
         return None
-    op, _ht, hl, hops, xid, secs, flags = struct.unpack("!BBBBIHH", data[:12])
+    op, _ht, _hl, hops, xid, secs, flags = struct.unpack("!BBBBIHH", data[:12])
     ci, yi, si, gi = (socket.inet_ntoa(data[i:i + 4]) for i in (12, 16, 20, 24))
     chaddr = ":".join(f"{b:02x}" for b in data[28:28 + 6])
     sname = data[44:108].split(b"\0")[0].decode("latin-1")
@@ -180,6 +180,12 @@ class DhcpTest(threading.Thread):
         self.finished = False
         self.version = 0
         self.t0 = 0.0
+        self._socks = []         # closed when run() ends, whichever way _run() leaves
+
+    def _socket(self, *args):
+        s = socket.socket(*args)
+        self._socks.append(s)
+        return s
 
     def emit(self, t, c=None):
         self.lines.append((t, c))
@@ -190,7 +196,7 @@ class DhcpTest(threading.Thread):
 
     # ------------------------------------------------------------- sockets
     def _rx_socket(self):
-        s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(0x0800))
+        s = self._socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(0x0800))
         s.bind((self.iface, 0))
         try:   # some servers unicast the OFFER to the (random) client MAC
             idx = socket.if_nametoindex(self.iface)
@@ -243,6 +249,10 @@ class DhcpTest(threading.Thread):
             self.emit("Needs root (runs as root under the service).", (236, 84, 84))
         except OSError as e:
             self.emit(f"Error: {e}", (236, 84, 84))
+        finally:
+            for s in self._socks:
+                s.close()
+            self._socks.clear()
         self.finished = True
         self.version += 1
 
@@ -250,10 +260,9 @@ class DhcpTest(threading.Thread):
         if self.server:
             relay_sock.sendto(pkt, (self.server, 67))
         else:
-            tx = socket.socket(socket.AF_PACKET, socket.SOCK_RAW)
-            tx.bind((self.iface, 0))
-            tx.send(self._frame(pkt, my_mac))
-            tx.close()
+            with socket.socket(socket.AF_PACKET, socket.SOCK_RAW) as tx:
+                tx.bind((self.iface, 0))
+                tx.send(self._frame(pkt, my_mac))
 
     def _run(self):
         from .. import theme as T
@@ -269,7 +278,7 @@ class DhcpTest(threading.Thread):
                 self.emit("Server mode needs an IP on this interface (it acts as a relay).", T.BAD)
                 return
             giaddr = my_ip
-            relay = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            relay = self._socket(socket.AF_INET, socket.SOCK_DGRAM)
             relay.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 relay.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_BINDTODEVICE", 25),
@@ -337,7 +346,7 @@ class DhcpTest(threading.Thread):
         rel = build(7, random.randint(1, 0xFFFFFFFF), self.mac, ciaddr=ack["yiaddr"],
                     server_id=sid, broadcast=False)
         try:
-            s = relay or socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s = relay or self._socket(socket.AF_INET, socket.SOCK_DGRAM)
             s.sendto(rel, (sid, 67))
             self.emit("RELEASE sent: test lease handed back.", T.DIM)
         except OSError as e:

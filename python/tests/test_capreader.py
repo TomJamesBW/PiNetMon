@@ -44,7 +44,7 @@ class CaptureReaderTests(unittest.TestCase):
 
     def test_save_summary_writes_sidecar_and_reader(self):
         reader = CR.save_summary(self.pcap, C.analyze(str(self.pcap)), "eth0", "arp", "Desk")
-        self.assertEqual(reader, self.root / "capturereader.html")
+        self.assertEqual(reader.resolve(), (self.root / "capturereader.html").resolve())
         side = json.loads(CR.summary_path(self.pcap).read_text())
         self.assertEqual(side["schema"], CR.SCHEMA)
         self.assertEqual(side["summary"]["packets"], 5)

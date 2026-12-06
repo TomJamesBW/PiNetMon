@@ -12,7 +12,7 @@
   "local_timezone": "GMT",
   "device": {
     "name": "Field Kit 01",
-    "version": "1.2.7"
+    "version": "2.0.5"
   },
   "adapter": {
     "name": "eth0",

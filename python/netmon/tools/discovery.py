@@ -18,7 +18,6 @@ TP_STATUS_VLAN_VALID = 1 << 4
 PACKET_OUTGOING = 4
 
 STP_MAC = bytes.fromhex("0180c2000000")
-CISCO_MAC = bytes.fromhex("01000ccccccc")
 PVST_MAC = bytes.fromhex("01000ccccccd")
 SNAP = b"\xaa\xaa\x03"
 CISCO_OUI = b"\x00\x00\x0c"

@@ -149,7 +149,9 @@ else
 fi
 
 # Reject archives that would write outside the unpack folder.
-if "${TAR_READ[@]}" -tzf "$PACKAGE" | grep -qE '(^/|(^|/)\.\.(/|$))'; then
+# grep reads a process substitution: with pipefail, an early grep -q exit would SIGPIPE tar
+# and turn a match into a failed pipeline.
+if grep -qE '(^/|(^|/)\.\.(/|$))' < <("${TAR_READ[@]}" -tzf "$PACKAGE"); then
   echo "The package contains unsafe paths. Nothing was installed."
   exit 1
 fi

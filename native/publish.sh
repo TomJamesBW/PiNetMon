@@ -11,7 +11,7 @@ VERSION="$(tr -d '[:space:]' < ../VERSION)"
 # macOS tar (bsdtar) stores Finder/Gatekeeper attributes such as com.apple.provenance as
 # pax headers, and Linux tar warns about every one. Leave them out.
 TAR_CREATE=(tar)
-if tar --version 2>/dev/null | grep -q bsdtar; then
+if grep -q bsdtar < <(tar --version 2>/dev/null); then
   TAR_CREATE=(tar --no-xattrs --no-mac-metadata --no-acls)
 fi
 rm -rf dist

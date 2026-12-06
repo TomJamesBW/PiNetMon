@@ -18,8 +18,6 @@ except ImportError:  # dev machines without python3-evdev
     evdev = None
     ecodes = None
 
-KEYBOARD_NAMES = ("pico keyboard", "keyboard")
-
 _LETTERS = "abcdefghijklmnopqrstuvwxyz"
 _SHIFTED = {"1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&", "8": "*",
             "9": "(", "0": ")", "-": "_", "=": "+", "[": "{", "]": "}", ";": ":", "'": '"',

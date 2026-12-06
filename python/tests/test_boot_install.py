@@ -258,6 +258,16 @@ class BootInstallTests(unittest.TestCase):
             (fake/'uname').write_text('#!/bin/sh\necho aarch64\n'); (fake/'uname').chmod(0o755)
             env['PATH']=str(fake)+':'+env['PATH']
             feed=Path(directory)/'feed'; feed.mkdir()
+            # Default locations: this release's GitHub assets, then the mirror.
+            (pkg/'VERSION').write_text('9.9\n')
+            log=Path(directory)/'curl.log'
+            (fake/'curl').write_text(f'#!/bin/sh\nfor a; do last="$a"; done\necho "$last" >> {log}\nexit 22\n'); (fake/'curl').chmod(0o755)
+            defaults=subprocess.run(['bash',str(install),'--app','native'],capture_output=True,text=True,env=env)
+            self.assertNotEqual(defaults.returncode,0)
+            self.assertEqual(log.read_text().split(),[
+                'https://github.com/TomJamesBW/PiNetMon/releases/download/v9.9/pinetmon-linux-arm64.tar.gz',
+                'https://thevarietyshow.co.uk/PiNetMon/native/pinetmon-linux-arm64.tar.gz'])
+            (fake/'curl').unlink(); (pkg/'VERSION').unlink()
             env['PINETMON_NATIVE_BASE']=feed.as_uri()
             missing=subprocess.run(['bash',str(install),'--app','native'],capture_output=True,text=True,env=env)
             self.assertNotEqual(missing.returncode,0)
@@ -271,10 +281,17 @@ class BootInstallTests(unittest.TestCase):
             self.assertNotEqual(bad.returncode,0); self.assertIn('Checksum mismatch',bad.stdout)
             digest=subprocess.run(['sha256sum',str(feed/'pinetmon-linux-arm64.tar.gz')],capture_output=True,text=True,check=True).stdout.split()[0]
             (feed/'pinetmon-linux-arm64.tar.gz.sha256').write_text(digest+'  pinetmon-linux-arm64.tar.gz\n')
+            # A build of another version (release not published yet) is not installed.
+            (pkg/'VERSION').write_text('9.8\n')
+            older=subprocess.run(['bash',str(install),'--app','native'],capture_output=True,text=True,env=env)
+            self.assertNotEqual(older.returncode,0)
+            self.assertIn('That build is version 9.9, not 9.8',older.stdout)
+            self.assertIn('Nothing was changed',older.stdout)
+            (pkg/'VERSION').write_text('9.9\n')
             fetched=subprocess.run(['bash',str(install),'--app','native'],capture_output=True,text=True,env=env)
             self.assertEqual(fetched.returncode,0,fetched.stdout+fetched.stderr)
             self.assertIn('Checksum verified',fetched.stdout)
-            self.assertRegex(fetched.stdout,r'APP=native NATIVE=/tmp/\S+/pinetmon-linux-arm64')
+            self.assertRegex(fetched.stdout,r'APP=native NATIVE=/\S+/pinetmon-linux-arm64')
             build=pkg/'native'/'linux-arm64'; build.mkdir(parents=True)
             (build/'pinetmon').write_text('#!/bin/sh\n'); (build/'pinetmon').chmod(0o755)
             ok=subprocess.run(['bash',str(install),'--app','native'],capture_output=True,text=True,env=env)
@@ -284,6 +301,36 @@ class BootInstallTests(unittest.TestCase):
             (Path(directory)/'app').write_text('native\n')              # kept on an unattended re-run
             again=subprocess.run(['bash',str(install)],capture_output=True,text=True,env=env)
             self.assertIn('APP=native',again.stdout)
+
+    def test_native_download_with_unsafe_path_is_rejected(self):
+        # A long listing after the bad entry: grep -q stops early, so a piped tar would be
+        # killed by SIGPIPE and, under pipefail, the match would be lost.
+        import io, tarfile
+        with tempfile.TemporaryDirectory() as directory:
+            pkg=Path(directory)/'pkg'
+            (pkg/'netmon').mkdir(parents=True)
+            (pkg/'netmon'/'__init__.py').write_text('__version__ = "x"\n')
+            install=pkg/'install.sh'
+            install.write_text(self.installer_prefix()+'\necho "APP=$APP NATIVE=$NATIVE_SRC"\n')
+            env=self.installer_env(directory)
+            fake=Path(directory)/'bin'; fake.mkdir()
+            (fake/'uname').write_text('#!/bin/sh\necho aarch64\n'); (fake/'uname').chmod(0o755)
+            import shutil
+            if shutil.which('gtar'):          # macOS: GNU tar, as on the Pi (bsdtar ignores SIGPIPE)
+                (fake/'tar').write_text(f'#!/bin/sh\nexec {shutil.which("gtar")} "$@"\n'); (fake/'tar').chmod(0o755)
+            env['PATH']=str(fake)+':'+env['PATH']
+            feed=Path(directory)/'feed'; feed.mkdir()
+            env['PINETMON_NATIVE_BASE']=feed.as_uri()
+            with tarfile.open(feed/'pinetmon-linux-arm64.tar.gz','w:gz') as tar:
+                def add(name, data=b''):
+                    info=tarfile.TarInfo(name); info.size=len(data); tar.addfile(info, io.BytesIO(data))
+                add('../evil')
+                for i in range(20000):
+                    add(f'pinetmon-linux-arm64/padding/{i:05d}-' + 'x'*80)
+                add('pinetmon-linux-arm64/pinetmon', b'#!/bin/sh\n')
+            result=subprocess.run(['bash',str(install),'--app','native'],capture_output=True,text=True,env=env)
+            self.assertIn('Unsafe paths in the download',result.stdout)
+            self.assertNotEqual(result.returncode,0)
 
     def test_launcher_routes_each_service_to_the_chosen_app(self):
         text=(ROOT/'install.sh').read_text()

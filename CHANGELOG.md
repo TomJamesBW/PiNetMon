@@ -1,5 +1,31 @@
 # Release history
 
+## 2.0.5 — 6 December 2026
+
+- **Native builds move to GitHub Releases.** The installer downloads the native app from the
+  [GitHub Release](https://github.com/TomJamesBW/PiNetMon/releases) that matches its version,
+  then the mirror, and installs only a build of its own version (an update made before the
+  release is published changes nothing and can be repeated). The repository keeps only `dist/PiNetMon-latest.tar.gz`
+  (what `netmon-update` downloads); versioned packages and native builds are Release assets. Old
+  release files were removed from the git history, which shrinks a fresh clone from about 360 MB
+  to about 40 MB. Existing units are unaffected: their next update runs the new installer.
+- **Safer package checks.** The installer and updater reject archives with paths outside the
+  package folder by listing them with `tar` and searching with `grep -q`. With `pipefail`, a
+  match in a long listing could stop `grep` early, kill `tar` with SIGPIPE and turn the match
+  into "no match", so the check was skipped. The listing is now read without a pipe.
+- **DHCP Test closes its sockets** on every path, including errors and early stops, so the relay
+  socket no longer holds UDP port 67 after a failed test.
+- **Code review clean-up.** Unused functions, constants, attributes, parameters and imports were
+  removed from both apps; the SMB share and USB preparation tools use the common command runner
+  (a timed-out step now says "timed out after N s"). `trial.sh` stops if it cannot change to its
+  own folder.
+- **Lint checks.** `tools/make_package.sh` runs `ruff check python` before building, and the native
+  build fails on unused code. `make_package.sh --publish` creates the GitHub Release.
+- **Documentation.** Duplicate screenshots were removed (each generator run writes only its own
+  layout and skips RAW images that repeat another image); the heat map and report examples were
+  regenerated with the current viewer. Three tests no longer fail on macOS because of the
+  `/var` → `/private/var` temporary-folder link.
+
 ## 2.0.4 — 5 December 2026
 
 - **Cable Test gives the network back.** The test drops the link for several seconds, long

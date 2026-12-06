@@ -12,7 +12,6 @@ without recalibrating.
 import pygame
 
 from .. import theme as T
-from ..theme import P
 from ..widgets import Button, Widget, text
 from .base import Screen
 

@@ -51,8 +51,8 @@ class BluetoothScreen(Screen):
         cw = P(118) if not self.portrait else P(104)
         rw = P(62)
         self.sum_r = pygame.Rect(m, y + P(3), self.W - 4 * m - cw - rw, P(16))
-        self.b_radar = self.add(Button((self.W - 2 * m - cw - rw, y, rw, P(22)), "Radar",
-                                       self.open_radar, style="chip", font_size=12))
+        self.add(Button((self.W - 2 * m - cw - rw, y, rw, P(22)), "Radar",
+                     self.open_radar, style="chip", font_size=12))
         self.b_adapter = self.add(Button((self.W - m - cw, y, cw, P(22)), "Adapter", self.cycle_adapter,
                                          style="chip", font_size=12))
         y += P(22) + m
@@ -252,8 +252,8 @@ class BtDeviceScreen(Screen):
         m = self.m
         self.card = pygame.Rect(m, self.hdr + m, self.W - 2 * m, P(74))
         y = self.card.bottom + m
-        self.b_find = self.add(Button((m, y, self.W - 2 * m, P(30)), "Find this device", self.find,
-                                      style="primary", font_size=14))
+        self.add(Button((m, y, self.W - 2 * m, P(30)), "Find this device", self.find,
+                        style="primary", font_size=14))
         y += P(30) + m
         self.log = self.add(LogView((m, y, self.W - 2 * m, self.H - y - m), size=12,
                                     cont_indent=15))

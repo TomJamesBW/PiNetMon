@@ -1,5 +1,4 @@
 """Render review PNGs with synthetic data. Does not build or modify the PDF."""
-import os
 from pathlib import Path
 import runpy
 import sys

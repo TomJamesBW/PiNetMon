@@ -172,7 +172,20 @@ if [ "$ASKED" -eq 1 ]; then
     *) echo "Nothing was changed."; exit 1 ;;
   esac
 fi
-# The native app is a separate download per CPU (dist/native in the release locations).
+# The native app is a separate download per CPU, published as GitHub Release assets: the
+# release matching this installer first, then the mirror. PINETMON_NATIVE_BASE
+# (space-separated) replaces these locations. A build must be this installer's version, so a
+# unit that updates before the release is published stops instead of recording an older build
+# as the new version.
+GITHUB_RELEASES="https://github.com/TomJamesBW/PiNetMon/releases"
+RELEASE_VERSION="$(tr -d '[:space:]' 2>/dev/null < "$SRC/VERSION" || true)"
+if [ -n "${PINETMON_NATIVE_BASE:-}" ]; then
+  read -r -a NATIVE_BASES <<< "$PINETMON_NATIVE_BASE"
+else
+  NATIVE_BASES=()
+  [ -n "$RELEASE_VERSION" ] && NATIVE_BASES+=("$GITHUB_RELEASES/download/v$RELEASE_VERSION")
+  NATIVE_BASES+=("https://thevarietyshow.co.uk/PiNetMon/native")
+fi
 # Packages built on a Mac before 2.0.2 carry macOS attributes that GNU tar warns about.
 TAR_READ=(tar)
 if tar --warning=no-unknown-keyword --version >/dev/null 2>&1; then
@@ -181,9 +194,9 @@ fi
 NATIVE_TMP=""
 trap 'rm -f "${DRIVER_TMP:-}"; rm -rf "${NATIVE_TMP:-}"' EXIT
 download_native() {
-  local base expected actual
+  local base expected actual built
   NATIVE_TMP="$(mktemp -d)"
-  for base in ${PINETMON_NATIVE_BASE:-https://raw.githubusercontent.com/TomJamesBW/PiNetMon/main/dist/native https://thevarietyshow.co.uk/PiNetMon/native}; do
+  for base in "${NATIVE_BASES[@]}"; do
     echo "==> Downloading the native app: $base/pinetmon-$NATIVE_RID.tar.gz"
     curl -fsSL --retry 2 --connect-timeout 15 -o "$NATIVE_TMP/native.tar.gz" "$base/pinetmon-$NATIVE_RID.tar.gz" || continue
     if curl -fsSL --connect-timeout 15 -o "$NATIVE_TMP/native.sha256" "$base/pinetmon-$NATIVE_RID.tar.gz.sha256" 2>/dev/null; then
@@ -192,10 +205,15 @@ download_native() {
       if [ "$expected" != "$actual" ]; then echo "    Checksum mismatch; trying the next location."; continue; fi
       echo "    Checksum verified."
     fi
-    if "${TAR_READ[@]}" -tzf "$NATIVE_TMP/native.tar.gz" | grep -qE '(^/|(^|/)\.\.(/|$))'; then
+    if grep -qE '(^/|(^|/)\.\.(/|$))' < <("${TAR_READ[@]}" -tzf "$NATIVE_TMP/native.tar.gz"); then
       echo "    Unsafe paths in the download; trying the next location."; continue
     fi
+    rm -rf "$NATIVE_TMP/pinetmon-$NATIVE_RID"
     "${TAR_READ[@]}" -xzf "$NATIVE_TMP/native.tar.gz" -C "$NATIVE_TMP" --no-same-owner
+    built="$(tr -d '[:space:]' 2>/dev/null < "$NATIVE_TMP/pinetmon-$NATIVE_RID/VERSION" || true)"
+    if [ -n "$RELEASE_VERSION" ] && [ "$built" != "$RELEASE_VERSION" ]; then
+      echo "    That build is version ${built:-unknown}, not $RELEASE_VERSION; trying the next location."; continue
+    fi
     if [ -f "$NATIVE_TMP/pinetmon-$NATIVE_RID/pinetmon" ]; then
       NATIVE_SRC="$NATIVE_TMP/pinetmon-$NATIVE_RID"
       return 0

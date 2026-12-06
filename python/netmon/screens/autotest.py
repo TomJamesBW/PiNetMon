@@ -81,7 +81,7 @@ class AutoTestScreen(Screen):
             self.buttons[key] = self.add(Button((gap+(i%2)*(width+gap), top+(i//2)*(height+gap),
                                                  width, height), label, callback, sub=" ", font_size=15))
         y = self.H-P(42)
-        self.run_button = self.add(Button((P(6),y,self.W//2-P(9),P(36)), "Run AutoTest", self.start, style="primary", font_size=15))
+        self.add(Button((P(6),y,self.W//2-P(9),P(36)), "Run AutoTest", self.start, style="primary", font_size=15))
         width = (self.W-self.W//2-P(15))//2
         self.add(Button((self.W//2,y,width,P(36)), "Profile", self.edit_profile, font_size=13))
         self.add(Button((self.W//2+width+P(6),y,width,P(36)), "Eject", self.eject, font_size=13))

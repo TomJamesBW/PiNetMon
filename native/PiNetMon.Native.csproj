@@ -15,6 +15,12 @@
          drawing is Cairo + FreeType through P/Invoke (system libraries on Raspberry Pi OS). -->
     <TieredPGO>true</TieredPGO>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Unused code is a build error (rules in .editorconfig). IDE0005 needs the XML doc file;
+         it is not shipped and missing doc comments are not reported. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

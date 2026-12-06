@@ -75,7 +75,7 @@ namespace PiNetMon.Tools
         }
 
         /// <summary>Ping until the host answers. Returns seconds taken or null.</summary>
-        public static double? WaitAwake(N.ThreadJob job, string ip, string iface, int timeout = 180)
+        public static double? WaitAwake(N.ThreadJob job, string ip, int timeout = 180)
         {
             var t0 = DateTime.UtcNow;
             job.Emit($"Waiting for {ip} to answer ping (up to {timeout / 60} min)…", T.DIM);
@@ -216,7 +216,7 @@ namespace PiNetMon.Screens
                 j.Emit($"Waking {(n != "" ? n : m)} via {f}", T.HEAD);
                 foreach (var line in Wol.Send(m, f, dest, p))
                     j.Emit(line.StartsWith("✗") ? line : "  " + line, line.StartsWith("✗") ? T.BAD : T.GOOD);
-                if (i != "") Wol.WaitAwake(j, i, f);
+                if (i != "") Wol.WaitAwake(j, i);
                 else j.Emit("Magic packet sent. Add an IP to confirm the machine wakes.", T.DIM);
             });
             idx = 0;

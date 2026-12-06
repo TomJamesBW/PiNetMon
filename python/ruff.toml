@@ -1,0 +1,6 @@
+# Lint gate run by tools/make_package.sh: `ruff check python` must pass before a release.
+# Pyflakes rules catch unused imports and variables, redefinitions and undefined names.
+target-version = "py39"
+
+[lint]
+select = ["F", "E9"]

@@ -7,7 +7,7 @@ switch-port identification, connectivity checks, scans, packet capture, wireless
 and experimental copper-cable diagnostics. It starts at boot, runs without a desktop,
 and draws directly to the LCD framebuffer.
 
-**Version 2.0.4** · **Raspberry Pi 3 minimum** · **Raspberry Pi 4 recommended** ·
+**Version 2.0.5** · **Raspberry Pi 3 minimum** · **Raspberry Pi 4 recommended** ·
 **[Waveshare PocketTerm35 build](#waveshare-pocketterm35)**
 
 [Installation](#installation) · [User guide](#navigation-and-controls) ·
@@ -200,7 +200,7 @@ bluez tcpdump iputils-arping curl ...`, plus `python3-pygame python3-numpy pytho
 python3-dbus` for the Python app or `libcairo2 libfreetype6` for the native one), copies the
 chosen app to `/opt/netmon`, and enables the `netmon` systemd service so it starts on every boot.
 A project folder copied from a git checkout has no native build in it; the installer downloads
-one when Native is chosen (or uses `native/dist/` after `native/publish.sh`).
+one from the GitHub Release when Native is chosen (or uses `native/dist/` after `native/publish.sh`).
 
 On first start you'll see **5 crosshairs**: tap each one precisely (a stylus helps). That
 calibration handles swapped or inverted touch axes automatically.
@@ -224,9 +224,15 @@ calibration, reports and surveys in `/etc/netmon` are shared, so switching keeps
 sudo netmon-update --app native      # or --app python
 ```
 
-The native build is published per CPU in `dist/native/` (`pinetmon-linux-arm64.tar.gz` for
-64-bit Raspberry Pi OS, `pinetmon-linux-arm.tar.gz` for 32-bit). The installer downloads the
-right one, checks its `.sha256` and falls back to the mirror, like the updater. It needs
+The native build is published per CPU as an asset of each
+[GitHub Release](https://github.com/TomJamesBW/PiNetMon/releases) (`pinetmon-linux-arm64.tar.gz`
+for 64-bit Raspberry Pi OS, `pinetmon-linux-arm.tar.gz` for 32-bit). The installer downloads the
+build from the release that matches its own version, then tries the mirror
+(`https://thevarietyshow.co.uk/PiNetMon/native/`). It checks the `.sha256` published beside each
+build, refuses archives with paths outside the build folder, and only installs a build of its own
+version: if the release is not published yet, nothing is changed and the update can be repeated
+later.
+`PINETMON_NATIVE_BASE="<url> [<url> …]"` replaces these locations. The native app needs
 ARMv7 or newer (Pi 2 and later; not Pi Zero/Pi 1).
 
 On a unit running the native build, `pinetmon --selftest` checks the command runner,
@@ -288,10 +294,11 @@ From a shell, update over the network with:
 sudo netmon-update
 ```
 
-(or `sudo ./update.sh` from a copy of the project). It downloads the latest package from the
+(or `sudo ./update.sh` from a copy of the project). It downloads `PiNetMon-latest.tar.gz` from the
 [`dist/` folder on GitHub](https://github.com/TomJamesBW/PiNetMon/tree/main/dist) (falling back
 to the mirror at `https://thevarietyshow.co.uk/PiNetMon/` if GitHub can't be reached), checks it,
-unpacks it to a temporary folder and runs that package's `install.sh`. Settings in `/etc/netmon` and your Standard/Extended Ethernet
+unpacks it to a temporary folder and runs that package's `install.sh`. A unit running the native
+app gets its new build from that release's GitHub Release assets. Settings in `/etc/netmon` and your Standard/Extended Ethernet
 driver choice are kept. If the installed app already matches the package, nothing is changed;
 add `--force` to reinstall anyway, `--drivers standard|extended` to change the driver choice,
 `--device standard|pocketterm35` to change the device build, `--app python|native` to switch app, or `--url <https://…tar.gz>` to
@@ -304,16 +311,30 @@ The updater uses `PiNetMon-latest.tar.gz` when it exists, otherwise the highest-
 beside the package, the download must match it. It only downloads over HTTPS and refuses
 archives with paths outside the package folder.
 
-To publish an update, set the release number in `VERSION` and `python/netmon/__init__.py`, then
-run `./tools/make_package.sh` on your computer. It writes `dist/PiNetMon-<version>.tar.gz`,
-`dist/PiNetMon-latest.tar.gz` and a `.sha256` for each, and builds the native app into
-`dist/native/` (this needs the .NET 8 SDK; `--python-only` skips it and keeps the last native
-build). Packages built on a Mac leave out macOS file attributes (such as
-`com.apple.provenance`), and the installer and updater ignore them in older packages.
-Commit `dist/` and push to `main`: units pick the release up from GitHub straight away
-(GitHub caches files for up to 5 minutes). Uploading the same four files to the mirror keeps
-the fallback current. `PINETMON_UPDATE_BASE=<https://…folder>` points the updater at a single
-location of your own instead.
+To publish an update:
+
+1. Set the release number in `VERSION` and `python/netmon/__init__.py`, and add a `CHANGELOG.md`
+   entry (it becomes the release notes).
+2. Run `./tools/make_package.sh` on your computer. It first runs the lint checks
+   (`ruff check python`, which needs [ruff](https://docs.astral.sh/ruff/): `pip3 install ruff`),
+   then writes `dist/PiNetMon-latest.tar.gz`, `dist/PiNetMon-<version>.tar.gz` and a `.sha256` for
+   each, and builds the native app into `dist/native/` (this needs the .NET 8 SDK; `--python-only`
+   skips it and keeps the last native build). Packages built on a Mac leave out macOS file
+   attributes (such as `com.apple.provenance`), and the installer and updater ignore them in
+   older packages.
+3. Commit `dist/PiNetMon-latest.tar.gz` and its `.sha256`, and push to `main`. Units pick the
+   release up from GitHub straight away (GitHub caches files for up to 5 minutes).
+4. Run `./tools/make_package.sh --publish`. It creates the GitHub Release `v<version>` at the
+   pushed commit with the versioned package, both native builds and their `.sha256` files,
+   using the GitHub CLI (`gh auth login` once). Native installs and updates download from it.
+
+Only `PiNetMon-latest.tar.gz` is kept in the repository; the versioned packages and native
+builds are Release assets and are ignored by git, so the repository does not grow by tens of
+megabytes per release. Releases from 2.0.5 onwards are on the
+[Releases page](https://github.com/TomJamesBW/PiNetMon/releases). Uploading the same files to the
+mirror (native builds in its `native/` folder) keeps the fallback current.
+`PINETMON_UPDATE_BASE=<https://…folder>` points the updater at a single location of your own
+instead.
 
 ## Waveshare PocketTerm35
 
@@ -1294,7 +1315,7 @@ Captures, scans and speed tests keep running in the background.
 
 ## Portrait layout
 
-![Portrait: main menu](docs/screenshots/31-portrait-menu.png) ![Portrait: Port Info](docs/screenshots/32-portrait-port-info.png)
+![Portrait: main menu](docs/screenshots/portrait/01-menu.png) ![Portrait: Port Info](docs/screenshots/32-portrait-port-info.png)
 
 Landscape is the default for new installs. Saved portrait and explicit rotations are
 preserved.
@@ -1381,14 +1402,14 @@ not a new network capture.
 
 ## Boot and power screens
 
-![SPI boot screen](docs/screenshots/00-boot-portrait.png)
+![SPI boot screen](docs/screenshots/portrait/00-boot-portrait.png)
 
 Set **Device → Settings → Device name** to label your unit on the boot graphic:
 
 ![Boot screen with a device name](docs/screenshots/00-boot-named-landscape.png)
-![Pi Restarting](docs/screenshots/00-restarting-portrait.png)
-![Shutdown in progress](docs/screenshots/00-stopping-portrait.png)
-![Safe power removal preview](docs/screenshots/00-shutdown-portrait.png)
+![Pi Restarting](docs/screenshots/portrait/00-restarting-portrait.png)
+![Shutdown in progress](docs/screenshots/portrait/00-stopping-portrait.png)
+![Safe power removal preview](docs/screenshots/portrait/00-shutdown-portrait.png)
 
 These are **previews** of the lifecycle graphics. The boot screen starts when the Linux SPI
 framebuffer is ready, not during the earlier firmware stage. Restart/shutdown screens are
@@ -1753,7 +1774,8 @@ portrait. Hardware diagnostics still require the supported Linux/Pi devices.
 The repository root holds what both apps share: `README.md`, `CHANGELOG.md`, `VERSION`,
 `install.sh`, `update.sh`, `uninstall.sh`, the three `.service` files, `devices/` (PocketTerm35
 overlay), `tools/netmon-shutdown` (final shutdown frame), `tools/make_package.sh`, `docs/` and
-`dist/`. Each app has its own folder:
+`dist/` (only `PiNetMon-latest.tar.gz`, which `netmon-update` downloads; everything else a
+release produces is a GitHub Release asset). Each app has its own folder:
 
 | Folder | Contents |
 |---|---|
@@ -1808,6 +1830,19 @@ Some tests require additional development packages. Live IP-configuration tests 
 routes and are gated for a throwaway network namespace; do not run them on the Pi's
 management interface.
 
+### Lint checks
+
+Unused code is rejected before it reaches a release:
+
+- **Python:** `ruff check python` (rules in `python/ruff.toml`: unused imports and variables,
+  redefinitions, undefined names). `tools/make_package.sh` runs it first and stops on any finding.
+- **Native:** every `dotnet build` and `dotnet publish` fails on an unused `using`, private member,
+  parameter or assigned value (rules in `native/.editorconfig`, enforced by
+  `EnforceCodeStyleInBuild` in the project file). `dotnet format style native --diagnostics IDE0005`
+  removes unused `using` directives.
+- **Shell scripts:** `shellcheck -S warning install.sh update.sh uninstall.sh tools/make_package.sh native/*.sh tools/netmon-shutdown`
+  is clean; keep it that way.
+
 ### Regenerate screenshots and the PDF
 
 Screenshot generation uses pygame, NumPy and Scapy with synthetic fixtures. PDF generation
@@ -1818,8 +1853,13 @@ python3 python/tools/make_screenshots.py docs/screenshots --size 480x320
 python3 python/tools/make_screenshots.py docs/screenshots/portrait --size 320x480
 python3 python/tools/make_screenshots.py docs/screenshots/pocketterm35 --size 640x480
 python3 python/tools/make_heatmap_example.py docs/heatmap-example
+python3 python/tools/make_report_examples.py docs/report-examples
 python3 python/tools/build_guide.py
 ```
+
+Each run writes its own layout only, and skips a RAW image that would repeat the normal view
+or another RAW image. The portrait boot and power screens and the portrait menu are therefore
+in `docs/screenshots/portrait/`, not beside the landscape set.
 
 `--size 640x480` renders the PocketTerm35 build. To try that build in a desktop window,
 with the arrow keys as the D-pad, F5 as Start and F6 as Select:

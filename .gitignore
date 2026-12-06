@@ -5,3 +5,7 @@ native/bin/
 native/obj/
 native/dist/
 /output/
+# Release assets: published on GitHub Releases by tools/make_package.sh --publish.
+# Only dist/PiNetMon-latest.tar.gz (+ .sha256) is committed, for netmon-update.
+/dist/native/
+/dist/PiNetMon-[0-9]*

@@ -20,10 +20,15 @@ uses the small client in `src/Native/DBus.cs`.
 ./publish.sh     # native/dist/pinetmon-linux-arm64 and pinetmon-linux-arm (+ .tar.gz)
 ```
 
-`../tools/make_package.sh` runs this and publishes the tarballs in `../dist/native/`, where
-the installer downloads them. The offline readers, Profile Creator and Barlow fonts are linked
+`../tools/make_package.sh` runs this and copies the tarballs to `../dist/native/`;
+`../tools/make_package.sh --publish` uploads them to the GitHub Release, where the installer
+downloads them. The offline readers, Profile Creator and Barlow fonts are linked
 from `../python/netmon/assets`, so both apps ship the same files. The version comes from
 `../VERSION`.
+
+Unused code fails the build: `.editorconfig` raises the unused `using`, member, parameter and
+assignment rules (IDE0005, IDE0051, IDE0052, IDE0059, IDE0060) to errors, and the project file
+sets `EnforceCodeStyleInBuild`.
 
 ## Command line
 

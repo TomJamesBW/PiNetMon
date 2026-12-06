@@ -3,7 +3,6 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using PiNetMon.Core;
-using PiNetMon.Gfx;
 
 namespace PiNetMon.Tools;
 

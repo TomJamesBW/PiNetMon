@@ -6,7 +6,7 @@ import pygame
 from .. import netutil
 from .. import theme as T
 from ..theme import P
-from ..widgets import Button, ListView, ellipsize, text
+from ..widgets import Button, ListView, text
 from .base import Screen
 
 KIND_ICON = {"ethernet": "⇄", "wifi": "≋", "other": "·"}

@@ -10,7 +10,6 @@ from . import supply
 from . import theme as T
 from .focus import BACK, MOVE, PRESS, SCROLL, Focus
 
-from . import __version__
 
 
 class App:

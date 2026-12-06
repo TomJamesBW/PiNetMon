@@ -1,5 +1,4 @@
 import os
-import subprocess
 import time
 
 from .. import netutil, supply
@@ -204,7 +203,7 @@ class SystemScreen(Screen):
         return True
 
     def collect(self):
-        from ..app import __version__
+        from .. import __version__
         L = []
         kv = lambda k, v, c=None: L.append((f"{k:<13} {v}", c))
         os_name = "?"

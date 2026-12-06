@@ -141,7 +141,7 @@ public static class DnsTool
 
     public static List<string> AnswerSet(DnsResult r) => r.Sec("Answer").Select(a => a.Data.TrimEnd('.').ToLowerInvariant()).OrderBy(x => x).ToList();
 
-    public static DnsResult Dig(string name, string typ, string? server, string? iface = null)
+    public static DnsResult Dig(string name, string typ, string? server)
     {
         var cmd = new List<string> { "dig", "+time=3", "+tries=1", "+nocmd" };
         if (server != null) cmd.Add("@" + server);

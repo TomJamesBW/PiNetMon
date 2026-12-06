@@ -23,7 +23,6 @@ class CalibrateScreen(Screen):
         self.points = []
         self.state = "collect"  # collect | done | test
         self.msg = ""
-        self.last_tap = None
         self.done_at = 0
 
     def touch_ev(self, ev):
@@ -44,9 +43,7 @@ class CalibrateScreen(Screen):
                 if self.idx == len(self.targets):
                     self.solve()
             return
-        if kind == "down":
-            self.last_tap = (ev[1], ev[2])
-        elif kind == "up" and time.time() - self.done_at > 0.6:
+        if kind == "up" and time.time() - self.done_at > 0.6:
             self.app.pop()
 
     def solve(self):

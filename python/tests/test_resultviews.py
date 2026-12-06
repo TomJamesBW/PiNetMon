@@ -33,7 +33,7 @@ def main():
         main_globals = context['main'].__globals__
         original_snap = main_globals['snap']
 
-        def check(app, name, title):
+        def check(app, name, title, **_options):
             original_snap(app, name, title)
             source = app.stack[-1]
             if not isinstance(source, ResultViews):

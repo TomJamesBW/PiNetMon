@@ -8,7 +8,6 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.lib.utils import ImageReader
 from PIL import Image
-import html
 import re
 import sys
 
@@ -288,7 +287,7 @@ def pg_choose_the_view_for_the_question():
 
 def pg_choose_the_viewing_layout():
     page('04 / How to use','Choose the viewing layout','Landscape is the default for new installations; portrait remains supported.')
-    for file,x,caption in [('31-portrait-menu.png',42,'Portrait menu - the same five tabs'),('32-portrait-port-info.png',317,'Portrait results - one column')]:
+    for file,x,caption in [('portrait/01-menu.png',42,'Portrait menu - the same five tabs'),('32-portrait-port-info.png',317,'Portrait results - one column')]:
         h=shot(file,x,635,214)
         p(caption,x,627-h,214,8.2,GREY,11)
     y=bodyblock('Choose what fits the enclosure','New installs use 480 x 320 landscape, compact controls and two-column result cards. Portrait uses a vertical stack. Both orientations retain every tool, RAW views, paging and full-text popups.',270)
@@ -657,7 +656,7 @@ def pg_make_a_pinetmon_usb_drive():
     ('Choose the drive.','Plug in a USB drive and tap it in the list. The drive the Pi runs from is never offered. Tap Make USB ready, then tap again within four seconds: everything on the drive is erased.'),
     ('What you get.','One exFAT partition (FAT32 if exFAT tools are missing) labelled PiNetMonUSB, readable and writable on Windows, macOS and the Pi. Labels are limited to 11 characters, so PiNetMon-USB is not possible.'),
     ('Finish.','The drive is unmounted and safe to remove when the log shows ready. A drive that Host SMB is sharing cannot be erased.')])
-    y=code(['reportreader.html   heatmap.html   capturereader.html','AutoTest-ProfileCreator.html   README.txt',
+    code(['reportreader.html   heatmap.html   capturereader.html','AutoTest-ProfileCreator.html   README.txt',
             'PiNetMon/reports/  PiNetMon/surveys/  PiNetMon/profiles/','netmon-captures/   Share/'],205)
     end()
 

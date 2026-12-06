@@ -5,7 +5,7 @@ from .. import netutil
 from .. import theme as T
 from ..theme import P
 from ..tools import wol as W
-from ..widgets import Button, ListView, LogView, ellipsize
+from ..widgets import Button, ListView, LogView
 from .base import Screen
 
 DESTS = ["subnet", "global", "custom"]
@@ -141,7 +141,7 @@ class WolScreen(Screen):
                 job.emit(("  " + line) if not line.startswith("✗") else line,
                          T.BAD if line.startswith("✗") else T.GOOD)
             if ip:
-                W.wait_awake(job, ip, ifc)
+                W.wait_awake(job, ip)
             else:
                 job.emit("Magic packet sent. Add an IP to confirm the machine wakes.", T.DIM)
         self.job = netutil.ThreadJob(run)

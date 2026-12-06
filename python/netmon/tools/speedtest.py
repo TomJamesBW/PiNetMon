@@ -20,8 +20,6 @@ UA = {"User-Agent": f"netmon/{__version__}", "Referer": "https://speed.cloudflar
 
 
 class SpeedTask(threading.Thread):
-    name_ = "speed"
-
     def __init__(self, iface=None):
         super().__init__(daemon=True)
         self.iface = iface
@@ -97,8 +95,6 @@ def _bound_conn(host, iface, timeout=10):
 
 
 class CloudflareTask(SpeedTask):
-    name_ = "Cloudflare"
-
     def __init__(self, iface=None, duration=10, streams=4):
         super().__init__(iface)
         self.duration = duration
@@ -248,8 +244,6 @@ def ookla_available():
 
 
 class OoklaTask(SpeedTask):
-    name_ = "Ookla"
-
     def execute(self):
         cmd = ["speedtest", "--accept-license", "--accept-gdpr", "-f", "jsonl", "-p", "yes"]
         if self.iface:
@@ -332,8 +326,6 @@ def parse_iperf_line(line):
 
 
 class IperfTask(SpeedTask):
-    name_ = "iperf3"
-
     def __init__(self, host, port=5201, duration=10, iface=None):
         super().__init__(iface)
         self.host, self.port, self.duration = host, port, duration

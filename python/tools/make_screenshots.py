@@ -89,6 +89,7 @@ def new_app(size=None):
 
 
 SHOTS = []
+RAW_SEEN = set()       # RAW images already written, so identical ones are not saved twice
 
 
 
@@ -131,7 +132,11 @@ def make_demo_pcap(path):
     wrpcap(path, pk)
 
 
-def snap(app, name, title):
+def pixels(surface):
+    return (getattr(pygame.image, "tobytes", None) or pygame.image.tostring)(surface, "RGB")
+
+
+def snap(app, name, title, raw_view=True):
     app.stack[-1].update()
     screen = app.stack[-1]
     if hasattr(screen, "refresh_result_views"):
@@ -140,13 +145,19 @@ def snap(app, name, title):
     pygame.image.save(app.display.frame, os.path.join(OUT, name + ".png"))
     SHOTS.append((name, title))
     print("  ", name)
-    if hasattr(screen, "toggle_result_view"):
+    if raw_view and hasattr(screen, "toggle_result_view"):
+        normal = pixels(app.display.frame)
         original = screen.raw_view
         screen.raw_view = True
         screen._apply_result_view()
         screen.refresh_result_views()
         app.render()
-        pygame.image.save(app.display.frame, os.path.join(OUT, name + "-raw.png"))
+        raw = pixels(app.display.frame)
+        # Screens without a separate RAW view, and later result pages (RAW shows all of it),
+        # would only repeat an image that is already there.
+        if raw != normal and raw not in RAW_SEEN:
+            RAW_SEEN.add(raw)
+            pygame.image.save(app.display.frame, os.path.join(OUT, name + "-raw.png"))
         screen.raw_view = original
         screen._apply_result_view()
 
@@ -359,9 +370,10 @@ def main():
     print("rendering to", OUT)
     app = new_app()
 
-    # Both native orientations, clearly identified as lifecycle previews.
+    # Lifecycle previews in this run's own layout (the portrait set lives in portrait/).
     from netmon.splash import render_splash
-    SIZES = [((640,480),"pocketterm35")] if POCKET else [((480,320),"landscape"),((320,480),"portrait")]
+    SIZES = [(PREVIEW_SIZE, "pocketterm35" if POCKET else
+              "portrait" if PREVIEW_SIZE[1] > PREVIEW_SIZE[0] else "landscape")]
     for state, name in [("boot", "boot"), ("restart", "restarting"),
                         ("stopping", "stopping"), ("safe", "shutdown")]:
         for size, orientation in SIZES:
@@ -419,7 +431,7 @@ def main():
     scr.scan = sc
     app.push(scr); snap(app, "02-port-info", "Port Info: listening")
     # Paging and full-text overlays use an explicitly fictional long switch name.
-    scr.result_graph.turn(1);snap(app,"38-result-page","Result cards: next page")
+    scr.result_graph.turn(1);snap(app,"38-result-page","Result cards: next page",raw_view=False)   # RAW is page 1 again
     scr.result_graph.turn(-1)
     original_summary=sc.summary
     def long_summary():
@@ -443,7 +455,6 @@ def main():
     app.pop()
 
     # Ping
-    from types import SimpleNamespace
     ps = PingScreen(app); app.push(ps); ps.set_target("192.168.10.1")
     rtts = [0.61, 0.58, 0.72, 0.55, 0.60, 1.42, 0.57, 0.59, None, 0.63, 0.56, 0.71, 0.58, 0.60, 0.62, 0.59]
     ps.log.clear(); ps.log.append("$ ping -n -O -W 2 -I eth0 192.168.10.1", T.DIM)
@@ -921,9 +932,12 @@ def main():
         pocket_extras()
         print(f"{len(SHOTS)} screenshots")
         return
-    # Portrait examples
+    if PREVIEW_SIZE[1] > PREVIEW_SIZE[0]:      # the portrait run already shows every screen
+        print(f"{len(SHOTS)} screenshots")
+        return
+    # Portrait example (the portrait menu is portrait/01-menu.png)
     papp = new_app((320, 480))
-    papp.push(MenuScreen(papp)); snap(papp, "31-portrait-menu", "Portrait: main menu")
+    papp.push(MenuScreen(papp))
     sc = port_info_scan(); sc.live = False
     pscr = PortInfoScreen(papp); pscr.on_enter = lambda: None; pscr.scan = sc
     papp.push(pscr); snap(papp, "32-portrait-port-info", "Portrait: Port Info")

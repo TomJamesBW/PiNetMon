@@ -19,7 +19,7 @@ pygame.font.init()
 from netmon import device as DEV, display as D, keys as K, supply, theme as T
 from netmon.app import App
 from netmon.config import Config
-from netmon.widgets import Button, ListView
+from netmon.widgets import ListView
 
 SIZE = (640, 480)
 
@@ -144,7 +144,7 @@ class NavigationTests(PocketBase):
         self.key(app, 'right')                   # Link tab -> AutoTest tile
         self.key(app, 'right')                   # -> Port Info tile
         self.assertEqual(app.focus.current().widget.label, 'Port Info')
-        surf = pygame.Surface(SIZE); app.render()
+        app.render()
         with patch.object(PortInfoScreen, 'on_enter', lambda self: None):
             self.key(app, 'pause')               # Start presses
         self.assertIsInstance(app.stack[-1], PortInfoScreen)
@@ -317,7 +317,6 @@ class LayoutTests(PocketBase):
 
     def test_power_off_splash_names_the_power_button(self):
         from netmon.splash import render_splash
-        from netmon.widgets import capture_overflow
         surf = pygame.Surface(SIZE)
         seen = []
         real = T.UIFont.render

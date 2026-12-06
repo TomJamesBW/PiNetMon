@@ -6,7 +6,6 @@ See THIRD_PARTY_NOTICES.md for JackTrace attribution.
 """
 import fcntl
 import math
-import os
 import socket
 import struct
 import sys
@@ -94,7 +93,6 @@ def verdict(pairs, far_end_live=False):
     if not pairs:
         return None
     notes = {}
-    by = {p['pair']: p for p in pairs}
     unknown = [p['pair'] for p in pairs if p['status'] == 'Unknown']
     shorts = [p for p in pairs if p['status'] in ('Short', 'Cross-short')]
     opens = [p for p in pairs if p['status'] == 'Open']

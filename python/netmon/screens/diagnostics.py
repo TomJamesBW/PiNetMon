@@ -1,6 +1,5 @@
 """Field tools with shared controls and Graphical/RAW evidence views."""
 from .. import netutil as N, theme as T
-from ..theme import P
 from ..tools import diagnostics as D
 from ..widgets import LogView
 from .ping import ToolScreen

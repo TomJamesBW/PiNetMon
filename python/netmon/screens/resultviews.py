@@ -8,7 +8,7 @@ import pygame
 
 from .. import netutil as N, theme as T
 from ..theme import P
-from ..widgets import Button, ListView, LogView, PagedGrid, PagedLogView, nice_title, text
+from ..widgets import Button, LogView, PagedGrid, PagedLogView, nice_title, text
 
 
 def plain(value):

@@ -10,7 +10,7 @@ from .. import netutil
 from .. import theme as T
 from ..theme import P
 from ..tools import capture as C
-from ..widgets import Button, ListView, LogView, ellipsize, text
+from ..widgets import Button, ListView, LogView, text
 from .base import Screen
 
 MIRROR_TIP = ("Tip: a switch only sends this port traffic to/from the Pi plus broadcasts. "

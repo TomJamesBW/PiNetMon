@@ -1,0 +1,9 @@
+root = true
+
+# Dead code fails the build (EnforceCodeStyleInBuild in the .csproj runs these rules on every build).
+[*.cs]
+dotnet_diagnostic.IDE0005.severity = error   # unnecessary using directive
+dotnet_diagnostic.IDE0051.severity = error   # unused private member
+dotnet_diagnostic.IDE0052.severity = error   # private member written but never read
+dotnet_diagnostic.IDE0059.severity = error   # value assigned but never used
+dotnet_diagnostic.IDE0060.severity = error   # unused parameter

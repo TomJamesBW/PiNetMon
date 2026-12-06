@@ -249,7 +249,7 @@ class AutoTestRunnerTests(unittest.TestCase):
         self.assertTrue(all(c["status"]=="skipped" for c in j.report["checks"]))
 
     def test_dns_socket_binds_device_and_source_address(self):
-        with patch.object(A.socket,"socket") as constructor:
+        with patch.object(A.socket,"socket"):
             sock=A.bound_socket("eth1","192.0.2.10",socket.SOCK_DGRAM)
         sock.setsockopt.assert_called_once_with(socket.SOL_SOCKET,getattr(socket,"SO_BINDTODEVICE",25),b"eth1\0")
         sock.bind.assert_called_once_with(("192.0.2.10",0))

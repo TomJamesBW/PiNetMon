@@ -153,7 +153,7 @@ class StorageTests(unittest.TestCase):
         s = self.survey()
         path, viewer = HM.save_survey(self.root, s)
         self.assertTrue(path.name.endswith(s['id'] + '.json'))
-        self.assertEqual(viewer, self.root / 'heatmap.html')
+        self.assertEqual(viewer.resolve(), (self.root / 'heatmap.html').resolve())
         html = viewer.read_text()
         self.assertNotIn('__PINETMON_SURVEYS__', html)
         self.assertNotIn('</script><b>x', html)              # "<" is escaped in the embed

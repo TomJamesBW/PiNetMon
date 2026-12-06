@@ -10,7 +10,6 @@ import urllib.request
 
 from .. import netutil
 from .. import theme as T
-from ..theme import P
 from ..widgets import LogView
 from .ping import ToolScreen
 

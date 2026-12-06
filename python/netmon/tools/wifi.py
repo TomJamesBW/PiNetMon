@@ -194,11 +194,6 @@ def _reg_get(iface):
     return (out, N.readf(f"/sys/class/net/{iface}/phy80211/name")) if rc == 0 else ("", None)
 
 
-def reg_country(iface):
-    out, phy = _reg_get(iface)
-    return parse_iw_reg(out, phy) if out else ""
-
-
 # Channels access points actually use on 5 GHz: UNII-1 to UNII-3 (36-165). UNII-4 (169-177)
 # is not permitted in most countries and not used by APs yet, so it is never warned about.
 AP_CHANNELS_5 = [36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128,

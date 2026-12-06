@@ -15,12 +15,12 @@ def have(cmd):
     return shutil.which(cmd) is not None
 
 
-def sh(cmd, timeout=8):
-    """Run a command, return (rc, combined output). Never raises."""
+def sh(cmd, timeout=8, input=None):
+    """Run a command, return (rc, combined output). Never raises. `input` is fed to stdin."""
+    stdin = {"input": input} if input is not None else {"stdin": subprocess.DEVNULL}
     try:
         p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                           stdin=subprocess.DEVNULL, text=True, errors="replace",
-                           timeout=timeout)
+                           text=True, errors="replace", timeout=timeout, **stdin)
         return p.returncode, p.stdout
     except FileNotFoundError:
         return 127, f"{cmd[0]}: not installed"
@@ -44,13 +44,6 @@ def readf(path, default=""):
             return f.read().strip()
     except Exception:
         return default
-
-
-def interfaces():
-    try:
-        return sorted(n for n in os.listdir("/sys/class/net") if n != "lo")
-    except OSError:
-        return []
 
 
 def link_info(iface):

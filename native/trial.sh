@@ -4,7 +4,7 @@
 # Leave with Settings -> Restart app, or Ctrl+C over SSH.
 # Extra arguments are passed through, e.g.  ./trial.sh --device pocketterm35
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 dpkg -s libcairo2 >/dev/null 2>&1 || sudo apt-get install -y libcairo2 libfreetype6
 sudo systemctl stop netmon
 sudo ./pinetmon "$@"
