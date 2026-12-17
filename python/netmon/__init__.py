@@ -1,3 +1,3 @@
 """PiNetMon application release."""
 
-__version__ = "2.0.86"
+__version__ = "2.0.87"

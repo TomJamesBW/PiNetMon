@@ -1,5 +1,19 @@
 # Release history
 
+## 2.0.87 — 17 December 2026
+
+- **Ping chart columns no longer jiggle.** The native app narrowed every bar as replies came in.
+  Bars now have a fixed width: the chart shows the last 10 replies, new ones arrive on the right
+  and older ones scroll off the left. The height scale and spike colouring use the last minute
+  of replies and the scale rounds up in 1/2/5 steps, so bars don't jump as samples scroll off.
+  Native app.
+- **5 GHz channel chart is laid out properly.** The axis was built from whichever channels had
+  APs, so spacing changed between scans and labels crowded together. It is now a fixed grid
+  (36–64, 100–144, 149–165, plus 169–177 when in use) with the unused 68–96 range shown as a
+  short break. Channel labels never overlap (channels with APs are labelled first), and 40, 80
+  and 160 MHz APs are drawn over their bonded block instead of centred on the primary channel.
+  Native app.
+
 ## 2.0.86 — 17 December 2026
 
 - **New: Settings → Console.** Get to `bash` on the unit itself and back again. The tile
