@@ -368,6 +368,8 @@ class BootInstallTests(unittest.TestCase):
             self.assertEqual(run('python','--boot-splash'),'python -m netmon.splash --wait 10')
             self.assertEqual(run('python','--console-watch'),'python -m netmon.console --watch')
             self.assertEqual(run('python','--console-restore'),'python -m netmon.console --restore')
+            self.assertEqual(run('python','--console-open'),'python -m netmon.console --open')
+            self.assertEqual(run('native','--console-open'),'native --console-open')
             self.assertEqual(run(''),'python -m netmon')                     # units from before 2.0.0
 
     def test_extended_module_setup_reports_missing_and_preserves_custom_files(self):

@@ -360,6 +360,7 @@ cat > /usr/local/bin/netmon <<'EOF'
 #   netmon --boot-splash      boot screen (netmon-splash.service)
 #   netmon --console-watch    keep the text console off the panel (netmon-console.service)
 #   netmon --console-restore  give the panel back to the text console
+#   netmon --console-open     show the tty1 login on the panel (netmon-shell.service)
 APP="$(tr -d '[:space:]' 2>/dev/null < /etc/netmon/app)"
 if [ "$APP" = native ] && [ -x /opt/netmon/native/pinetmon ]; then
   case "${1:-}" in
@@ -372,6 +373,7 @@ case "${1:-}" in
   --boot-splash) shift; exec /usr/bin/python3 -m netmon.splash --wait 10 "$@" ;;
   --console-watch) shift; exec /usr/bin/python3 -m netmon.console --watch "$@" ;;
   --console-restore) shift; exec /usr/bin/python3 -m netmon.console --restore "$@" ;;
+  --console-open) shift; exec /usr/bin/python3 -m netmon.console --open "$@" ;;
   *) exec /usr/bin/python3 -m netmon "$@" ;;
 esac
 EOF
@@ -382,6 +384,11 @@ fi
 install -m 644 "$SRC/netmon-console.service" /etc/systemd/system/netmon-console.service
 install -m 644 "$SRC/netmon.service" /etc/systemd/system/netmon.service
 install -m 644 "$SRC/netmon-splash.service" /etc/systemd/system/netmon-splash.service
+# Settings > Console: started on demand (not enabled); `exit` brings PiNetMon back.
+if [ -f "$SRC/netmon-shell.service" ]; then
+  install -m 644 "$SRC/netmon-shell.service" /etc/systemd/system/netmon-shell.service
+  [ -f "$SRC/tools/netmon-profile.sh" ] && install -m 644 "$SRC/tools/netmon-profile.sh" /etc/profile.d/netmon-shell.sh
+fi
 mkdir -p /usr/lib/systemd/system-shutdown
 install -m 755 "$SRC/tools/netmon-shutdown" /usr/lib/systemd/system-shutdown/netmon-screen
 
@@ -473,6 +480,7 @@ echo "  journalctl -u netmon -f      # live log"
 echo "  journalctl -u netmon-console   # framebuffer console protection"
 echo "  journalctl -u netmon-splash  # boot screen log"
 echo "  sudo systemctl restart netmon"
+echo "  sudo systemctl start netmon-shell   # text console on the panel; exit returns"
 if [ "${NEED_REBOOT:-0}" -eq 1 ]; then
   echo
   echo "Reboot required for the display/touch settings:  sudo reboot"

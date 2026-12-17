@@ -175,12 +175,25 @@ public sealed class PortSpoofScreen : Screen
         Ui.Text(sub, x, r.Y + 25, 11, sc, maxW: width);
     }
 
+    (string Iface, string Ip, DateTime At)? addr;
+
+    /// <summary>IPv4 address to scan: the app's cached status, else a fresh lookup (cached for 5 s).</summary>
+    string Address()
+    {
+        var st = App.Status;
+        if (st.Iface == Iface && st.Ip != "") return st.Ip.Split('/')[0];
+        var now = DateTime.UtcNow;
+        if (addr is not { } a || a.Iface != Iface || (now - a.At).TotalSeconds > 5)
+            addr = (Iface, N.Ipv4Cidr(Iface).Split('/')[0], now);
+        return addr.Value.Ip;
+    }
+
     public override void DrawBody()
     {
         var c = Ui.C;
         var r = sumR;
         c.Card(r, 8, T.PANEL);
-        var ip = N.Ipv4Cidr(Iface).Split('/')[0];
+        var ip = Address();
         int n = PortSpoof.OpenPorts().Count;
         var where = ip != "" ? $"Scan {ip} ({Iface})" : $"No IPv4 address on {Iface}";
         var (head, col) = n > 0 ? ($"{n} open · {where}", T.GOOD) : ($"All shut · {where}", T.FG);

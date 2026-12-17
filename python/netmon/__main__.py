@@ -112,7 +112,7 @@ def main():
         from .screens.autotest import finish_autotest_jobs
         if not finish_autotest_jobs(app):
             print("netmon: AutoTest cleanup exceeded exit grace period",flush=True)
-        if not args.window and app.power_action:
+        if not args.window and app.power_action and app.power_action != "shell":
             render_splash(boot, "restart" if app.power_action == "reboot" else "stopping")
             disp.show(boot)
             disp.close(restore_console=False)

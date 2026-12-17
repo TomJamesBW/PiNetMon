@@ -12,6 +12,8 @@ public sealed unsafe class Framebuffer : IDisposable
 {
     const uint FBIOGET_VSCREENINFO = 0x4600;
     const uint KDSETMODE = 0x4B3A;
+    const uint FBIOPUT_CON2FBMAP = 0x4610;   // struct fb_con2fbmap { u32 console; u32 framebuffer; }
+    const uint VT_ACTIVATE = 0x5606;
     static readonly string[] LcdHints = { "ili", "fbtft", "fb_", "mipi", "piscreen", "hx8357", "st77", "waveshare", "tft", "ssd", "pitft" };
 
     public readonly string Device;
@@ -185,6 +187,38 @@ public sealed unsafe class Framebuffer : IDisposable
             Libc.close(t);
         }
         return remaining.Count == 0;
+    }
+
+    /// <summary>
+    /// console.open_text_console (netmon --console-open, netmon-shell.service): give the panel back to the
+    /// text console, show tty1 on the panel's framebuffer (fbcon otherwise picks fb0, often HDMI) and switch to it.
+    /// </summary>
+    public static bool OpenTextConsole(string preferred, int tty = 1)
+    {
+        bool ok = RestoreConsoleBindings();
+        string? fb = null;
+        try
+        {
+            var panel = PiNetMon.Core.Device.Current.Panel;
+            fb = string.IsNullOrEmpty(preferred) || preferred == "auto" ? Find(true, panel) ?? Find(false, panel) : preferred;
+        }
+        catch (Exception e) { Console.WriteLine("netmon: could not find the panel framebuffer: " + e.Message); }
+        var m = System.Text.RegularExpressions.Regex.Match(fb ?? "", "^/dev/fb([0-9]+)$");
+        if (m.Success)
+        {
+            int f = Libc.open(fb!, Libc.O_RDWR);
+            if (f >= 0)
+            {
+                uint* map = stackalloc uint[2];
+                map[0] = (uint)tty;
+                map[1] = uint.Parse(m.Groups[1].Value);
+                if (Libc.ioctl(f, FBIOPUT_CON2FBMAP, (nint)map) != 0) Console.WriteLine($"netmon: cannot move tty{tty} to {fb}");
+                Libc.close(f);
+            }
+        }
+        int t = Libc.open("/dev/tty0", Libc.O_RDWR);
+        if (t >= 0) { Libc.ioctl(t, VT_ACTIVATE, (nint)tty); Libc.close(t); }
+        return ok;
     }
 
     void ConsoleGraphics(bool on)

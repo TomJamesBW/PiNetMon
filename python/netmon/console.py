@@ -5,13 +5,19 @@ Detach only the framebuffer console driver (not the framebuffer device itself), 
 remember its original binding in /run so an administrator can restore it.
 """
 import argparse
+import fcntl
+import os
 from pathlib import Path
 import re
 import signal
+import struct
 import time
 
 SYSROOT = Path('/sys/class/vtconsole')
 STATE = Path('/run/netmon/console-bindings')
+FBIOPUT_CON2FBMAP = 0x4610      # struct fb_con2fbmap {__u32 console; __u32 framebuffer;}
+VT_ACTIVATE = 0x5606
+KDSETMODE, KD_TEXT = 0x4B3A, 0
 
 
 class ConsoleGuard:
@@ -87,31 +93,95 @@ class ConsoleGuard:
         return not remaining
 
 
+def restore_text_console(guard):
+    """Rebind fbcon and recover the graphics-mode fallback; True when every binding came back."""
+    for tty in ('/dev/tty0', '/dev/tty1'):
+        try:
+            fd = os.open(tty, os.O_RDWR)
+        except OSError:
+            continue
+        try:
+            fcntl.ioctl(fd, KDSETMODE, KD_TEXT)
+            os.write(fd, b'\033[?25h')
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+    return guard.restore()
+
+
+def panel_framebuffer():
+    """The framebuffer the app draws on (config, else the device profile's panel)."""
+    try:
+        from .config import Config
+        from . import device as DEV
+        preferred = Config().get('framebuffer')
+        if preferred and preferred != 'auto':
+            return preferred
+        from .display import find_framebuffer
+        panel = DEV.current().panel
+        return find_framebuffer(lcd_only=True, panel=panel) or find_framebuffer(panel=panel)
+    except Exception as error:     # never block the console over a detection problem
+        print(f'netmon: could not find the panel framebuffer: {error}', flush=True)
+        return None
+
+
+def map_console(tty, fb):
+    """Show text console tty<N> on framebuffer /dev/fbM (fbcon otherwise picks fb0, often HDMI)."""
+    match = re.fullmatch(r'/dev/fb([0-9]+)', fb or '')
+    if not match:
+        return False
+    try:
+        fd = os.open(fb, os.O_RDWR)
+    except OSError as error:
+        print(f'netmon: cannot open {fb}: {error}', flush=True)
+        return False
+    try:
+        fcntl.ioctl(fd, FBIOPUT_CON2FBMAP, struct.pack('II', tty, int(match.group(1))))
+        return True
+    except OSError as error:
+        print(f'netmon: cannot move tty{tty} to {fb}: {error}', flush=True)
+        return False
+    finally:
+        os.close(fd)
+
+
+def activate_vt(tty):
+    try:
+        fd = os.open('/dev/tty0', os.O_RDWR)
+    except OSError:
+        return False
+    try:
+        fcntl.ioctl(fd, VT_ACTIVATE, tty)
+        return True
+    except OSError:
+        return False
+    finally:
+        os.close(fd)
+
+
+def open_text_console(guard, tty=1, fb=None):
+    """Settings > Console: give the panel to the text console and bring tty1 (the login) to it."""
+    ok = restore_text_console(guard)
+    map_console(tty, fb or panel_framebuffer())
+    activate_vt(tty)
+    return ok
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='PiNetMon framebuffer console ownership')
     parser.add_argument('--watch', action='store_true', help='keep fbcon detached through startup/shutdown')
     parser.add_argument('--restore', action='store_true', help='restore saved text-console bindings')
+    parser.add_argument('--open', action='store_true',
+                        help='show the tty1 login on the panel (netmon-shell.service)')
     args = parser.parse_args(argv)
     guard = ConsoleGuard()
+    if args.open:
+        return 0 if open_text_console(guard) else 1
     if args.restore:
-        # Recover the graphics-mode fallback used when sysfs detachment failed.
-        import fcntl
-        import os
-        for tty in ('/dev/tty0', '/dev/tty1'):
-            try:
-                fd = os.open(tty, os.O_RDWR)
-            except OSError:
-                continue
-            try:
-                fcntl.ioctl(fd, 0x4B3A, 0)  # KDSETMODE, KD_TEXT
-                os.write(fd, b'\033[?25h')
-            except OSError:
-                pass
-            finally:
-                os.close(fd)
-        return 0 if guard.restore() else 1
+        return 0 if restore_text_console(guard) else 1
     if not args.watch:
-        parser.error('choose --watch or --restore')
+        parser.error('choose --watch, --restore or --open')
     running = True
     def stop(*_):
         nonlocal running

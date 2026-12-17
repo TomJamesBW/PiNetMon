@@ -4,6 +4,7 @@ import time
 from .. import netutil, supply
 from .. import theme as T
 from ..theme import P
+from ..keys import keyboard_present
 from ..widgets import Button, LogView
 from .base import Screen
 
@@ -26,6 +27,7 @@ class SettingsScreen(Screen):
             ("sys", "System info", self.sysinfo),
             ("power", "Battery", self.sysinfo),
             ("restart", "Restart app", self.restart),
+            ("shell", "Console", self.open_console),
             ("reboot", "Reboot", lambda: self.confirm("reboot")),
             ("halt", "Shut down", lambda: self.confirm("halt")),
         ]
@@ -38,6 +40,10 @@ class SettingsScreen(Screen):
             hidden.add("rot")
         if not profile.supply_monitor:
             hidden.add("power")
+        # The console needs something to type with: always on keyboard units (PocketTerm35),
+        # elsewhere only while a keyboard is plugged in.
+        if not (profile.keyboard or keyboard_present()):
+            hidden.add("shell")
         specs = [spec for spec in specs if spec[0] not in hidden]
         cols = 2 if self.portrait else 3
         rows = (len(specs) + cols - 1) // cols
@@ -79,6 +85,8 @@ class SettingsScreen(Screen):
             b["power"].sub = supply_summary(self.app.status.get("supply"))
         b["sys"].sub = "temp, power, versions"
         b["restart"].sub = "reload PiNetMon"
+        if "shell" in b:
+            b["shell"].sub = "bash · exit returns"
         for k in ("reboot", "halt"):
             armed = self.armed.get(k, 0) > time.time()
             b[k].sub = "tap again to confirm" if armed else ("restart Pi" if k == "reboot"
@@ -156,6 +164,10 @@ class SettingsScreen(Screen):
 
     def restart(self):
         self.app.quit(3)
+
+    def open_console(self):
+        from .power import PowerScreen
+        self.app.push(PowerScreen(self.app, "shell"))
 
     def sysinfo(self):
         self.app.push(SystemScreen(self.app))

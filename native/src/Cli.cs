@@ -22,6 +22,7 @@ public static class Cli
   --wait SECONDS       with --splash: how long to wait for the panel (default 10)
   --console-watch      keep the text console off the panel (netmon-console.service)
   --console-restore    give the panel back to the text console
+  --console-open       show the tty1 login on the panel (netmon-shell.service)
   --info               list framebuffers, touch, keyboards and D-Bus, then exit
   --selftest           check that commands finish and stop cleanly, then exit
   --screenshots DIR    render every screen to PNGs (no hardware needed) and exit
@@ -30,7 +31,7 @@ public static class Cli
     public static int Run(string[] args)
     {
         string? device = null, config = null, shots = null;
-        bool calibrate = false, info = false, splash = false, watch = false, restore = false;
+        bool calibrate = false, info = false, splash = false, watch = false, restore = false, openConsole = false;
         double wait = 10;
         for (int i = 0; i < args.Length; i++)
         {
@@ -45,6 +46,7 @@ public static class Cli
                 case "--wait": wait = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--console-watch": watch = true; break;
                 case "--console-restore": restore = true; break;
+                case "--console-open": openConsole = true; break;
                 case "--screenshots": shots = Next(); break;
                 case "--dbus-selftest": return DbusSelfTest();
                 case "--selftest": return SelfTest();
@@ -59,6 +61,7 @@ public static class Cli
         var profile = device != null ? Device.SetCurrent(device) : Device.Current;
         if (info) return Info(profile);
         if (restore) return Framebuffer.RestoreConsoleBindings() ? 0 : 1;
+        if (openConsole) return Framebuffer.OpenTextConsole(Cfg(new Config(config), "framebuffer", "auto")) ? 0 : 1;
         if (watch) return ConsoleWatch();
         if (splash) return BootSplash(profile, config, wait);
         return RunDevice(profile, config, calibrate);
@@ -451,7 +454,7 @@ public static class Cli
         {
             watcher?.Stop();
             if (!AutoTestUi.FinishJobs(app)) Console.WriteLine("netmon: AutoTest cleanup exceeded exit grace period");
-            if (app.PowerAction != null)
+            if (app.PowerAction != null && app.PowerAction != "shell")   // leaving for the console is not a shutdown
             {
                 Splash.Render(canvas, app.PowerAction == "reboot" ? "restart" : "stopping", cfg.Str("device_name"));
                 fb.Invalidate();
@@ -541,6 +544,7 @@ static class Screenshots
             Shot("system", new SystemScreen(app));
             Shot("usb-prep", new UsbPrepScreen(app));
             Shot("update", new UpdateScreen(app));
+            Shot("port-spoof", new PortSpoofScreen(app));
             Shot("keyboard", new KeyboardScreen(app, "Site name", "Head office", _ => { }));
             Splash.Render(canvas, "boot", "PiNetMon-Lab");
             canvas.SavePng(Path.Combine(outDir, $"{++n:00}-splash.png"));

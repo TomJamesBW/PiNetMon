@@ -5,6 +5,7 @@ systemctl stop pinetmon-smb 2>/dev/null || true
 umount /media/netmon-share 2>/dev/null || true
 systemctl disable --now netmon 2>/dev/null || true
 systemctl disable --now netmon-splash 2>/dev/null || true
+systemctl stop netmon-shell 2>/dev/null || true
 systemctl disable --now netmon-console 2>/dev/null || true
 # Stop all owners before restoring the saved text-console bindings.
 if [ -x /usr/local/bin/netmon ]; then
@@ -12,6 +13,7 @@ if [ -x /usr/local/bin/netmon ]; then
 fi
 rm -f /etc/systemd/system/netmon-console.service /etc/systemd/system/netmon.service /etc/systemd/system/netmon-splash.service /usr/local/bin/netmon /usr/local/bin/netmon-update
 rm -f /usr/lib/systemd/system-shutdown/netmon-screen
+rm -f /etc/systemd/system/netmon-shell.service /etc/profile.d/netmon-shell.sh
 if [ -f /etc/modules-load.d/netmon-ethernet.conf ] && grep -q '^# Managed by PiNetMon:' /etc/modules-load.d/netmon-ethernet.conf; then
   rm -f /etc/modules-load.d/netmon-ethernet.conf
 fi

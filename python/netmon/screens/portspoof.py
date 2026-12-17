@@ -196,10 +196,21 @@ class PortSpoofScreen(Screen):
             sub, sc = "Tap to open", T.FAINT
         text(s, sub, (x, r.y + P(25)), 11, sc, max_w=width)
 
+    def address(self):
+        """IPv4 address to scan: the app's cached status, else a fresh lookup (cached for 5 s)."""
+        st = getattr(self.app, "status", None) or {}
+        if st.get("iface") == self.iface and st.get("ip"):
+            return str(st["ip"]).split("/")[0]
+        now = time.monotonic()
+        cached = getattr(self, "_addr", None)
+        if not cached or cached[0] != self.iface or now - cached[2] > 5:
+            self._addr = (self.iface, (netutil.ipv4_cidr(self.iface) or "").split("/")[0], now)
+        return self._addr[1]
+
     def draw_body(self, s):
         r = self.sum_r
         pygame.draw.rect(s, T.PANEL, r, border_radius=P(5))
-        ip = (netutil.ipv4_cidr(self.iface) or "").split("/")[0]
+        ip = self.address()
         n = len(self.sp.open_ports())
         where = f"Scan {ip} ({self.iface})" if ip else f"No IPv4 address on {self.iface}"
         if n:

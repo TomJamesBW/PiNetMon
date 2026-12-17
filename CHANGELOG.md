@@ -1,5 +1,18 @@
 # Release history
 
+## 2.0.86 — 17 December 2026
+
+- **New: Settings → Console.** Get to `bash` on the unit itself and back again. The tile
+  closes PiNetMon and shows the normal Linux login on the panel; log in, work, then type
+  `exit` and PiNetMon starts again. If nobody logs in within 2 minutes it returns by itself.
+  The console appears on the panel even when HDMI is also present (tty1 is mapped to the
+  panel's framebuffer). Shown on the PocketTerm35, and on the standard build while a USB
+  keyboard is plugged in. Runs as the new on-demand `netmon-shell.service`; also available
+  over SSH with `sudo systemctl start netmon-shell`. Both the Python and native apps.
+- **Keyboard detection works under a 64-bit kernel with 32-bit Raspberry Pi OS.** The native
+  app read the kernel's key bitmaps with the app's word size, so a keyboard could be missed
+  on a 32-bit OS running the 64-bit kernel (the default on a Pi 4).
+
 ## 2.0.85 — 17 December 2026
 
 - **New: Tests → Port Spoof.** Toggle TCP ports open or shut on the unit, then scan it from
@@ -12,6 +25,9 @@
   refused. Ports another service already uses (SSH, Host SMB) are shown as *in use*. Ports stay
   open after leaving the screen and close when shut, when PiNetMon restarts or at shutdown.
   Both the Python and native apps.
+- **Screenshots and PDF guide refreshed.** Every Python screenshot (landscape, portrait and
+  PocketTerm35) and the native screenshot set were regenerated with the current version and
+  screens, including Port Spoof; the PDF guide is rebuilt as edition 2.0.85 (it was 2.0.3).
 
 ## 2.0.8 — 17 December 2026
 

@@ -332,8 +332,10 @@ public sealed class ScreensaverScreen : Screen
     }
 }
 
+/// <summary>Reboot, shut down, or (action "shell") leave PiNetMon for the text console.</summary>
 public sealed class PowerScreen : Screen
 {
+    public const string ShellUnit = "netmon-shell.service";
     public override bool Back => false;
     readonly string action;
     volatile string? error;
@@ -353,7 +355,12 @@ public sealed class PowerScreen : Screen
         App.Render();   // paint before asking systemd to stop the application
         new N.ThreadJob(_ =>
         {
-            var (rc, o) = N.Sh(new[] { "systemctl", "--no-block", action == "reboot" ? "reboot" : "poweroff" }, 8);
+            // The shell unit conflicts with netmon.service: systemd stops this app, shows the tty1 login
+            // on the panel, and starts PiNetMon again when the user types exit.
+            var (rc, o) = action == "shell"
+                ? N.Sh(new[] { "systemctl", "--no-block", "start", ShellUnit }, 8)
+                : N.Sh(new[] { "systemctl", "--no-block", action == "reboot" ? "reboot" : "poweroff" }, 8);
+            if (rc != 0 && action == "shell" && o.Contains("not found")) o = $"{ShellUnit} is not installed - run update or install.sh again.";
             if (rc != 0) error = o.Trim() != "" ? o.Trim() : $"systemctl exited {rc}";
         });
     }
@@ -368,14 +375,26 @@ public sealed class PowerScreen : Screen
 
     public override void Draw()
     {
-        Splash.Render(Ui.C, action == "reboot" ? "restart" : "stopping");
+        if (action == "shell") DrawShellNotice();
+        else Splash.Render(Ui.C, action == "reboot" ? "restart" : "stopping");
         if (error != null)
         {
             Ui.C.Rect(T.BG, new R(12, H - 126, W - 24, 110));
-            Ui.Text("Power request failed", W / 2, H - 113, 14, T.BAD, true, anchor: Anchor.Center);
+            Ui.Text(action == "shell" ? "Console request failed" : "Power request failed", W / 2, H - 113, 14, T.BAD, true, anchor: Anchor.Center);
             Ui.Text(error, 20, H - 96, 11, T.DIM, maxW: W - 40);
             bBack!.Draw();
         }
+    }
+
+    /// <summary>Shown while systemd swaps PiNetMon for the login prompt.</summary>
+    void DrawShellNotice()
+    {
+        Ui.C.Rect(T.BG, new R(0, 0, W, H));
+        int cy = H / 2 - 40;
+        Ui.Text("Opening the console", W / 2, cy, 20, T.FG, true, anchor: Anchor.Center);
+        Ui.Text("Log in at the prompt.", W / 2, cy + 34, 14, T.DIM, anchor: Anchor.Center);
+        Ui.Text("Type  exit  to come back to PiNetMon.", W / 2, cy + 56, 14, T.DIM, anchor: Anchor.Center, maxW: W - 24);
+        Ui.Text("No login within 2 minutes returns automatically.", W / 2, cy + 86, 11, T.FAINT, anchor: Anchor.Center, maxW: W - 24);
     }
 }
 

@@ -166,6 +166,7 @@ public static class Icons
         ["bolt"] = p => { p.M(13.5, 2.5).L(5, 13.5).L(11.5, 13.5).L(10.5, 21.5).L(19, 10.5).L(12.5, 10.5).Z().Fill(); },
         ["refresh"] = p => { p.Arc(12, 12, 8, -30, 270).Stroke(); p.M(16.5, 2.5).L(19.2, 6).L(15, 7.5).Stroke(); },
         ["eject"] = p => { p.M(12, 4.5).L(20, 14).L(4, 14).Z().Fill(); p.RRect(4, 17, 16, 3, 1).Fill(); },
+        ["terminal"] = p => { p.RRect(2.5, 4, 19, 16, 2).Stroke(); p.M(6.5, 9).L(9.5, 12).L(6.5, 15).Stroke(); p.Seg(11.5, 15.5, 16.5, 15.5).Stroke(); },
         ["keyboard"] = p => { p.RRect(2.5, 6, 19, 12, 2).Stroke(); p.Seg(6.5, 10, 7, 10).Seg(10, 10, 10.5, 10).Seg(13.5, 10, 14, 10).Seg(17, 10, 17.5, 10).Seg(8, 14, 16, 14).Stroke(); },
         ["calibrate"] = p => { p.Circle(12, 12, 6).Stroke(); p.Seg(12, 2, 12, 7).Seg(12, 17, 12, 22).Seg(2, 12, 7, 12).Seg(17, 12, 22, 12).Stroke(); },
         ["rotate"] = p => { p.RRect(6, 3, 12, 18, 2).Stroke(); p.Arc(12, 12, 10.5, 200, 250).Stroke(); },

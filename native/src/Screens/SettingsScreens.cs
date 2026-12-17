@@ -1,5 +1,6 @@
 using PiNetMon.Core;
 using PiNetMon.Gfx;
+using PiNetMon.Platform;
 using PiNetMon.Tools;
 using PiNetMon.UI;
 
@@ -24,6 +25,7 @@ public sealed class SettingsScreen : Screen
             ("bt", "Bluetooth adapter", CycleBt, "bluetooth"), ("saver", "Screensaver", CycleSaver, "blink"), ("iperf", "iperf3 server", EditIperf, "speed"),
             ("cal", "Calibrate touch", () => App.Push(new CalibrateScreen(App)), "calibrate"), ("rot", "Rotate screen", () => App.Push(new RotateScreen(App)), "rotate"),
             ("sys", "System info", SysInfo, "settings"), ("power", "Battery", SysInfo, "bolt"), ("restart", "Restart app", () => App.Quit(3), "refresh"),
+            ("shell", "Console", () => App.Push(new PowerScreen(App, "shell")), "terminal"),
             ("reboot", "Reboot", () => Confirm("reboot"), "power"), ("halt", "Shut down", () => Confirm("halt"), "power"),
         };
         // Capacitive, fixed-orientation hardware has nothing to calibrate or rotate; it reports its supply state instead.
@@ -31,6 +33,8 @@ public sealed class SettingsScreen : Screen
         if (!p.Calibrate) hidden.Add("cal");
         if (!p.Rotate) hidden.Add("rot");
         if (!p.SupplyMonitor) hidden.Add("power");
+        // The console needs something to type with: always on keyboard units (PocketTerm35), elsewhere only while one is plugged in.
+        if (!p.Keyboard && !Keys.Present()) hidden.Add("shell");
         specs = specs.Where(s => !hidden.Contains(s.Key)).ToList();
         int cols = Portrait ? 2 : 3, rows = (specs.Count + cols - 1) / cols, top = Hdr + m;
         double bw = (W - m * (cols + 1)) / (double)cols, bh = (H - top - m * rows) / (double)rows;
@@ -66,6 +70,7 @@ public sealed class SettingsScreen : Screen
         if (b.TryGetValue("power", out var pw)) pw.Sub = SupplySummary(Supply.Read());
         b["sys"].Sub = "temp, power, versions";
         b["restart"].Sub = "reload PiNetMon";
+        if (b.TryGetValue("shell", out var sh)) sh.Sub = "bash · exit returns";
         foreach (var k in new[] { "reboot", "halt" })
         {
             bool isArmed = armed.GetValueOrDefault(k) > App.Now();

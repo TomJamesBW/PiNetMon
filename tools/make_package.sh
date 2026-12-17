@@ -89,10 +89,10 @@ mkdir -p "$STAGE/$NAME/tools" "$DIST"
 # Flat layout (netmon/ beside install.sh): older netmon-update copies require it.
 cp -R "$ROOT/python/netmon" "$STAGE/$NAME/netmon"
 for item in devices install.sh update.sh uninstall.sh netmon.service netmon-console.service \
-            netmon-splash.service VERSION THIRD_PARTY_NOTICES.md README.md CHANGELOG.md; do
+            netmon-splash.service netmon-shell.service VERSION THIRD_PARTY_NOTICES.md README.md CHANGELOG.md; do
   cp -R "$ROOT/$item" "$STAGE/$NAME/"
 done
-cp "$ROOT/tools/netmon-shutdown" "$STAGE/$NAME/tools/"
+cp "$ROOT/tools/netmon-shutdown" "$ROOT/tools/netmon-profile.sh" "$STAGE/$NAME/tools/"
 find "$STAGE" \( -name '__pycache__' -o -name '.DS_Store' -o -name '._*' \) -prune -exec rm -rf {} +
 chmod 755 "$STAGE/$NAME/install.sh" "$STAGE/$NAME/update.sh" "$STAGE/$NAME/uninstall.sh" \
           "$STAGE/$NAME/tools/netmon-shutdown"

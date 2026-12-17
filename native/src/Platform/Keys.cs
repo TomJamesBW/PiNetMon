@@ -50,14 +50,25 @@ public sealed unsafe class Keys
 
     public string Describe() { lock (Devices) return Devices.Count > 0 ? string.Join(", ", Devices) : "none"; }
 
+    /// <summary>sysfs bitmaps use the kernel's long, which is 64-bit under a 32-bit Pi OS on a Pi 4.</summary>
+    static readonly int KernelWordBits = KernelArch() is "aarch64" or "arm64" or "x86_64" ? 64 : IntPtr.Size * 8;
+
+    static string KernelArch()
+    {
+        try { return File.ReadAllText("/proc/sys/kernel/arch").Trim(); } catch { return ""; }
+    }
+
     static bool Bit(string bitmap, int bit)
     {
         var words = bitmap.Split(' ', StringSplitOptions.RemoveEmptyEntries).Reverse().ToArray();
-        int wordBits = IntPtr.Size * 8;
+        int wordBits = KernelWordBits;
         int wi = bit / wordBits;
         if (wi >= words.Length) return false;
         try { return ((Convert.ToUInt64(words[wi], 16) >> (bit % wordBits)) & 1) == 1; } catch { return false; }
     }
+
+    /// <summary>True when any keyboard is plugged in (Settings › Console needs one).</summary>
+    public static bool Present() => Find().Count > 0;
 
     /// <summary>Every input device that can type letters and Enter and has arrows; the PocketTerm one first.</summary>
     public static List<string> Find()

@@ -1,0 +1,27 @@
+[Unit]
+Description=PiNetMon text console (Settings > Console): login on the panel, exit returns to PiNetMon
+# Started on demand by the app. Taking the panel stops PiNetMon and its console guard, and the
+# usual tty1 login steps aside. When the login session ends, PiNetMon starts again.
+Conflicts=netmon.service netmon-console.service getty@tty1.service
+After=netmon.service netmon-console.service getty@tty1.service systemd-user-sessions.service
+ConditionPathExists=/usr/local/bin/netmon
+
+[Service]
+Type=simple
+# Rebind the text console (--console-restore also works with older native builds), then show
+# tty1 on the panel's framebuffer rather than HDMI and switch to it.
+ExecStartPre=-/usr/local/bin/netmon --console-restore
+ExecStartPre=-/usr/local/bin/netmon --console-open
+# The normal tty1 login. -t 120: no user name within two minutes goes back to PiNetMon.
+ExecStart=-/sbin/agetty -o '-p -- \\u' --noclear -t 120 - linux
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+UtmpIdentifier=tty1
+IgnoreSIGPIPE=no
+SendSIGHUP=yes
+Restart=no
+# Back to the app after exit/logout/timeout, but never start anything while the Pi shuts down.
+ExecStopPost=/bin/sh -c 'systemctl is-system-running 2>/dev/null | grep -qx stopping || { systemctl --no-block start netmon.service; systemctl --no-block start getty@tty1.service 2>/dev/null; }; true'

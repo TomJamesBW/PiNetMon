@@ -52,6 +52,35 @@ def key_event(code_name, shift=False, caps=False):
     return None
 
 
+def _has_bit(bitmap, bit):
+    """Test one bit of a sysfs capability bitmap (hex words, most significant first)."""
+    import os
+    words = bitmap.split()[::-1]
+    # Words are the kernel's unsigned long: 64-bit kernels are common under 32-bit Pi OS.
+    width = 64 if os.uname().machine in ("aarch64", "arm64", "x86_64") else 32
+    index = bit // width
+    if index >= len(words):
+        return False
+    try:
+        return bool((int(words[index], 16) >> (bit % width)) & 1)
+    except ValueError:
+        return False
+
+
+def keyboard_present(sysroot="/sys/class/input"):
+    """True when an input device can type letters, Enter and arrows (no evdev, no grab)."""
+    import glob
+    for d in glob.glob(f"{sysroot}/event*"):
+        try:
+            with open(f"{d}/device/capabilities/key") as f:
+                bitmap = f.read().strip()
+        except OSError:
+            continue
+        if _has_bit(bitmap, 30) and _has_bit(bitmap, 28) and _has_bit(bitmap, 103):   # A, Enter, Up
+            return True
+    return False
+
+
 def find_keyboards():
     """Every input device that can type letters and Enter; the PocketTerm35 one first."""
     if evdev is None:

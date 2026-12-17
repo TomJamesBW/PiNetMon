@@ -1302,6 +1302,9 @@ Each tile shows its current value underneath:
   **Battery** instead.
 - **System info**.
 - **Restart app**.
+- **Console** drops to a Linux login on the panel so you can use `bash` locally; type `exit`
+  to come back to PiNetMon (see [Console (bash) on the panel](#console-bash-on-the-panel)).
+  Shown on the PocketTerm35, and on the standard build while a USB keyboard is plugged in.
 - **Reboot** and **Shut down** are red and need a second tap within 3 s to confirm. Always
   shut down here before pulling the power, to protect the SD card.
 
@@ -1677,8 +1680,32 @@ sudo netmon --console-restore
 ```
 
 Start PiNetMon again with `sudo systemctl start netmon` (its dependencies restore graphics
-ownership). Uninstall stops the owners and restores only the console bindings they changed.
+ownership). For a quick local shell you don't need SSH: see the next section. Uninstall stops the owners and restores only the console bindings they changed.
 After copying this update, rerun `sudo ./install.sh`; a reboot verifies the complete boot path.
+
+### Console (bash) on the panel
+
+**Settings → Console** swaps PiNetMon for the normal tty1 login on the panel, so you can
+work in `bash` with the PocketTerm35's keyboard or a USB keyboard, then come back:
+
+1. Tap **Console**. PiNetMon closes and a login prompt appears on the panel.
+2. Log in with the Pi's user name and password.
+3. Type `exit` (or `logout`, or Ctrl-D). PiNetMon starts again on its own.
+
+If nobody logs in within 2 minutes, PiNetMon comes back by itself, so a stray tap can't
+leave the unit stuck at a prompt. While you're in the console, `sudo netmon --info` and
+other commands that need the screen free will work, and `sudo systemctl start netmon` also
+ends the session and returns to the app.
+
+This is `netmon-shell.service`, started on demand (it isn't enabled at boot). It conflicts
+with `netmon` and `netmon-console`, so starting it stops both, gives the panel back to the
+text console (`netmon --console-open` maps tty1 onto the panel's framebuffer rather than
+HDMI) and runs `agetty` on tty1. When the session ends it starts `netmon` again, except
+while the Pi is shutting down. You can also start it over SSH:
+`sudo systemctl start netmon-shell`.
+
+The console uses the panel's native orientation, so on a 3.5" SPI panel held in portrait
+the text may appear rotated.
 
 ### Unexpected power loss
 
