@@ -99,6 +99,11 @@ def tool_icon(s, name, box, colour, width=2):
         line((7, 0), (11, 0))
         line((-9, -3), (-12, 0), (-9, 3))
         line((9, -3), (12, 0), (9, 3))
+    elif name == 'Port Spoof':         # two port switches: one open, one shut
+        rect(-11, -10, 22, 9, r=4)
+        dot(6.5, -5.5, 2.8)
+        rect(-11, 1, 22, 9, r=4)
+        circle(-6.5, 5.5, 2.6)
     elif name == '365 / Teams':        # four tiles with one lifted: an app launcher
         rect(-10, -10, 9, 9, r=1)
         rect(1, -10, 9, 9, r=1)

@@ -1,5 +1,18 @@
 # Release history
 
+## 2.0.85 — 17 December 2026
+
+- **New: Tests → Port Spoof.** Toggle TCP ports open or shut on the unit, then scan it from
+  another PiNetMon (Port Scan), `nmap` or `Test-NetConnection` to see what a VLAN ACL, switch
+  or firewall lets through. Twenty-one common ports are listed (SSH, HTTP, HTTPS, SMB, RDP,
+  SQL, VNC, printing and more), and **+ Add ports** opens others as lists or ranges
+  (`8000,9000-9005`), kept in the new `portspoof_custom` setting. Open ports listen on every
+  address (IPv4 and IPv6), answer with a one-line banner naming the unit, and count each
+  connection with its source address, so a hit proves the traffic arrived. Shut ports are
+  refused. Ports another service already uses (SSH, Host SMB) are shown as *in use*. Ports stay
+  open after leaving the screen and close when shut, when PiNetMon restarts or at shutdown.
+  Both the Python and native apps.
+
 ## 2.0.8 — 17 December 2026
 
 - **Shutdown no longer takes minutes on Raspberry Pi OS with desktop.** On a unit flashed with

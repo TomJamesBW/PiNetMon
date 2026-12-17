@@ -41,7 +41,7 @@ SCREEN_CATEGORY = {
     "CableScreen": "link", "DhcpScreen": "link", "DuplicateScreen": "link",
     "ConnectivityScreen": "link", "BlinkScreen": "link",
     "PingScreen": "tests", "TraceScreen": "tests", "DnsScreen": "tests",
-    "SpeedScreen": "tests", "MtuScreen": "tests",
+    "SpeedScreen": "tests", "MtuScreen": "tests", "PortSpoofScreen": "tests",
     "NetScanScreen": "discover", "PortScanScreen": "discover", "CaptureScreen": "discover",
     "WolScreen": "device", "WifiScreen": "discover", "BluetoothScreen": "discover", "BtRadarScreen": "discover", "BtFindScreen": "discover",
     "HeatmapSetupScreen": "discover", "SurveyScreen": "discover", "SurveyPointScreen": "discover",

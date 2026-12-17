@@ -114,6 +114,11 @@ public static class Icons
             p.Circle(10.5, 10.5, 7).Stroke(); p.Seg(15.6, 15.6, 21, 21).Stroke();
             p.Dot(7.7, 10.5, 1.15); p.Dot(10.5, 10.5, 1.15); p.Dot(13.3, 10.5, 1.15);
         },
+        ["portspoof"] = p =>
+        {
+            p.RRect(2.5, 3, 19, 8, 4).Stroke(); p.Dot(17.5, 7, 2.4);
+            p.RRect(2.5, 13, 19, 8, 4).Stroke(); p.Circle(6.5, 17, 2.2).Stroke();
+        },
         ["capture"] = p => { p.Circle(12, 12, 9).Stroke(); p.Dot(12, 12, 4.2); },
         ["wifi"] = p =>
         {

@@ -45,6 +45,7 @@ DEFAULTS = {
     "wifi_country": "GB",
     "portscan_target": "gateway",
     "portscan_custom": "",
+    "portspoof_custom": "",       # ports added on Tests → Port Spoof, e.g. "8000,9000-9005"
     "netscan_target": "auto",       # auto = the interface's own subnet, or a CIDR
     "ip_static": {},              # last static settings used, per interface
     "dhcp_server": "",

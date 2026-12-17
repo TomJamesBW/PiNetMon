@@ -7,7 +7,7 @@ switch-port identification, connectivity checks, scans, packet capture, wireless
 and experimental copper-cable diagnostics. It starts at boot, runs without a desktop,
 and draws directly to the LCD framebuffer.
 
-**Version 2.0.8** · **Raspberry Pi 3 minimum** · **Raspberry Pi 4 recommended** ·
+**Version 2.0.85** · **Raspberry Pi 3 minimum** · **Raspberry Pi 4 recommended** ·
 **[Waveshare PocketTerm35 build](#waveshare-pocketterm35)**
 
 [Installation](#installation) · [User guide](#navigation-and-controls) ·
@@ -33,6 +33,7 @@ show the interface and available modes, rather than evidence of hardware accurac
 - [Navigation and controls](#navigation-and-controls)
 - [Menu tabs](#menu-tabs)
 - [AutoTest and portable reports](#autotest-and-portable-reports)
+- [Port Spoof](#port-spoof)
 - [Cable Test](#cable-test)
 - [Cloud tools: 365 / Teams, NAT / STUN, NTP](#cloud-tools)
 - [Graphical and RAW views](#graphical-and-raw-views)
@@ -81,6 +82,7 @@ service, Python package, `/opt/netmon` installation and `/etc/netmon` configurat
 | Tests | [DNS Lookup](#dns-lookup) | Query record types, compare resolvers and inspect DNS-over-HTTPS evidence. |
 | Tests | [Speed Test](#speed-test) | Internet throughput and LAN iperf3 client/server modes. |
 | Tests | [MTU / Path MTU](#mtu-and-path-mtu) | IPv4 no-fragment probes up to the local interface MTU. |
+| Tests | [Port Spoof](#port-spoof) | Open and shut TCP ports on this unit to test VLAN, switch and firewall rules from the other side. |
 | Cloud · violet | [365 / Teams](#365--teams) | Microsoft 365 reachability, TLS inspection detection and Teams media UDP 3478-3481. |
 | Cloud | [NAT / STUN](#nat--stun) | NAT behaviour (friendly or symmetric), UDP egress and TCP/UDP public IP comparison. |
 | Cloud | [NTP Check](#ntp-check) | Gateway, configured and public time servers compared; this Pi's clock offset. |
@@ -480,7 +482,7 @@ Every screen shares the same layout:
 
 ## Menu tabs
 
-Twenty-five tools are grouped into five fixed pages. Tap **Link** (orange),
+Twenty-six tools are grouped into five fixed pages. Tap **Link** (orange),
 **Tests** (green), **Cloud** (violet), **Discover** (blue) or **Device** (brown) in the side
 rail (top row in portrait, where Discover may be shortened to *Scan*). Link, Tests, Discover
 and Device follow the T568B pair colours; Cloud is violet because Ethernet only has four
@@ -837,6 +839,49 @@ time, what it "looks like", and which quick-check ports are open. The buttons ju
     and SANs. Expired certificates are shown in red.
 - At the end, counts of **closed** ports (the host actively refused) versus **filtered**
   (no reply at all). Mostly filtered = a firewall silently dropping traffic.
+
+---
+
+## Port Spoof
+
+![Port Spoof](docs/screenshots/59-port-spoof.png)
+
+Makes this unit look like a server, so you can check what a VLAN ACL, switch or firewall lets
+through. Open ports here, then scan this unit from the other side of the rule: another
+PiNetMon's [Port Scan](#port-scan), `nmap`, or `Test-NetConnection <ip> -Port 443` on Windows.
+
+- **Tap a port** to toggle it. **Open** means PiNetMon listens on that TCP port on every
+  address, IPv4 and IPv6. **Shut** means nothing listens, so this unit refuses the connection.
+- **Common ports** are listed: FTP, SSH, Telnet, SMTP, DNS, HTTP, POP3, MS RPC, NetBIOS, IMAP,
+  LDAP, HTTPS, SMB, MS SQL, MySQL, RDP, SIP, VNC, 8080, 8443 and 9100.
+- **+ Add ports** opens any other ports, as a list or ranges (`8000,9000-9005`). They appear
+  at the top marked *added* and are kept for next time. **Clear added** shuts and removes them.
+  Up to 64 added ports; up to 256 open at once.
+- **Shut all** closes every port opened here.
+- The top line shows how many ports are open and the address to scan. Each open port counts
+  the connections it received, with the last source address. A hit proves the traffic got
+  through the path and reached this unit.
+- **IN USE** means another service on this unit already listens on that port (SSH, or
+  445 while Host SMB is on). It is open whatever you choose here and cannot be shut from this
+  screen.
+
+**Reading the scan from the other side:**
+
+| This unit | Scanner reports | Meaning |
+|---|---|---|
+| Open | open | The rule allows the port. |
+| Open | filtered (no reply) | Something in the path drops it. |
+| Open | closed (refused) | A firewall in the path rejects it with a reset, or you scanned the wrong address. |
+| Shut | closed (refused) | The path is open; nothing is listening. |
+| Shut | filtered (no reply) | Something in the path drops it before it reaches this unit. |
+
+Each connection receives the one-line banner `<device name> port spoof tcp/<port>`, which
+PiNetMon's Port Scan shows under the port, so you can tell the answer came from this unit and
+not from another device using the address. The connection then closes.
+
+Ports stay open when you leave the screen, so you can carry on testing. They close when you
+shut them, when PiNetMon restarts, or when the unit restarts or shuts down. Port Spoof is TCP
+only. Anyone who can reach this unit can connect to an open port; nothing else is served.
 
 ---
 
@@ -1685,6 +1730,7 @@ and local captures, would be lost at reboot unless stored separately. See Raspbe
 | `port_listen_seconds` | 65 | Port Info capture window |
 | `netscan_target` | `auto` | Network Scan target: `auto` (own subnet), a CIDR or a range |
 | `portscan_target`, `portscan_custom` | gateway, – | Last Port Scan host and custom port list |
+| `portspoof_custom` | – | Ports added on Port Spoof (e.g. `8000,9000-9005`); which ports are open is not saved |
 | `ip_static` | `{}` | Last static IP settings used, per Ethernet port |
 | `dhcp_server` | – | DHCP Test server (blank = broadcast) |
 | `capture_filter`, `capture_max_mb` | –, 1024 | Last capture filter; per-file size cap in MB (FAT32 is capped at 4 GB) |

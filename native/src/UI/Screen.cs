@@ -31,7 +31,7 @@ public abstract class Screen
     {
         ["AutoTestScreen"] = "link", ["AutoTestResultsScreen"] = "link", ["ProfileImportScreen"] = "link", ["PortInfoScreen"] = "link",
         ["CableScreen"] = "link", ["DhcpScreen"] = "link", ["DuplicateScreen"] = "link", ["ConnectivityScreen"] = "link", ["BlinkScreen"] = "link",
-        ["PingScreen"] = "tests", ["TraceScreen"] = "tests", ["DnsScreen"] = "tests", ["SpeedScreen"] = "tests", ["MtuScreen"] = "tests",
+        ["PingScreen"] = "tests", ["TraceScreen"] = "tests", ["DnsScreen"] = "tests", ["SpeedScreen"] = "tests", ["MtuScreen"] = "tests", ["PortSpoofScreen"] = "tests",
         ["NetScanScreen"] = "discover", ["PortScanScreen"] = "discover", ["CaptureScreen"] = "discover", ["CaptureResultsScreen"] = "discover",
         ["CaptureFilesScreen"] = "discover", ["HostDetailScreen"] = "discover",
         ["WolScreen"] = "device", ["WifiScreen"] = "discover", ["WifiDetailScreen"] = "discover", ["ChannelScreen"] = "discover",
@@ -47,7 +47,7 @@ public abstract class Screen
         ["AutoTestScreen"] = "autotest", ["AutoTestResultsScreen"] = "autotest", ["ProfileImportScreen"] = "autotest",
         ["PortInfoScreen"] = "portinfo", ["CableScreen"] = "cable", ["DhcpScreen"] = "dhcp", ["DuplicateScreen"] = "dupip",
         ["ConnectivityScreen"] = "connectivity", ["BlinkScreen"] = "blink", ["PingScreen"] = "ping", ["TraceScreen"] = "trace",
-        ["DnsScreen"] = "dns", ["SpeedScreen"] = "speed", ["MtuScreen"] = "mtu", ["NetScanScreen"] = "netscan", ["HostDetailScreen"] = "netscan",
+        ["DnsScreen"] = "dns", ["SpeedScreen"] = "speed", ["MtuScreen"] = "mtu", ["PortSpoofScreen"] = "portspoof", ["NetScanScreen"] = "netscan", ["HostDetailScreen"] = "netscan",
         ["PortScanScreen"] = "portscan", ["CaptureScreen"] = "capture", ["CaptureResultsScreen"] = "capture", ["CaptureFilesScreen"] = "file",
         ["WolScreen"] = "wol", ["WifiScreen"] = "wifi", ["WifiDetailScreen"] = "wifi", ["ChannelScreen"] = "wifi",
         ["BluetoothScreen"] = "bluetooth", ["BtRadarScreen"] = "radar", ["BtFindScreen"] = "radar", ["BtDetailScreen"] = "bluetooth",

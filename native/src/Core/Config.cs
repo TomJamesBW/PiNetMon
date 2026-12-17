@@ -24,7 +24,7 @@ public sealed class Config
       "dns_name": "google.com", "dns_extra_servers": ["1.1.1.1", "8.8.8.8", "9.9.9.9"],
       "iperf_server": "", "iperf_port": 5201, "iperf_duration": 10,
       "speed_engine": "auto", "speed_duration": 10, "port_listen_seconds": 65, "wifi_country": "GB",
-      "portscan_target": "gateway", "portscan_custom": "", "netscan_target": "auto", "ip_static": {},
+      "portscan_target": "gateway", "portscan_custom": "", "portspoof_custom": "", "netscan_target": "auto", "ip_static": {},
       "dhcp_server": "", "capture_filter": "", "capture_max_mb": 1024, "capture_drive": "",
       "wol_targets": [], "screensaver_minutes": 5, "bt_adapter": "auto",
       "survey_name": "", "survey_grid": "", "survey_order": "snake", "survey_samples": 3,

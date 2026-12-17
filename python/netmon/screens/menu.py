@@ -102,6 +102,7 @@ class MenuScreen(Screen):
         from .speed import SpeedScreen
         from .netscan import NetScanScreen
         from .portscan import PortScanScreen
+        from .portspoof import PortSpoofScreen
         from .capture import CaptureScreen
         from .wol import WolScreen
         from .wifi import WifiScreen
@@ -126,7 +127,8 @@ class MenuScreen(Screen):
                 ('Traceroute','Follow every hop','→',TraceScreen),
                 ('DNS Lookup','Resolve & compare','@',DnsScreen),
                 ('Speed Test','Internet & LAN','↗',SpeedScreen),
-                ('MTU / Path MTU','Find packet size limits','M',MtuScreen)]),
+                ('MTU / Path MTU','Find packet size limits','M',MtuScreen),
+                ('Port Spoof','Open & shut ports here','⇅',PortSpoofScreen)]),
             ('Cloud', 'Internet services, time & NAT', cloud, [
                 ('365 / Teams','Microsoft 365 readiness','↗',M365Screen),
                 ('NAT / STUN','NAT type & UDP path','⇄',NatScreen),

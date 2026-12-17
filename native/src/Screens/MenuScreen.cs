@@ -55,6 +55,7 @@ public sealed class MenuScreen : Screen
             new("DNS Lookup", "Resolve & compare", "dns", a => new DnsScreen(a)),
             new("Speed Test", "Internet & LAN", "speed", a => new SpeedScreen(a)),
             new("MTU / Path MTU", "Find packet size limits", "mtu", a => new MtuScreen(a)),
+            new("Port Spoof", "Open & shut ports here", "portspoof", a => new PortSpoofScreen(a)),
         }),
         new Category("Cloud", "Internet services, time & NAT", T.CATEGORIES["cloud"], new ToolSpec[]
         {

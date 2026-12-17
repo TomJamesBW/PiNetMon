@@ -148,9 +148,9 @@ def pg_built_for_the_network_edge():
     ('Test infrastructure','An iperf3 server on a PC or NAS for LAN throughput tests. A switch mirror/SPAN port is needed to capture traffic between other devices.',58)]:y=row(a,b,y,h)
     note('Naming convention','PiNetMon is the product name. Existing screenshots, command names, service names and filesystem paths retain the documented netmon identifiers.',100);end()
 
-def pg_one_toolkit_twenty_five_tools():
-    page('02 / Features','One toolkit. Twenty-five tools.','Choose the tool that answers the next diagnostic question.')
-    entries=[('Port Info / Cable','Switch, VLANs, PoE, Blink; experimental Pi 4 onboard cable diagnostics.','Link'),('Ping / Traceroute','Reachability, latency, loss and the routed path to a destination.','Tests'),('DNS Lookup','Record queries, resolver comparison, DoH and diagnosis of inconsistent answers.','Tests'),('Speed Test','Internet download/upload plus LAN iperf3 client and server modes.','Tests'),('Network / Port Scan','Host discovery, names and vendors; open TCP ports, banners and TLS certificates.','Discover'),('DHCP Test','Inspect DHCP offers, compare responding servers and optionally test full DORA.','Link'),('Packet Capture','Record to USB, inspect traffic summaries and reopen earlier captures.','Discover'),('365 / Teams · NAT · NTP','Microsoft 365 and Teams readiness, TLS inspection, NAT type over STUN and time-source checks.','Cloud'),('Wi-Fi / Bluetooth','Wireless surveys, channels, connection stats and coverage heat maps; device and beacon discovery.','Discover'),('IPv4 diagnostics','MTU limits, duplicate-IP observations and staged connectivity checks.','Link+Tests'),('Wake-on-LAN / Settings / USB','Wake a target by MAC; adapters and IP addressing; prepare USB drives and share them over SMB; manage the system.','Device')]
+def pg_one_toolkit_twenty_six_tools():
+    page('02 / Features','One toolkit. Twenty-six tools.','Choose the tool that answers the next diagnostic question.')
+    entries=[('Port Info / Cable','Switch, VLANs, PoE, Blink; experimental Pi 4 onboard cable diagnostics.','Link'),('Ping / Traceroute','Reachability, latency, loss and the routed path to a destination.','Tests'),('DNS Lookup','Record queries, resolver comparison, DoH and diagnosis of inconsistent answers.','Tests'),('Speed Test','Internet download/upload plus LAN iperf3 client and server modes.','Tests'),('Network / Port Scan','Host discovery, names and vendors; open TCP ports, banners and TLS certificates.','Discover'),('DHCP Test','Inspect DHCP offers, compare responding servers and optionally test full DORA.','Link'),('Packet Capture','Record to USB, inspect traffic summaries and reopen earlier captures.','Discover'),('365 / Teams · NAT · NTP','Microsoft 365 and Teams readiness, TLS inspection, NAT type over STUN and time-source checks.','Cloud'),('Wi-Fi / Bluetooth','Wireless surveys, channels, connection stats and coverage heat maps; device and beacon discovery.','Discover'),('IPv4 diagnostics','MTU limits, duplicate-IP observations and staged connectivity checks.','Link+Tests'),('Port Spoof','Open and shut TCP ports on the unit to test VLAN, switch and firewall rules from the other side.','Tests'),('Wake-on-LAN / Settings / USB','Wake a target by MAC; adapters and IP addressing; prepare USB drives and share them over SMB; manage the system.','Device')]
     entries.insert(0,('AutoTest / Reports','Saved or browser-built profiles, adapter-bound checks, Wi-Fi authentication and portable JSON/HTML reports.','Link'))
     y=650
     for a,b,pg in entries:
@@ -237,7 +237,7 @@ def pg_install_on_a_pocketterm35():
 def pg_navigate_link_and_tests():
     gallery('Navigate Link and Tests','Tap a tab for an immediate jump. Back returns to the same tab.',[
         ('01-menu.png','Link - orange','AutoTest, Port Info, Cable Test, DHCP Test, Duplicate IP and Connectivity.'),
-        ('01b-menu-tests.png','Tests - green','Ping, Traceroute, DNS Lookup, Speed Test and MTU / Path MTU.')])
+        ('01b-menu-tests.png','Tests - green','Ping, Traceroute, DNS Lookup, Speed Test, MTU / Path MTU and Port Spoof.')])
 
 def pg_navigate_cloud_and_discover():
     gallery('Navigate Cloud and Discover','Every menu tab fits on one screen; no dragging or animation is needed.',[
@@ -498,6 +498,14 @@ def pg_check_packet_size_limits():
     ('Treat silence carefully.','A timeout is inconclusive, because filtering or packet loss can hide replies. RAW retains the commands and responses; Stop or Back ends the test.')])
     note('Scope','This is an IPv4 path measurement to one destination. It does not measure physical wiring, and does not establish IPv6 MTU.',100);end()
 
+def pg_test_firewall_rules_with_port_spoof():
+    page('04 / How to use','Test firewall rules with Port Spoof','Open ports on this unit, then scan it from the other side of the rule.')
+    module('Port Spoof','59-port-spoof.png',[
+    ('Open the ports to test.','Tap a common port, or + Add ports for others (8000,9000-9005). Open ports listen on IPv4 and IPv6 and stay open after leaving the screen.'),
+    ('Scan from the other side.','Use another PiNetMon\'s Port Scan, nmap or Test-NetConnection against the address on the top line. Each connection is counted with its source address and gets a banner naming this unit.'),
+    ('Read the result.','Open here but filtered there means the path drops it; shut here and closed there means the path is open. IN USE ports belong to another service on the unit.')])
+    note('Scope','TCP only. Ports close when shut, when PiNetMon restarts or at shutdown. Anyone who can reach the unit can connect to an open port.',100);end()
+
 def pg_check_microsoft_365_and_teams():
     page('04 / How to use','Check Microsoft 365 and Teams','Cloud &gt; 365 / Teams tests the paths Microsoft 365 depends on.')
     module('365 / Teams','51-365-teams.png',[
@@ -706,11 +714,11 @@ def pg_troubleshooting_and_provenance():
 
 
 OUTLINE = [
-    ('01 / Overview', [pg_built_for_the_network_edge, pg_one_toolkit_twenty_five_tools]),
+    ('01 / Overview', [pg_built_for_the_network_edge, pg_one_toolkit_twenty_six_tools]),
     ('02 / Installation', [pg_prepare_the_pi_and_display, pg_install_calibrate_and_verify, pg_install_from_github, pg_choose_python_or_native, pg_choose_ethernet_driver_support, pg_update_pinetmon, pg_install_on_a_pocketterm35]),
     ('03 / Using PiNetMon', [pg_navigate_link_and_tests, pg_navigate_cloud_and_discover, pg_connect_and_configure, pg_use_the_common_controls, pg_read_every_result, pg_open_complete_result_details, pg_choose_the_view_for_the_question, pg_choose_the_viewing_layout, pg_touch_orientation_and_idle_mode, pg_startup_reboot_and_shutdown, pg_pocketterm35_keyboard_and_d_pad, pg_pocketterm35_battery_and_power]),
     ('04 / Link tools', [pg_run_a_repeatable_outlet_test, pg_interpret_autotest_evidence, pg_test_a_chosen_wi_fi_network, pg_take_the_reports_with_you, pg_build_autotest_profiles_on_a_laptop, pg_import_a_profile_from_usb, pg_identify_the_switch_connection, pg_identify_the_connected_port, pg_test_the_pi_4_copper_pairs, pg_inspect_cable_test_evidence, pg_inspect_dhcp_offers, pg_look_for_address_conflicts, pg_check_connectivity_step_by_step]),
-    ('05 / Tests tools', [pg_test_reachability_and_routing, pg_enlarge_the_ping_history, pg_query_and_compare_dns, pg_measure_throughput, pg_check_packet_size_limits]),
+    ('05 / Tests tools', [pg_test_reachability_and_routing, pg_enlarge_the_ping_history, pg_query_and_compare_dns, pg_measure_throughput, pg_check_packet_size_limits, pg_test_firewall_rules_with_port_spoof]),
     ('06 / Cloud tools', [pg_check_microsoft_365_and_teams, pg_find_out_what_nat_the_site_is_behind, pg_check_time_sources]),
     ('07 / Discover tools', [pg_discover_devices_on_a_subnet, pg_find_listening_services, pg_capture_packets_to_usb, pg_keep_and_reopen_captures, pg_survey_and_connect_to_wi_fi, pg_compare_wi_fi_channels, pg_map_wi_fi_coverage, pg_read_the_heat_map, pg_discover_bluetooth_devices]),
     ('08 / Device tools', [pg_wake_a_sleeping_device, pg_choose_the_interface_and_ip, pg_manage_the_system, pg_make_a_pinetmon_usb_drive, pg_share_files_over_smb]),

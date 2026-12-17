@@ -43,9 +43,10 @@ class ReleaseTests(unittest.TestCase):
             app=self.app(size)
             menu=MenuScreen(app);app.push(menu)
             names=[row[0] for page in menu.pages for row in page[3]]
-            self.assertEqual(len(names),25)
+            self.assertEqual(len(names),26)
             self.assertIn('Make USB ready',names)
             self.assertIn('Host SMB',names)
+            self.assertIn('Port Spoof',names)
             self.assertIn('AutoTest',names)
             self.assertIn('Cable Test',names)
             self.assertEqual([t.label for t in menu.tabs],['Link','Tests','Cloud','Discover','Device'])

@@ -928,6 +928,23 @@ def main():
                                        for t, v, d, c in rows], lines=[(line, T.FG) for line in raw.splitlines()])
         app.push(screen); snap(app, name, title); app.pop()
 
+    # Port Spoof: three ports open, one already held by SSH, hits from a scanner on another VLAN
+    from netmon.screens.portspoof import PortSpoofScreen
+    from netmon.tools import portspoof as PSF
+    from unittest.mock import patch
+    now = time.time()
+    fake = PSF.Spoofer()
+    for port, hits, peer, ago in ((443, 3, "10.20.0.41", 6), (3389, 0, None, 0), (8000, 1, "10.20.0.41", 7)):
+        fake.ports[port] = {"sock": None, "since": now - 120, "hits": hits, "last": peer, "last_at": now - ago}
+    fake.hits, fake.last = 4, ("10.20.0.41", 443, now - 6)
+    cfg.set("portspoof_custom", "8000", save=False)
+    with patch.object(PSF, "SPOOFER", fake), patch.object(PSF, "system_listeners", return_value={22}), \
+            patch.object(N, "ipv4_cidr", return_value="192.168.10.37/24"):
+        screen = PortSpoofScreen(app)
+        app.push(screen)
+        snap(app, "59-port-spoof", "Tests: Port Spoof"); app.pop()
+    cfg.set("portspoof_custom", "", save=False)
+
     if POCKET:
         pocket_extras()
         print(f"{len(SHOTS)} screenshots")

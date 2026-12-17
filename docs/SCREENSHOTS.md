@@ -240,6 +240,15 @@ time, what it "looks like", and which quick-check ports are open. The buttons ju
 - At the end, counts of **closed** ports (the host actively refused) versus **filtered**
   (no reply at all). Mostly filtered = a firewall silently dropping traffic.
 
+### Port Spoof (Tests tab)
+
+![Port Spoof](screenshots/59-port-spoof.png)
+
+The other half of a firewall test: tap ports to open or shut them on this unit, then scan it
+from the other side of the rule with Port Scan. Each open port counts its connections and
+the last source address, and answers with a banner naming this unit. **IN USE** ports belong
+to another service on the unit. Ports stay open until shut, a restart or shutdown.
+
 ---
 
 ## 9. DHCP Test
