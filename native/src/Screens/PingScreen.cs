@@ -167,11 +167,14 @@ public sealed class PingScreen : ToolScreen
         var plot = new R(g.X + 10, g.Y + 32, g.W - 44, g.H - 42);
         c.Rect(T.LOG_BG, plot.Inflate(4, 4), 0, 6);
         var (hist, rtts, _, _) = Ping?.Snapshot() ?? (new List<double?>(), new List<double>(), 0, 0);
-        // At least 4 px per bar so each sample stays distinguishable; older samples scroll off.
-        int maxBars = Math.Max(1, plot.W / 4);
-        var view = hist.Skip(Math.Max(0, hist.Count - Math.Min(200, maxBars))).ToList();
-        var replies = view.Where(v => v.HasValue).Select(v => v!.Value).OrderBy(v => v).ToList();
-        double top = Math.Max(1.0, (replies.Count > 0 ? replies[^1] : 1.0) * 1.15);
+        // Fixed-width columns: the chart holds the last ten replies and older ones scroll off
+        // the left, so bars never change width as the run grows.
+        const int Visible = 10;
+        var view = hist.Skip(Math.Max(0, hist.Count - Visible)).ToList();
+        // Scale and spike threshold come from the last minute of replies, not just the ten on
+        // screen, and the scale rounds up to 1/2/5 steps, so bars don't jump as samples scroll.
+        var replies = rtts.Skip(Math.Max(0, rtts.Count - 60)).OrderBy(v => v).ToList();
+        double top = NiceCeiling((replies.Count > 0 ? replies[^1] : 1.0) * 1.15);
         double? median = replies.Count > 0 ? replies[replies.Count / 2] : null;
         foreach (var frac in new[] { 0.0, 0.5, 1.0 })
         {
@@ -184,29 +187,36 @@ public sealed class PingScreen : ToolScreen
             Ui.Text(Ping == null ? "Waiting for ping results" : "Sending…", plot.CenterX, plot.CenterY, 12, T.FAINT, anchor: Anchor.Center, maxW: plot.W);
             return;
         }
-        // Whole-pixel pitch avoids gaps alternating 1/2 px (crawling lines as it scrolls).
-        int step = Math.Max(4, plot.W / Math.Max(view.Count, 12));
-        int gap = step >= 6 ? 2 : 1;
+        // Whole-pixel pitch, newest bar at the right edge.
+        int step = plot.W / Visible;
+        int gap = Math.Max(2, step / 6);
         bool pending = Ping?.Running == true;
         for (int i = 0; i < view.Count; i++)
         {
             int x0 = plot.Right - (view.Count - i) * step + gap;
-            int width = Math.Max(2, step - gap);
+            int width = step - gap;
             if (view[i] is not double v)
             {
                 if (pending && i == view.Count - 1) continue;   // still waiting for this reply
-                c.Rect(T.BAD.WithAlpha(0.85), new R(x0, plot.Y, width, plot.H), 0, width >= 5 ? 1.5 : 0);
+                c.Rect(T.BAD.WithAlpha(0.85), new R(x0, plot.Y, width, plot.H), 0, 3);
                 continue;
             }
             int height = Math.Max(2, (int)(v / top * plot.H));
             bool spike = median is double md && v > Math.Max(2 * md, md + 0.5);
-            c.Rect(spike ? T.WARN : T.CAT, new R(x0, plot.Bottom - height, width, height), 0, width >= 5 ? 1.5 : 0);
+            c.Rect(spike ? T.WARN : T.CAT, new R(x0, plot.Bottom - height, width, height), 0, 3);
         }
         if (st.Avg is double avg)
         {
             int ay = plot.Bottom - (int)(Math.Min(avg / top, 1) * plot.H);
             for (int x = plot.X; x < plot.Right; x += 7) c.Line(T.FG.WithAlpha(0.35), x, ay, Math.Min(x + 3, plot.Right), ay, 1);
         }
+    }
+
+    static double NiceCeiling(double v)
+    {
+        double mag = Math.Pow(10, Math.Floor(Math.Log10(Math.Max(v, 1.0))));
+        foreach (var m in new[] { 1.0, 2.0, 5.0, 10.0 }) if (m * mag >= v) return m * mag;
+        return 10 * mag;
     }
 
     void DrawStats(Stats st)

@@ -386,6 +386,15 @@ public sealed class ChannelScreen : Screen
         return ~crc;
     }
 
+    /// <summary>Centre channel of the 40/80/160 MHz block a primary channel belongs to.</summary>
+    static double BlockCentre(int ch, int n20, string band)
+    {
+        if (n20 <= 1) return ch;
+        int first = band == "6 GHz" ? 1 : ch >= 149 ? 149 : ch >= 100 ? 100 : 36;
+        int idx = (ch - first) / 4;
+        return first + idx / n20 * n20 * 4 + (n20 - 1) * 2;
+    }
+
     public override void DrawBody()
     {
         var c = Ui.C;
@@ -393,30 +402,62 @@ public sealed class ChannelScreen : Screen
         var aps = state.Bss.Where(b => b.Band == band && b.Signal != null).ToList();
         var counts = new Dictionary<int, int>();
         foreach (var b in aps) counts[b.Channel] = counts.GetValueOrDefault(b.Channel) + 1;
-        List<int> chans; double lo, hi; int span = 2;
-        if (band == "2.4 GHz") { chans = Enumerable.Range(1, 13).ToList(); lo = -1; hi = 15; }
+        // X axis in channel numbers (5 MHz each, so a 20 MHz channel is 4 wide). 2.4 and 5 GHz
+        // use a fixed grid so the layout never moves between scans; 5 GHz closes the unused
+        // 68–96 range into a short break. 6 GHz has too many channels for that and fits the
+        // channels in use.
+        List<int> chans; Func<double, double> unit; double units; (double From, double To)? brk = null;
+        if (band == "2.4 GHz") { chans = Enumerable.Range(1, 13).ToList(); unit = ch => ch + 1; units = 16; }
+        else if (band == "5 GHz")
+        {
+            int last = aps.Any(b => b.Channel > 165) ? 177 : 165;
+            chans = Enumerable.Range(0, 8).Select(i => 36 + 4 * i).Concat(Enumerable.Range(0, 12).Select(i => 100 + 4 * i))
+                .Concat(Enumerable.Range(0, (last - 149) / 4 + 1).Select(i => 149 + 4 * i)).ToList();
+            const double gap = 6;   // width of the 64→100 break, in channel units
+            unit = ch => ch < 82 ? ch - 34 : 32 + gap + (ch - 98);
+            units = 32 + gap + (last + 2 - 98);
+            brk = (32, 32 + gap);
+        }
         else
         {
-            chans = counts.Keys.OrderBy(x => x).ToList();
-            if (chans.Count == 0) chans = new() { 36, 40, 44, 48 };
-            lo = chans[0] - 10; hi = chans[^1] + 10;
+            var used = counts.Keys.OrderBy(x => x).ToList();
+            if (used.Count == 0) used = new() { 37, 53, 69, 85 };
+            double lo = used[0] - 10, hi = used[^1] + 10;
+            chans = used; unit = ch => ch - lo; units = hi - lo;
         }
         Ui.Text($"{aps.Count} APs on {band}  (×n = APs per channel)" + (state.Scanning ? "  (scanning…)" : ""), M + 2, Hdr + 10, 13, T.FG, true, maxW: W - 3 * M - 92);
         c.Rect(T.LOG_BG, p, 0, 4);
         double Y(double dbm) => p.Bottom - (Math.Max(-95, Math.Min(-25, dbm)) + 95) / 70 * p.H;
-        double X(double ch) => p.X + (ch - lo) / (hi - lo) * p.W;
+        double X(double ch) => p.X + unit(ch) / units * p.W;
+        if (brk is var (b0, b1))
+        {
+            // Hatched break between UNII-2 (64) and UNII-2e (100).
+            int x0 = (int)(p.X + b0 / units * p.W), x1 = (int)(p.X + b1 / units * p.W);
+            var clip0 = c.GetClip();
+            c.SetClip(new R(x0, p.Y, x1 - x0, p.H));
+            c.Rect(T.PANEL, new R(x0, p.Y, x1 - x0, p.H), 0, 0);
+            for (int yy = p.Y; yy < p.Bottom + (x1 - x0); yy += 8) c.Line(T.EDGE, x0, yy, x1, yy - (x1 - x0), 1);
+            c.SetClip(clip0);
+        }
         foreach (var dbm in new[] { -30, -50, -70, -90 })
         {
             double y = Y(dbm);
             c.Line(T.PANEL, p.X, (int)y, p.Right, (int)y);
             Ui.Text(dbm.ToString(), p.X - 3, y, 10, T.DIM, anchor: Anchor.MidRight);
         }
-        foreach (var ch in band == "2.4 GHz" ? chans : counts.Keys.OrderBy(x => x).ToList())
+        foreach (var ch in chans) c.Line(T.PANEL, (int)X(ch), p.Y, (int)X(ch), p.Bottom);
+        // Channel numbers: channels with APs first, then the band edges, then the rest, each
+        // only where it fits, so labels never overlap however narrow the screen.
+        var lf = T.Font(band == "2.4 GHz" ? 11 : 10);
+        var edges = new HashSet<int> { 1, 13, 36, 52, 64, 100, 149, 165 };
+        var taken = new List<(double L, double R)>();
+        foreach (var ch in chans.OrderByDescending(ch => counts.ContainsKey(ch)).ThenByDescending(edges.Contains).ThenBy(ch => ch))
         {
-            double x = X(ch);
-            c.Line(T.PANEL, (int)x, p.Y, (int)x, p.Bottom);
+            double x = X(ch), hw = lf.Size(ch.ToString()).W / 2.0 + 2;
+            if (x - hw < p.X - 6 || x + hw > p.Right + 6 || taken.Any(t => x - hw < t.R && x + hw > t.L)) continue;
+            taken.Add((x - hw, x + hw));
             int n = counts.GetValueOrDefault(ch);
-            Ui.Text(ch.ToString(), x, p.Bottom + 3, 11, n > 0 ? T.FG : T.DIM, anchor: Anchor.MidTop);
+            Ui.Text(ch.ToString(), x, p.Bottom + 3, band == "2.4 GHz" ? 11 : 10, n > 0 ? T.FG : T.DIM, anchor: Anchor.MidTop);
             if (n > 0) Ui.Text($"×{n}", x, p.Bottom + 16, 10, n > 3 ? T.WARN : T.DIM, anchor: Anchor.MidTop);
         }
         var old = c.GetClip();
@@ -425,8 +466,11 @@ public sealed class ChannelScreen : Screen
         foreach (var b in aps.OrderBy(b => b.Signal))
         {
             var col = Palette[Crc32(b.Ssid != "" ? b.Ssid : b.Bssid) % Palette.Length];
-            int w = band != "2.4 GHz" ? span * (b.Width / 20) : span * (b.Width >= 40 ? 2 : 1);
-            int ch = b.Channel;
+            // Half the occupied width in channel units (20 MHz = 4), drawn over the bonded block
+            // rather than centred on the primary channel.
+            int n20 = band != "2.4 GHz" ? Math.Max(1, b.Width / 20) : b.Width >= 40 ? 2 : 1;
+            int w = 2 * n20;
+            double ch = band == "2.4 GHz" ? b.Channel : BlockCentre(b.Channel, n20, band);
             double s = b.Signal!.Value;
             var pts = new List<(double, double)> { (X(ch - w), p.Bottom), (X(ch - w + 0.7), Y(s)), (X(ch + w - 0.7), Y(s)), (X(ch + w), p.Bottom) };
             c.Polygon(col.WithAlpha(0.12), pts);
