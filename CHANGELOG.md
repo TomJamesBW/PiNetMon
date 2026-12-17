@@ -1,5 +1,14 @@
 # Release history
 
+## 2.0.8 — 17 December 2026
+
+- **Shutdown no longer takes minutes on Raspberry Pi OS with desktop.** On a unit flashed with
+  the desktop image, lightdm ignored the stop request and systemd waited until its timeout
+  (over four minutes on a PocketTerm35) before killing it; everything else stopped in a second.
+  PiNetMon is meant to own the screen, so the installer now switches a desktop image to boot
+  to the console (`multi-user.target`) and disables the display manager. `uninstall.sh` turns
+  the desktop back on. Raspberry Pi OS Lite is unaffected.
+
 ## 2.0.7 — 17 December 2026
 
 - **"Safe to switch off" appears on Raspberry Pi OS Trixie.** Trixie keeps its zram swap

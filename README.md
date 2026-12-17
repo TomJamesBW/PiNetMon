@@ -7,7 +7,7 @@ switch-port identification, connectivity checks, scans, packet capture, wireless
 and experimental copper-cable diagnostics. It starts at boot, runs without a desktop,
 and draws directly to the LCD framebuffer.
 
-**Version 2.0.7** · **Raspberry Pi 3 minimum** · **Raspberry Pi 4 recommended** ·
+**Version 2.0.8** · **Raspberry Pi 3 minimum** · **Raspberry Pi 4 recommended** ·
 **[Waveshare PocketTerm35 build](#waveshare-pocketterm35)**
 
 [Installation](#installation) · [User guide](#navigation-and-controls) ·
@@ -1700,6 +1700,7 @@ and local captures, would be lost at reboot unless stored separately. See Raspbe
 | Blank screen | `sudo netmon --info` lists framebuffers and the touch device. Set `framebuffer` in the config if the wrong one is picked. `journalctl -u netmon -f` shows errors. |
 | Image sideways / upside down | Settings → *Rotate screen* (restarts the app and asks you to recalibrate), or change `rotate=` on the overlay. |
 | Touch inaccurate | Hold the screen for 6 s, or Settings → *Calibrate touch*. On a PocketTerm35, see [PocketTerm35 troubleshooting](#pocketterm35-troubleshooting). |
+| Shutdown takes minutes; `journalctl -b -1` shows `lightdm.service: State 'stop-sigterm' timed out` | The unit runs Raspberry Pi OS **with desktop**. Re-run `sudo ./install.sh` (2.0.8 or later), which boots it to the console, or run `sudo systemctl set-default multi-user.target && sudo systemctl disable lightdm`. |
 | PocketTerm35 keyboard or D-pad does nothing | `sudo netmon --info` should list `My Custom Pico Keyboard`; see [PocketTerm35 troubleshooting](#pocketterm35-troubleshooting). |
 | Wi-Fi scan fails / "Radio is off" | Wi-Fi screen → **Enable** (sets country + unblocks). Check `rfkill list` and `iw reg get`. |
 | Bluetooth "unavailable" | `systemctl status bluetooth` and `bluetoothctl list` should list your adapters (`hci0`, `hci1`…). A dongle that's missing usually needs firmware: check `dmesg \| grep -i bluetooth`. On Raspberry Pi OS the onboard radio also needs `hciuart` (package `pi-bluetooth`). Check `rfkill list`. |

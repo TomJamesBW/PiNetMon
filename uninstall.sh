@@ -16,6 +16,15 @@ if [ -f /etc/modules-load.d/netmon-ethernet.conf ] && grep -q '^# Managed by PiN
   rm -f /etc/modules-load.d/netmon-ethernet.conf
 fi
 rm -rf /opt/netmon
+# Give back the desktop the installer turned off (Raspberry Pi OS with desktop).
+if [ -f /etc/netmon/desktop-disabled ]; then
+  default="$(sed -n 's/^default=//p' /etc/netmon/desktop-disabled)"
+  dm="$(sed -n 's/^dm=//p' /etc/netmon/desktop-disabled)"
+  [ -z "$dm" ] || systemctl enable "$dm" >/dev/null 2>&1 || true
+  [ -z "$default" ] || systemctl set-default "$default" >/dev/null 2>&1 || true
+  rm -f /etc/netmon/desktop-disabled
+  echo "The desktop was turned back on; it starts after a reboot."
+fi
 systemctl daemon-reload
 rm -f /etc/netmon/app
 echo "PiNetMon removed. Config kept in /etc/netmon (delete it manually if wanted)."

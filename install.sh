@@ -443,6 +443,21 @@ if [ "$PISCREEN" -eq 1 ]; then
   fi
 fi
 
+# Raspberry Pi OS with desktop: the display manager (lightdm) competes for the screen PiNetMon
+# draws on and can hold up shutdown for minutes. PiNetMon is an appliance, so boot to the console.
+# uninstall.sh restores the desktop from the record kept here.
+DM_UNIT="$(basename "$(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null)" 2>/dev/null || true)"
+[ "$DM_UNIT" = display-manager.service ] && DM_UNIT=""
+if [ "$(systemctl get-default 2>/dev/null)" = graphical.target ] || [ -n "$DM_UNIT" ]; then
+  echo "==> Desktop found: booting to the console instead (PiNetMon uses the whole screen)"
+  mkdir -p /etc/netmon
+  [ -f /etc/netmon/desktop-disabled ] || printf 'default=%s\ndm=%s\n' \
+    "$(systemctl get-default 2>/dev/null)" "$DM_UNIT" > /etc/netmon/desktop-disabled
+  systemctl set-default multi-user.target >/dev/null 2>&1 || true
+  [ -z "$DM_UNIT" ] || systemctl disable "$DM_UNIT" >/dev/null 2>&1 || true
+  NEED_REBOOT=1
+fi
+
 systemctl daemon-reload
 systemctl enable netmon-console
 systemctl restart netmon-console

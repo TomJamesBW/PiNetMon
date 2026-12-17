@@ -194,6 +194,17 @@ class BootInstallTests(unittest.TestCase):
         self.assertNotEqual(self.storage_check(''),0)
         self.assertNotEqual(self.storage_check('overlay / overlay rw 0 0\n'),0)
 
+    def test_desktop_image_boots_to_console(self):
+        # lightdm on the desktop image held up shutdown for minutes; the installer turns it off
+        # and uninstall.sh turns it back on.
+        install=(ROOT/'install.sh').read_text()
+        self.assertIn('systemctl set-default multi-user.target', install)
+        self.assertIn('/etc/netmon/desktop-disabled', install)
+        self.assertLess(install.index('desktop-disabled'), install.index('systemctl enable netmon-console'))
+        uninstall=(ROOT/'uninstall.sh').read_text()
+        self.assertIn('/etc/netmon/desktop-disabled', uninstall)
+        self.assertIn('systemctl set-default "$default"', uninstall)
+
     def installer_prefix(self):
         text=(ROOT/'install.sh').read_text().split('echo "==> Installing packages"')[0]
         return text.replace('set -euo pipefail','set -euo pipefail\nid() { echo 0; }')
