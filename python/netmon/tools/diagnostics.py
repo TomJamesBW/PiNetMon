@@ -248,6 +248,7 @@ def run(job, kind, iface, target):
     try:
         from . import cloud
         {'mtu': mtu, 'duplicate': duplicate, 'connectivity': connectivity,
-         'ntp': cloud.ntp, 'nat': cloud.nat, 'm365': cloud.m365}[kind](job, iface, target)
+         'ntp': cloud.ntp, 'nat': cloud.nat, 'm365': cloud.m365,
+         'meraki': cloud.meraki, 'proxy': cloud.proxy, 'egress': cloud.egress}[kind](job, iface, target)
     except Cancelled:
         result(job, 'Test', 'Stopped', 'Partial results retained')

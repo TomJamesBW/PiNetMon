@@ -1,6 +1,8 @@
-"""Cloud checks: NTP time sources, NAT behaviour (STUN) and Microsoft 365 / Teams readiness.
+"""Cloud checks: NTP time sources, NAT behaviour (STUN), Microsoft 365 / Teams readiness,
+Meraki cloud reachability, proxy / captive-portal / TLS-inspection detection and outbound
+(egress) port filtering.
 
-All three run through diagnostics.run() and report result cards like the other
+All of them run through diagnostics.run() and report result cards like the other
 diagnostics. Nothing on the Pi is reconfigured; every probe is a short UDP or TCP
 exchange from the selected interface.
 """
@@ -13,6 +15,7 @@ import statistics
 import struct
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from .. import netutil as N, theme as T
 from .diagnostics import Cancelled, command, context, public_ip_info, resolve, result
@@ -554,3 +557,455 @@ def m365(job, iface, target):
     # Verdicts lead the card view; the per-service evidence follows.
     verdicts = [r for r in job.results if r['title'].startswith('Verdict')]
     job.results = verdicts + [r for r in job.results if not r['title'].startswith('Verdict')]
+
+
+# --- shared TCP probe -------------------------------------------------------------------------
+def tcp_probe(iface, source, ip, port, timeout=3.0, send=None, read=0):
+    """One TCP connection from `source` via `iface`.
+
+    Returns dict(state, ms, reply, error); state is 'open', 'refused', 'timeout' or
+    'error'. With `send`, those bytes are written after connecting and up to `read`
+    bytes of the answer are kept in `reply`."""
+    out = dict(state='error', ms=None, reply=b'', error='')
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.settimeout(timeout)
+    try:
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, SO_BINDTODEVICE, iface.encode() + b'\0')
+        except OSError:
+            pass
+        sock.bind((str(source), 0))
+        t0 = time.monotonic()
+        try:
+            sock.connect((ip, port))
+        except socket.timeout:
+            out['state'] = 'timeout'
+            return out
+        except ConnectionRefusedError:
+            out.update(state='refused', ms=(time.monotonic() - t0) * 1000)
+            return out
+        except OSError as e:
+            out['error'] = e.strerror or str(e)
+            return out
+        out.update(state='open', ms=(time.monotonic() - t0) * 1000)
+        if send:
+            try:
+                sock.sendall(send)
+                sock.settimeout(2.5)
+                data = b''
+                while len(data) < read:
+                    chunk = sock.recv(read - len(data))
+                    if not chunk:
+                        break
+                    data += chunk
+                out['reply'] = data
+            except OSError:
+                pass
+        return out
+    finally:
+        sock.close()
+
+
+def stun_nat_type(job, iface, address):
+    """(verdict, detail, state) for the NAT on this path, from public STUN servers."""
+    servers = []
+    for spec in STUN_SERVERS:
+        check_cancel(job)
+        host, port = split_host_port(spec, 3478)
+        ip = lookup(job, host, address.ip)
+        if ip and ip not in [s[1] for s in servers]:
+            servers.append((host, ip, port))
+    sock = udp_socket(iface, address.ip)
+    seen = []
+    try:
+        for host, ip, port in servers:
+            check_cancel(job)
+            job.emit(f'STUN binding to {host} ({ip}:{port})', T.DIM)
+            got = stun_exchange(sock, ip, port)
+            if got and got[0][0]:
+                seen.append(got[0])
+    finally:
+        sock.close()
+    if not seen:
+        return 'No UDP replies', 'Outbound UDP looks blocked: AutoVPN cannot form direct tunnels', 'fail'
+    if seen[0][0] == str(address.ip):
+        return 'No NAT', 'This interface has a public address', 'pass'
+    if len(seen) < 2:
+        return 'Inconclusive', 'Only one STUN server answered', 'unknown'
+    if len({s[0] for s in seen}) > 1:
+        return 'Unfriendly', 'The public IP changes per destination (load-balanced WAN or carrier NAT pool)', 'fail'
+    if len({s[1] for s in seen}) > 1:
+        return 'Unfriendly', 'Symmetric NAT: the public port changes per destination. Use 1:1 NAT or a fixed source port upstream.', 'fail'
+    return 'Friendly', f'Same public address and port for every destination ({seen[0][0]})', 'pass'
+
+
+def lead_with_verdicts(job):
+    verdicts = [r for r in job.results if r['title'].startswith('Verdict')]
+    job.results = verdicts + [r for r in job.results if not r['title'].startswith('Verdict')]
+
+
+# --- Meraki cloud ------------------------------------------------------------------------------
+MERAKI_DASHBOARD = 'dashboard.meraki.com'
+MERAKI_API = 'api.meraki.com'
+# Published Meraki cloud ranges (Help > Firewall info lists the ones each organisation uses).
+MERAKI_NETS = ('209.206.48.0/20', '216.157.128.0/20', '158.115.128.0/19',
+               '108.161.147.0/24', '199.231.78.0/24', '64.62.142.0/24')
+MERAKI_TCP = ((443, 'Cloud (HTTPS)'), (80, 'Backup cloud, firmware'),
+              (7734, 'Backup cloud connection'), (7752, 'Backup firmware downloads'))
+
+
+def in_meraki_range(ip):
+    try:
+        a = ipaddress.IPv4Address(ip)
+    except ValueError:
+        return False
+    return any(a in ipaddress.IPv4Network(n) for n in MERAKI_NETS)
+
+
+def meraki(job, iface, target):
+    address = context(job, iface)
+    if address is None:
+        return
+    problems = []
+    check_cancel(job)
+    dash_ip = resolve(job, MERAKI_DASHBOARD, address.ip)
+    if not dash_ip:
+        result(job, 'DNS', 'dashboard.meraki.com not resolved',
+               'Meraki devices need DNS that resolves Meraki hostnames', 'fail')
+        problems.append('DNS')
+    else:
+        where = 'Meraki-owned address' if in_meraki_range(dash_ip) else 'Outside the published Meraki ranges'
+        result(job, 'DNS', dash_ip, f'{MERAKI_DASHBOARD} · {where}', 'pass')
+        for host in (MERAKI_DASHBOARD, MERAKI_API):
+            check_cancel(job)
+            ip = dash_ip if host == MERAKI_DASHBOARD else resolve(job, host, address.ip)
+            if not ip:
+                result(job, host, 'DNS failed', '', 'fail')
+                continue
+            job.emit(f'TLS to {host} ({ip}:443)', T.DIM)
+            info = tls_probe(iface, address.ip, ip, host)
+            if info['connect_ms'] is None:
+                result(job, host, 'No connection', info['error'], 'fail')
+                problems.append('HTTPS')
+            elif not info['ok']:
+                if info['issuer']:
+                    result(job, host, 'TLS inspected', f'Re-signed by {info["issuer"]}', 'fail')
+                    problems.append('inspection')
+                else:
+                    result(job, host, 'TLS failed', info['error'], 'fail')
+                    problems.append('HTTPS')
+            else:
+                result(job, host, f'{info["connect_ms"]:.0f} ms · TLS OK', info['issuer'] or 'certificate verified', 'pass')
+
+    # Backup cloud ports: TCP to the given Meraki cloud address, else the dashboard's.
+    spec = target.strip()
+    port_ip = None
+    if spec:
+        port_ip = lookup(job, spec, address.ip)
+        if not port_ip:
+            result(job, 'Cloud address', 'Not resolved', spec, 'fail')
+    else:
+        port_ip = dash_ip
+    blocked = []
+    if port_ip:
+        label = spec or MERAKI_DASHBOARD
+        job.emit(f'TCP ports to {label} ({port_ip})', T.HEAD)
+        for port, name in MERAKI_TCP:
+            check_cancel(job)
+            r = tcp_probe(iface, address.ip, port_ip, port)
+            if r['state'] == 'open':
+                result(job, f'TCP {port}', f'Open · {r["ms"]:.0f} ms', name, 'pass')
+            elif r['state'] == 'refused':
+                result(job, f'TCP {port}', 'Refused', f'{name}: the host or a firewall reset it', 'unknown')
+            elif r['state'] == 'timeout':
+                result(job, f'TCP {port}', 'No answer', f'{name}: likely blocked outbound', 'fail')
+                blocked.append(port)
+            else:
+                result(job, f'TCP {port}', 'Failed', f'{name}: {r["error"]}', 'fail')
+                blocked.append(port)
+    job.emit('UDP 7351 (the main device tunnel) cannot be confirmed from a non-Meraki device. '
+             'A device status of "using the backup cloud connection" means it is blocked.', T.DIM)
+
+    # NTP: Meraki devices use pool.ntp.org.
+    check_cancel(job)
+    ntp_ip = resolve(job, 'pool.ntp.org', address.ip)
+    if ntp_ip:
+        sock = udp_socket(iface, address.ip)
+        try:
+            reply = ntp_query(sock, ntp_ip)
+        finally:
+            sock.close()
+        if reply and reply['stratum'] != 0:
+            result(job, 'NTP (pool.ntp.org)', 'Reply', f'UDP 123 · {ntp_ip} · stratum {reply["stratum"]}', 'pass')
+        else:
+            result(job, 'NTP (pool.ntp.org)', 'No reply', 'Meraki devices need UDP 123 to pool.ntp.org', 'fail')
+            problems.append('NTP')
+    else:
+        result(job, 'NTP (pool.ntp.org)', 'DNS failed', '', 'fail')
+        problems.append('NTP')
+
+    # AutoVPN: direct tunnels need a NAT that keeps one public port.
+    check_cancel(job)
+    value, detail, state = stun_nat_type(job, iface, address)
+    result(job, 'AutoVPN NAT', value, detail, state)
+
+    if 'inspection' in problems:
+        result(job, 'Verdict: TLS inspection', 'Bypass Meraki',
+               'Exclude *.meraki.com and the Meraki cloud ranges from SSL inspection', 'fail')
+    if blocked:
+        result(job, 'Verdict: backup ports', 'Blocked: TCP ' + ', '.join(map(str, blocked)),
+               'Allow TCP 80, 443, 7734, 7752 and UDP 7351 to the ranges in Help > Firewall info', 'fail')
+    if state == 'fail':
+        result(job, 'Verdict: AutoVPN', 'Unfriendly NAT', detail, 'fail')
+    if not any(r['title'].startswith('Verdict') for r in job.results):
+        if problems:
+            result(job, 'Verdict', 'Problems found', ', '.join(dict.fromkeys(problems)), 'fail')
+        else:
+            result(job, 'Verdict', 'Ready for Meraki', 'Dashboard, backup ports, NTP and NAT all OK', 'pass')
+    lead_with_verdicts(job)
+
+
+# --- Proxy / captive portal / TLS inspection ----------------------------------------------------
+CAPTIVE_PROBES = (('http://connectivitycheck.gstatic.com/generate_204', 204, ''),
+                  ('http://www.msftconnecttest.com/connecttest.txt', 200, 'Microsoft Connect Test'))
+PROXY_HEADERS = ('via', 'x-cache', 'x-cache-lookup', 'x-squid-error', 'proxy-connection',
+                 'x-bluecoat-via', 'x-forwarded-for', 'x-proxy-id', 'x-zscaler-transaction-id',
+                 'x-fortigate', 'x-iwsaas', 'x-websense')
+TLS_SITES = ('www.google.com', 'www.microsoft.com', 'www.cloudflare.com', 'github.com', 'www.wikipedia.org')
+PUBLIC_CAS = ('google trust', 'digicert', "let's encrypt", 'internet security research', 'sectigo',
+              'comodo', 'usertrust', 'globalsign', 'amazon', 'microsoft', 'cloudflare', 'entrust',
+              'godaddy', 'starfield', 'baltimore', 'zerossl', 'certum', 'unizeto', 'identrust',
+              'ssl.com', 'buypass', 'apple', 'actalis', 'harica', 'telia', 'swisssign', 't-systems',
+              'quovadis', 'geotrust', 'thawte', 'rapidssl', 'gts', 'isrg', 'wosign', 'trustasia',
+              'gandi', 'network solutions', 'e-tugra', 'secom', 'izenpe', 'firmaprofesional')
+
+
+def is_public_ca(issuer):
+    i = issuer.lower()
+    return any(k in i for k in PUBLIC_CAS)
+
+
+def http_get(job, iface, url, timeout=6):
+    """(status, headers{lower: value}, body) for a plain fetch without redirects or proxies."""
+    rc, out = command(job, ['curl', '-4', '--interface', iface, '--noproxy', '*', '--silent',
+                            '--show-error', '--include', '--max-time', str(timeout),
+                            '--max-filesize', '65536', '--', url], timeout + 1)
+    if rc != 0:
+        return None, {}, ''
+    head, _, body = out.replace('\r\n', '\n').partition('\n\n')
+    lines = head.split('\n')
+    m = re.match(r'HTTP/\S+\s+(\d{3})', lines[0] if lines else '')
+    if not m:
+        return None, {}, ''
+    headers = {}
+    for line in lines[1:]:
+        k, sep, v = line.partition(':')
+        if sep:
+            headers[k.strip().lower()] = v.strip()
+    return int(m.group(1)), headers, body
+
+
+def trace_ip(body):
+    m = re.search(r'^ip=(\S+)', body, re.M)
+    return m.group(1) if m else ''
+
+
+def proxy(job, iface, target):
+    address = context(job, iface)
+    if address is None:
+        return
+    findings = []
+
+    # 1. Captive portal: these URLs answer with a fixed reply unless something intercepts.
+    portal = None
+    for url, code, text in CAPTIVE_PROBES:
+        check_cancel(job)
+        host = url.split('/')[2]
+        status, headers, body = http_get(job, iface, url)
+        if status is None:
+            result(job, f'HTTP {host}', 'No response', 'TCP 80 blocked, or DNS failed', 'unknown')
+            continue
+        if 300 <= status < 400 and headers.get('location'):
+            loc = headers['location']
+            portal = re.sub(r'^https?://', '', loc).split('/')[0]
+            result(job, f'HTTP {host}', f'Redirected ({status})', f'To {portal}: a captive portal', 'fail')
+        elif status == code and (not text or text in body):
+            result(job, f'HTTP {host}', 'Expected answer', f'HTTP {status}, not intercepted', 'pass')
+        else:
+            portal = portal or host
+            result(job, f'HTTP {host}', f'Different answer (HTTP {status})',
+                   'A portal or filter replied instead of the real server', 'fail')
+        hits = [h for h in PROXY_HEADERS if h in headers]
+        if hits:
+            findings.append(('proxy', f'{hits[0]}: {headers[hits[0]]}'[:80]))
+            result(job, 'Proxy headers', ', '.join(hits), f'Added on the way to {host}', 'unknown')
+    if portal:
+        findings.append(('portal', portal))
+
+    # 2. Does plain HTTP leave by the same public address as HTTPS? A difference means a proxy.
+    check_cancel(job)
+    _, _, b1 = http_get(job, iface, 'http://www.cloudflare.com/cdn-cgi/trace')
+    _, _, b2 = http_get(job, iface, 'https://www.cloudflare.com/cdn-cgi/trace')
+    ip_http, ip_https = trace_ip(b1), trace_ip(b2)
+    if ip_http and ip_https:
+        if ip_http == ip_https:
+            result(job, 'HTTP vs HTTPS egress', ip_https, 'Same public address for both', 'pass')
+        else:
+            findings.append(('proxy', f'HTTP leaves as {ip_http}'))
+            result(job, 'HTTP vs HTTPS egress', 'Different addresses',
+                   f'HTTP {ip_http}, HTTPS {ip_https}: web traffic goes through a proxy', 'unknown')
+    else:
+        result(job, 'HTTP vs HTTPS egress', 'Not compared', 'Cloudflare trace unavailable on one of them')
+
+    # 3. WPAD: an automatic proxy published in DNS.
+    check_cancel(job)
+    rc, out = command(job, ['dig', '-4', '-b', str(address.ip), '+time=2', '+tries=1', '+short',
+                            '+search', 'wpad', 'A'], 5)
+    wpad = next((ln.strip() for ln in out.splitlines() if N.is_ip(ln.strip())), '') if rc == 0 else ''
+    if wpad:
+        _, _, pac = http_get(job, iface, f'http://{wpad}/wpad.dat', 4)
+        prox = sorted(set(re.findall(r'PROXY\s+([\w.\-]+:\d+)', pac)))
+        detail = ('Proxy ' + ', '.join(prox[:2])) if prox else 'wpad.dat had no PROXY entries'
+        result(job, 'WPAD', f'Published at {wpad}', detail, 'unknown')
+        if prox:
+            findings.append(('proxy', 'WPAD ' + prox[0]))
+    else:
+        result(job, 'WPAD', 'Not published', 'No automatic proxy in DNS', 'pass')
+
+    # 4. TLS inspection: who signed the certificates of well-known sites?
+    sites = list(TLS_SITES)
+    extra = re.sub(r'^https?://', '', target.strip()).split('/')[0]
+    if extra and extra not in sites:
+        sites.insert(0, extra)
+    inspected = []
+    for host in sites:
+        check_cancel(job)
+        ip = resolve(job, host, address.ip)
+        if not ip:
+            result(job, f'TLS {host}', 'DNS failed', '', 'unknown')
+            continue
+        info = tls_probe(iface, address.ip, ip, host)
+        if info['connect_ms'] is None:
+            result(job, f'TLS {host}', 'No connection', info['error'], 'unknown')
+        elif not info['ok'] and info['issuer']:
+            inspected.append(info['issuer'])
+            result(job, f'TLS {host}', 'Inspected', f'Re-signed by {info["issuer"]} (not trusted by this Pi)', 'fail')
+        elif not info['ok']:
+            result(job, f'TLS {host}', 'TLS failed', info['error'], 'fail')
+        elif info['issuer'] and not is_public_ca(info['issuer']):
+            inspected.append(info['issuer'])
+            result(job, f'TLS {host}', 'Inspected', f'Signed by {info["issuer"]}, not a public CA', 'fail')
+        else:
+            result(job, f'TLS {host}', 'Genuine', info['issuer'] or 'certificate verified', 'pass')
+    if inspected:
+        findings.append(('tls', inspected[0]))
+
+    kinds = [k for k, _ in findings]
+    if 'portal' in kinds:
+        result(job, 'Verdict: captive portal', 'Sign-in page in the way',
+               f'{dict(findings)["portal"]}: devices must accept it before they get internet', 'fail')
+    if 'tls' in kinds:
+        result(job, 'Verdict: TLS inspection', f'By {dict(findings)["tls"]}',
+               'HTTPS is decrypted and re-signed. Pinned apps (Teams, Meraki, updates) may break.', 'fail')
+    if 'proxy' in kinds:
+        result(job, 'Verdict: proxy', 'Web traffic is proxied', dict(findings)['proxy'], 'unknown')
+    if not findings:
+        result(job, 'Verdict', 'Direct internet', 'No portal, proxy or TLS inspection detected', 'pass')
+    lead_with_verdicts(job)
+
+
+# --- Egress (outbound) port filtering -----------------------------------------------------------
+PORTQUIZ = 'portquiz.net'
+EGRESS_DEFAULT = (21, 22, 23, 25, 53, 80, 110, 143, 443, 445, 465, 587, 993, 995, 1194, 1433,
+                  1723, 3306, 3389, 5060, 5222, 7734, 8080, 8443, 8883)
+EGRESS_MAX = 128
+
+
+def parse_ports(text):
+    """'22,443,8000-8010' -> sorted unique ports, or None if it isn't a port list."""
+    ports = set()
+    for part in re.split(r'[,\s]+', text.strip()):
+        if not part:
+            continue
+        m = re.fullmatch(r'(\d{1,5})(?:-(\d{1,5}))?', part)
+        if not m:
+            return None
+        a, b = int(m.group(1)), int(m.group(2) or m.group(1))
+        if not (0 < a <= b < 65536):
+            return None
+        ports.update(range(a, b + 1))
+        if len(ports) > EGRESS_MAX:
+            break
+    return sorted(ports)[:EGRESS_MAX] or None
+
+
+def parse_egress_target(text):
+    """'' | 'ports' | 'host' | 'host ports' | 'host:port' -> (host, ports)."""
+    text = text.strip()
+    if not text:
+        return PORTQUIZ, list(EGRESS_DEFAULT)
+    ports = parse_ports(text)
+    if ports:
+        return PORTQUIZ, ports
+    host, _, rest = text.partition(' ')
+    if not rest and re.fullmatch(r'[^:\s]+:\d{1,5}', host):
+        host, _, rest = host.partition(':')
+    return host, (parse_ports(rest) if rest.strip() else None) or list(EGRESS_DEFAULT)
+
+
+def egress(job, iface, target):
+    from .portscan import SERVICES
+    address = context(job, iface)
+    if address is None:
+        return
+    host, ports = parse_egress_target(target)
+    quiz = host == PORTQUIZ
+    ip = lookup(job, host, address.ip)
+    if not ip:
+        result(job, 'Test server', 'Not resolved', host, 'fail')
+        return
+    result(job, 'Test server', f'{host}', f'{ip} · {len(ports)} TCP ports', 'pass')
+    request = f'GET / HTTP/1.0\r\nHost: {host}\r\n\r\n'.encode() if quiz else None
+
+    def probe(port):
+        if job.cancel:
+            return port, dict(state='cancelled')
+        return port, tcp_probe(iface, address.ip, ip, port, 3.0, request, 600 if quiz else 0)
+
+    with ThreadPoolExecutor(16) as pool:
+        probes = dict(pool.map(probe, ports))
+    check_cancel(job)
+
+    opened, blocked, odd = [], [], []
+    for port in ports:
+        r = probes[port]
+        name = SERVICES.get(port, '')
+        tag = f'{port} {name}'.strip()
+        if r['state'] == 'open':
+            reply = r['reply'].lower()
+            if quiz and reply and b'port test' not in reply and b'portquiz' not in reply:
+                odd.append(tag)
+                job.emit(f'{tag}: connected, but another device answered', T.WARN)
+            else:
+                opened.append(tag)
+                job.emit(f'{tag}: open ({r["ms"]:.0f} ms)', T.GOOD)
+        else:
+            blocked.append((tag, r['state']))
+            how = {'refused': 'reset (rejected)', 'timeout': 'no answer (dropped)'}.get(r['state'], r.get('error') or r['state'])
+            job.emit(f'{tag}: blocked, {how}', T.BAD)
+
+    if quiz and not opened and not odd:
+        result(job, 'Verdict', 'Test server unreachable',
+               f'No port reached {host}. Internet may be down, or the server is; try "host ports" for your own.', 'fail')
+    else:
+        summary = f'{len(opened)} open · {len(blocked)} blocked' + (f' · {len(odd)} intercepted' if odd else '')
+        state = 'pass' if not blocked and not odd else 'unknown'
+        result(job, 'Verdict', summary, f'Outbound TCP from {address.ip} to {host}', state)
+    if blocked:
+        result(job, 'Blocked', ', '.join(t for t, _ in blocked[:12]) + (' …' if len(blocked) > 12 else ''),
+               'Reset = firewall rejects; no answer = firewall drops', 'fail')
+    if odd:
+        result(job, 'Intercepted', ', '.join(odd[:12]),
+               'A firewall, proxy or ISP answered instead of the test server', 'unknown')
+    if opened:
+        result(job, 'Open', ', '.join(opened[:16]) + (' …' if len(opened) > 16 else ''), '', 'pass')

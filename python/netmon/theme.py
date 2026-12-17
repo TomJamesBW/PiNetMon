@@ -46,6 +46,7 @@ SCREEN_CATEGORY = {
     "WolScreen": "device", "WifiScreen": "discover", "BluetoothScreen": "discover", "BtRadarScreen": "discover", "BtFindScreen": "discover",
     "HeatmapSetupScreen": "discover", "SurveyScreen": "discover", "SurveyPointScreen": "discover",
     "NtpScreen": "cloud", "NatScreen": "cloud", "M365Screen": "cloud",
+    "MerakiScreen": "cloud", "ProxyScreen": "cloud", "EgressScreen": "cloud", "SnmpScreen": "discover",
     "InterfaceScreen": "device", "SettingsScreen": "device", "UpdateScreen": "device", "RotateScreen": "device", "IpConfigScreen": "device", "UsbPrepScreen": "device", "SmbShareScreen": "device",
 }
 

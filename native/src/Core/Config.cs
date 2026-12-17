@@ -20,6 +20,7 @@ public sealed class Config
       "rotation": "landscape", "touch_device": "auto", "calibration": null,
       "ping_target": "1.1.1.1", "ping_presets": ["gateway", "1.1.1.1", "8.8.8.8", "google.com"],
       "cable_nvp": 69, "mtu_target": "1.1.1.1", "ntp_target": "", "nat_target": "", "m365_tenant": "",
+      "meraki_target": "", "proxy_target": "", "egress_target": "", "snmp_target": "", "snmp_community": "public", "snmp_find": "",
       "duplicate_target": "", "connectivity_target": "example.com", "trace_target": "1.1.1.1",
       "dns_name": "google.com", "dns_extra_servers": ["1.1.1.1", "8.8.8.8", "9.9.9.9"],
       "iperf_server": "", "iperf_port": 5201, "iperf_duration": 10,

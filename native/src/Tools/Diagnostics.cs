@@ -124,6 +124,9 @@ public static class Diagnostics
                 case "ntp": Cloud.Ntp(job, iface, target); break;
                 case "nat": Cloud.Nat(job, iface, target); break;
                 case "m365": Cloud.M365(job, iface, target); break;
+                case "meraki": CloudChecks.Meraki(job, iface, target); break;
+                case "proxy": CloudChecks.Proxy(job, iface, target); break;
+                case "egress": CloudChecks.Egress(job, iface, target); break;
             }
         }
         catch (Cancelled) { job.Result("Test", "Stopped", "Partial results retained"); }
@@ -288,7 +291,7 @@ public static class Cloud
         return (m.Groups[1].Value, port is > 0 and < 65536 ? port : dflt);
     }
 
-    static string? Lookup(DiagJob job, string host, IPAddress source) =>
+    internal static string? Lookup(DiagJob job, string host, IPAddress source) =>
         N.IsIp(host) ? (host.Contains(':') ? null : host) : Diagnostics.Resolve(job, host, source);
 
     // --- NTP -----------------------------------------------------------------------------
@@ -324,7 +327,7 @@ public static class Cloud
         return new NtpReply(li, vn, mode, stratum, refid, ((t2 - t1) + (t3 - t4)) / 2, (t4 - t1) - (t3 - t2));
     }
 
-    static NtpReply? NtpQuery(Socket sock, string ip, double timeout = 2.0, int port = 123)
+    internal static NtpReply? NtpQuery(Socket sock, string ip, double timeout = 2.0, int port = 123)
     {
         var packet = new byte[48];
         packet[0] = (0 << 6) | (4 << 3) | 3;
@@ -454,7 +457,7 @@ public static class Cloud
 
     // --- STUN / NAT ----------------------------------------------------------------------
     const uint StunMagic = 0x2112A442;
-    static readonly string[] StunServers = { "stun.l.google.com:19302", "stun1.l.google.com:19302", "stun.cloudflare.com:3478" };
+    internal static readonly string[] StunServers = { "stun.l.google.com:19302", "stun1.l.google.com:19302", "stun.cloudflare.com:3478" };
 
     static byte[] StunRequest(byte[] tid, ushort method = 0x0001, byte[]? attrs = null)
     {

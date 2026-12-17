@@ -95,7 +95,9 @@ class MenuScreen(Screen):
         from .portinfo import PortInfoScreen
         from .cable import CableScreen
         from .dhcp import DhcpScreen
-        from .diagnostics import MtuScreen, DuplicateScreen, ConnectivityScreen, NtpScreen, NatScreen, M365Screen
+        from .diagnostics import (MtuScreen, DuplicateScreen, ConnectivityScreen, NtpScreen, NatScreen, M365Screen,
+                                  MerakiScreen, ProxyScreen, EgressScreen)
+        from .snmp import SnmpScreen
         from .ping import PingScreen
         from .trace import TraceScreen
         from .dns import DnsScreen
@@ -129,16 +131,20 @@ class MenuScreen(Screen):
                 ('Speed Test','Internet & LAN','↗',SpeedScreen),
                 ('MTU / Path MTU','Find packet size limits','M',MtuScreen),
                 ('Port Spoof','Open & shut ports here','⇅',PortSpoofScreen)]),
-            ('Cloud', 'Internet services, time & NAT', cloud, [
+            ('Cloud', 'Internet services & firewalls', cloud, [
                 ('365 / Teams','Microsoft 365 readiness','↗',M365Screen),
                 ('NAT / STUN','NAT type & UDP path','⇄',NatScreen),
-                ('NTP Check','Time sources & offset','◷',NtpScreen)]),
+                ('NTP Check','Time sources & offset','◷',NtpScreen),
+                ('Meraki Cloud','Dashboard & AutoVPN','M',MerakiScreen),
+                ('Proxy / Captive','Portals, proxies & TLS','P',ProxyScreen),
+                ('Egress Ports','Outbound firewall rules','E',EgressScreen)]),
             ('Discover', 'Explore & capture', discover, [
                 ('Network Scan','Find nearby devices','N',NetScanScreen),
                 ('Port Scan','Services & certificates',':',PortScanScreen),
                 ('Capture','Record & inspect traffic','≋',CaptureScreen),
                 ('Wi-Fi','Survey & connect','W',WifiScreen),
-                ('Bluetooth','Devices & beacons','B',BluetoothScreen)]),
+                ('Bluetooth','Devices & beacons','B',BluetoothScreen),
+                ('SNMP','Switch info & MAC to port','S',SnmpScreen)]),
             ('Device', 'Connect & configure', device, [
                 ('Wake-on-LAN','Wake a sleeping device','W',WolScreen),
                 ('Interfaces','Choose a network adapter','⇄',InterfaceScreen),

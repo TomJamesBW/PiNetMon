@@ -81,6 +81,39 @@ class M365Screen(DiagnosticScreen):
              'Teams media to the transport relay on UDP 3478-3481 and TCP 443.')
 
 
+class MerakiScreen(DiagnosticScreen):
+    title = 'Meraki Cloud'
+    cfg_key = 'meraki_target'
+    kind = 'meraki'
+    optional_target = True
+    blank_label = 'Dashboard & backup ports (tap for a cloud IP)'
+    intro = ('Checks what Meraki devices on this port need: DNS and TLS to the dashboard and API, '
+             'backup cloud ports TCP 80/443/7734/7752, NTP to pool.ntp.org and the NAT type '
+             'AutoVPN will see. For an exact port test, enter a cloud address from Help > Firewall info.')
+
+
+class ProxyScreen(DiagnosticScreen):
+    title = 'Proxy / Captive'
+    cfg_key = 'proxy_target'
+    kind = 'proxy'
+    optional_target = True
+    blank_label = 'Well-known sites (tap to add one)'
+    intro = ('Looks for anything between this port and the internet: captive-portal redirects, '
+             'proxy headers, HTTP leaving by a different address, WPAD, and TLS inspection '
+             '(certificates re-signed by a firewall). Add a site users report problems with.')
+
+
+class EgressScreen(DiagnosticScreen):
+    title = 'Egress Ports'
+    cfg_key = 'egress_target'
+    kind = 'egress'
+    optional_target = True
+    blank_label = '25 common ports to portquiz.net (tap to change)'
+    intro = ('Tries outbound TCP ports to portquiz.net, which answers on every port, so a failure '
+             'means something on the way blocked it. Enter ports (22,443,8000-8010), or a host '
+             'and ports for your own server (vpn.example.com 443,1194). TCP only; up to 128 ports.')
+
+
 class DuplicateScreen(DiagnosticScreen):
     title = 'Duplicate IP'
     cfg_key = 'duplicate_target'

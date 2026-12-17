@@ -312,7 +312,7 @@ class CloudMenu(unittest.TestCase):
                 labels = [t.label for t in menu.tabs]
                 self.assertEqual(labels, ['Link', 'Tests', 'Cloud', 'Discover', 'Device'])
                 menu.select_tab(2)
-                self.assertEqual([t.label for t in menu.tiles], ['365 / Teams', 'NAT / STUN', 'NTP Check'])
+                self.assertEqual([t.label for t in menu.tiles][:3], ['365 / Teams', 'NAT / STUN', 'NTP Check'])
                 for cls in (NtpScreen, NatScreen, M365Screen):
                     s = cls(app); app.push(s)
                     self.assertTrue(s.btn_target.label.endswith(')'), s.btn_target.label)

@@ -38,6 +38,7 @@ public abstract class Screen
         ["BluetoothScreen"] = "discover", ["BtRadarScreen"] = "discover", ["BtFindScreen"] = "discover", ["BtDetailScreen"] = "discover",
         ["HeatmapSetupScreen"] = "discover", ["SurveyScreen"] = "discover", ["SurveyPointScreen"] = "discover",
         ["NtpScreen"] = "cloud", ["NatScreen"] = "cloud", ["M365Screen"] = "cloud",
+        ["MerakiScreen"] = "cloud", ["ProxyScreen"] = "cloud", ["EgressScreen"] = "cloud", ["SnmpScreen"] = "discover",
         ["InterfaceScreen"] = "device", ["SettingsScreen"] = "device", ["UpdateScreen"] = "device", ["RotateScreen"] = "device",
         ["IpConfigScreen"] = "device", ["UsbPrepScreen"] = "device", ["SmbShareScreen"] = "device",
     };
@@ -52,7 +53,8 @@ public abstract class Screen
         ["WolScreen"] = "wol", ["WifiScreen"] = "wifi", ["WifiDetailScreen"] = "wifi", ["ChannelScreen"] = "wifi",
         ["BluetoothScreen"] = "bluetooth", ["BtRadarScreen"] = "radar", ["BtFindScreen"] = "radar", ["BtDetailScreen"] = "bluetooth",
         ["HeatmapSetupScreen"] = "survey", ["SurveyScreen"] = "survey", ["SurveyPointScreen"] = "survey",
-        ["NtpScreen"] = "ntp", ["NatScreen"] = "nat", ["M365Screen"] = "m365", ["InterfaceScreen"] = "interfaces",
+        ["NtpScreen"] = "ntp", ["NatScreen"] = "nat", ["M365Screen"] = "m365",
+        ["MerakiScreen"] = "meraki", ["ProxyScreen"] = "proxy", ["EgressScreen"] = "egress", ["SnmpScreen"] = "snmp", ["InterfaceScreen"] = "interfaces",
         ["SettingsScreen"] = "settings", ["UpdateScreen"] = "update", ["RotateScreen"] = "rotate", ["IpConfigScreen"] = "ip",
         ["UsbPrepScreen"] = "usb", ["SmbShareScreen"] = "smb", ["KeyboardScreen"] = "keyboard", ["CalibrateScreen"] = "calibrate",
         ["PowerScreen"] = "power", ["ResultDetailScreen"] = "file",

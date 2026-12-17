@@ -2,10 +2,10 @@
 
 [Full installation and user guide](../README.md) · [PDF guide](../PiNetMon-Installation-and-User-Guide.pdf)
 
-A tour of PiNetMon on the 3.5" touchscreen. The main screenshots now show the default
-**480 × 320 landscape** layout, with compact controls and instant page jumps. A complete
-portrait set is also regenerated under `screenshots/portrait/`; saved orientations remain
-supported. Raspberry Pi 3 is the minimum; Raspberry Pi 4 is recommended. Cable Test is
+A tour of PiNetMon on a 3.5" screen. Every screenshot is rendered at the Waveshare
+PocketTerm35 specification: **640 × 480** with fonts and spacing drawn at **1.33× (4∕3)
+scale**. The 480 × 320 touchscreen and portrait layouts show the same screens with
+proportionally smaller type; every tool, RAW view and page works the same way. Raspberry Pi 3 is the minimum; Raspberry Pi 4 is recommended. Cable Test is
 experimental and uses only the Pi 4 internal Ethernet port, not USB adapters.
 
 All names, addresses, measurements and cable faults shown are **simulated sample data**.
@@ -17,7 +17,7 @@ Open **Device → Settings → Device name** to enter a name for the unit. It ap
 beneath PiNetMon on the next boot or app restart. Clear the entry and tap OK to
 restore the original tagline.
 
-![Named boot screen](screenshots/00-boot-named-landscape.png)
+![Named boot screen](screenshots/00-boot-named-pocketterm35.png)
 
 ## AutoTest
 
@@ -404,6 +404,15 @@ offers (file transfer, audio, hands-free…).
 
 ---
 
+## 13b. SNMP
+
+![SNMP results](screenshots/63-snmp.png)
+![SNMP RAW evidence](screenshots/63-snmp-raw.png)
+
+Open **Discover → SNMP**. Enter a switch address (blank = gateway) and the read community, then
+Start. It reports the name, vendor, model, uptime and interfaces, then finds which port this Pi
+(or a MAC or IP you enter under **Find**) is plugged into, with its VLAN and port description.
+
 ## 14. Interfaces
 
 ![Interfaces](screenshots/23-interfaces.png)
@@ -501,11 +510,9 @@ Captures, scans and speed tests keep running in the background.
 
 ## 19. Portrait layout
 
-![Portrait: main menu](screenshots/portrait/01-menu.png) ![Portrait: Port Info](screenshots/32-portrait-port-info.png)
-
 Landscape is the default for new installs. Saved portrait and explicit rotations are
 preserved. Device → Settings → Rotate screen changes the orientation and prompts for
-recalibration. The 320 × 480 layout retains the same four menu tabs and uses a vertical
+recalibration. The 320 × 480 layout retains the same five menu tabs and uses a vertical
 stack of result cards, with page controls and full-text popups.
 
 ## 20. Blink Port
@@ -552,10 +559,10 @@ not a new network capture.
 
 ## 22. Boot and power screens
 
-![SPI boot screen](screenshots/portrait/00-boot-portrait.png)
-![Pi Restarting](screenshots/portrait/00-restarting-portrait.png)
-![Shutdown in progress](screenshots/portrait/00-stopping-portrait.png)
-![Safe power removal preview](screenshots/portrait/00-shutdown-portrait.png)
+![SPI boot screen](screenshots/00-boot-pocketterm35.png)
+![Pi Restarting](screenshots/00-restarting-pocketterm35.png)
+![Shutdown in progress](screenshots/00-stopping-pocketterm35.png)
+![Safe power removal preview](screenshots/00-shutdown-pocketterm35.png)
 
 These are **previews** of the lifecycle graphics. The boot screen starts when the Linux SPI
 framebuffer is ready, not during the earlier firmware stage. Restart/shutdown screens are
@@ -600,7 +607,7 @@ Even an HTTP error confirms an HTTPS response, not a healthy application. The re
 shown here are simulated. All three tools support Graphical/RAW, Start/Stop and Back.
 
 
-## 25b. Cloud: 365 / Teams, NAT / STUN and NTP Check
+## 25b. Cloud: 365 / Teams, NAT / STUN, NTP Check, Meraki Cloud, Proxy / Captive and Egress Ports
 
 The **Cloud** tab checks services beyond the site's own network. The target field is optional
 in all three. Results here are simulated.
@@ -627,6 +634,26 @@ UDP blocked. It also compares the UDP and HTTPS public addresses.
 public NTP, and compares each with the others. Here a domain controller is 94 seconds out.
 This Pi's clock is shown against the consensus; over 5 minutes is red because Kerberos sign-in
 fails beyond that.
+
+![Meraki Cloud results](screenshots/60-meraki-cloud.png)
+![Meraki Cloud RAW evidence](screenshots/60-meraki-cloud-raw.png)
+
+**Meraki Cloud** checks dashboard DNS and TLS, the backup cloud ports TCP 80/443/7734/7752, NTP
+to pool.ntp.org and the NAT type AutoVPN will see. Here 7734 and 7752 are dropped and the NAT is
+symmetric, so both verdicts lead.
+
+![Proxy / Captive results](screenshots/61-proxy-captive.png)
+![Proxy / Captive RAW evidence](screenshots/61-proxy-captive-raw.png)
+
+**Proxy / Captive** looks for captive-portal redirects, proxy headers, HTTP leaving by a
+different public address, WPAD and TLS inspection. Here a firewall re-signs HTTPS and a Squid
+proxy handles plain HTTP.
+
+![Egress Ports results](screenshots/62-egress-ports.png)
+![Egress Ports RAW evidence](screenshots/62-egress-ports-raw.png)
+
+**Egress Ports** tries outbound TCP to portquiz.net (which answers on every port) and reports
+each port as open, rejected, dropped or intercepted.
 
 ## 26. Cable Test - Pi 4 onboard Ethernet only
 
@@ -676,18 +703,18 @@ plan, with the raw readings below.
 
 The `--device pocketterm35` build on its 640 × 480 panel. Fonts and spacing are drawn
 natively at 4∕3 scale, so pages hold more (DNS Compare shows three rows of cards). The full
-set is in `screenshots/pocketterm35/`; regenerate it with
+set is in `screenshots/`; regenerate it with
 `python3 tools/make_screenshots.py docs/screenshots/pocketterm35 --size 640x480`.
 
-![D-pad focus on the main menu](screenshots/pocketterm35/45-dpad-focus.png)
-![Port Info](screenshots/pocketterm35/02-port-info.png)
-![DNS Compare](screenshots/pocketterm35/07-dns-compare.png)
-![Ping chart](screenshots/pocketterm35/04b-ping-chart.png)
-![Heat map survey](screenshots/pocketterm35/49-heatmap-survey-grid.png)
-![Text entry with the built-in keyboard](screenshots/pocketterm35/27-keyboard.png)
-![Low power marker](screenshots/pocketterm35/46-low-power.png)
-![Settings with the Battery tile](screenshots/pocketterm35/47-settings-low-power.png)
-![Safe to switch off](screenshots/pocketterm35/00-shutdown-pocketterm35.png)
+![D-pad focus on the main menu](screenshots/45-dpad-focus.png)
+![Port Info](screenshots/02-port-info.png)
+![DNS Compare](screenshots/07-dns-compare.png)
+![Ping chart](screenshots/04b-ping-chart.png)
+![Heat map survey](screenshots/49-heatmap-survey-grid.png)
+![Text entry with the built-in keyboard](screenshots/27-keyboard.png)
+![Low power marker](screenshots/46-low-power.png)
+![Settings with the Battery tile](screenshots/47-settings-low-power.png)
+![Safe to switch off](screenshots/00-shutdown-pocketterm35.png)
 
 The D-pad moves the white focus ring. Start, A or X presses; Select, B or Y goes back; L
 and R scroll or turn pages. Settings shows a Battery tile in place of Calibrate touch and

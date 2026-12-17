@@ -127,6 +127,7 @@ public static class Cli
         UpdateScreenChecks(Check);
         CableChecks(Check);
         PanelChecks(Check);
+        NewToolChecks(Check);
         var (src, so) = N.Sh(new[] { "sh", "-c", "echo sh-ok" }, 5);
         Check("N.Sh", src == 0 && so.Trim() == "sh-ok", $"rc={src}");
         var swc = System.Diagnostics.Stopwatch.StartNew();
@@ -144,6 +145,134 @@ public static class Cli
 
     /// <summary>Screensaver on a rotated SPI panel: only the rows the ball crosses are written, and
     /// the panel always matches a full redraw.</summary>
+    /// <summary>Meraki / Proxy / Egress helpers and SNMP against a small agent on localhost.</summary>
+    static void NewToolChecks(Action<string, bool, string> check)
+    {
+        var (h, p) = CloudChecks.ParseEgressTarget("vpn.example.com 443,1194");
+        check("Egress: host and ports", h == "vpn.example.com" && p.SequenceEqual(new[] { 443, 1194 }), $"{h} {string.Join(',', p)}");
+        (h, p) = CloudChecks.ParseEgressTarget("443, 8000-8002");
+        check("Egress: port list to portquiz", h == CloudChecks.PortQuiz && p.SequenceEqual(new[] { 443, 8000, 8001, 8002 }), string.Join(',', p));
+        (h, p) = CloudChecks.ParseEgressTarget("srv:4443");
+        check("Egress: host:port", h == "srv" && p.SequenceEqual(new[] { 4443 }), $"{h} {string.Join(',', p)}");
+        check("Egress: capped at 128", CloudChecks.ParsePorts("1-60000")!.Count == CloudChecks.EgressMax && CloudChecks.ParsePorts("70000") == null, "");
+        check("Meraki ranges", CloudChecks.InMerakiRange("216.157.130.4") && !CloudChecks.InMerakiRange("13.107.6.152"), "");
+        check("Public CA list", CloudChecks.IsPublicCa("Google Trust Services") && !CloudChecks.IsPublicCa("Contoso Issuing CA"), "");
+
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        int lport = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        var serve = Task.Run(() =>
+        {
+            using var c = listener.AcceptSocket();
+            c.Receive(new byte[100]);
+            c.Send(System.Text.Encoding.ASCII.GetBytes("HTTP/1.0 200 OK\r\n\r\nPort test successful!"));
+        });
+        var tr = CloudChecks.TcpProbe("lo", System.Net.IPAddress.Loopback, "127.0.0.1", lport, 2, System.Text.Encoding.ASCII.GetBytes("GET /\r\n\r\n"), 600);
+        serve.Wait(2000);
+        listener.Stop();
+        check("TcpProbe open + reply", tr.State == "open" && System.Text.Encoding.ASCII.GetString(tr.Reply).Contains("Port test successful"), tr.State);
+        check("TcpProbe refused", CloudChecks.TcpProbe("lo", System.Net.IPAddress.Loopback, "127.0.0.1", lport, 1).State == "refused", "");
+
+        foreach (var oid in new[] { "1.3.6.1.2.1.1.5.0", "1.3.6.1.4.1.29671.1", "1.3.6.1.2.1.17.7.1.2.2.1.2.4094.255.1.128.0.0.1" })
+            check($"BER OID {oid}", Snmp.DecOid(Snmp.EncOid(oid)[2..]) == oid, Snmp.DecOid(Snmp.EncOid(oid)[2..]));
+        check("BER negative int", Snmp.DecTlv(Snmp.EncInt(-129), 0).Value.SequenceEqual(new byte[] { 0xFF, 0x7F }), "");
+        check("MAC formats", new[] { "DC-A6-32-01-02-03", "dca6.3201.0203", "dca632010203" }.All(m => Snmp.NormMac(m) == "dc:a6:32:01:02:03"), "");
+        check("Uptime text", Snmp.UptimeText(100 * (86400 + 7200 + 180)) == "1 d 2 h 3 m", Snmp.UptimeText(100 * (86400 + 7200 + 180)));
+        check("Vendor", Snmp.VendorOf("1.3.6.1.4.1.29671.2") == "Cisco Meraki", "");
+
+        // A v2c agent: HPE switch, this test's MAC on port 2 (VLAN 20), eight MACs on uplink 49.
+        const string mac = "dc:a6:32:01:02:03";
+        var mib = new SortedDictionary<string, (byte, byte[])>(Comparer<string>.Create((a, b) => Snmp.Compare(Snmp.OidKey(a), Snmp.OidKey(b))));
+        byte[] Str(string x) => System.Text.Encoding.UTF8.GetBytes(x);
+        mib["1.3.6.1.2.1.1.1.0"] = (Snmp.OCTETS, Str("HPE 2930F-48G Switch"));
+        mib["1.3.6.1.2.1.1.2.0"] = (Snmp.OID, Snmp.EncOid("1.3.6.1.4.1.11.2.3.7.11.181")[2..]);
+        mib["1.3.6.1.2.1.1.3.0"] = (Snmp.TICKS, BitConverter.GetBytes(100 * (86400 * 3 + 3600 * 4 + 300)).Reverse().ToArray());
+        mib["1.3.6.1.2.1.1.5.0"] = (Snmp.OCTETS, Str("kent-sw01"));
+        foreach (var i in new[] { 1, 2, 49 })
+        {
+            mib[$"1.3.6.1.2.1.2.2.1.8.{i}"] = (Snmp.INT, new[] { (byte)(i == 1 ? 2 : 1) });
+            mib[$"1.3.6.1.2.1.31.1.1.1.1.{i}"] = (Snmp.OCTETS, Str(i.ToString()));
+            mib[$"1.3.6.1.2.1.31.1.1.1.18.{i}"] = (Snmp.OCTETS, Str(i == 2 ? "Desk 2.14" : ""));
+            mib[$"1.3.6.1.2.1.17.1.4.1.2.{i}"] = (Snmp.INT, new[] { (byte)i });
+        }
+        mib[$"1.3.6.1.2.1.17.7.1.2.2.1.2.20.{Snmp.MacIndex(mac)}"] = (Snmp.INT, new byte[] { 2 });
+        for (int k = 0; k < 8; k++) mib[$"1.3.6.1.2.1.17.7.1.2.2.1.2.1.0.1.2.3.4.{k}"] = (Snmp.INT, new byte[] { 49 });
+        var keys = mib.Keys.ToList();
+        using var agent = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork, System.Net.Sockets.SocketType.Dgram, System.Net.Sockets.ProtocolType.Udp);
+        agent.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+        var stop = false;
+        var agentThread = new Thread(() =>
+        {
+            var buf = new byte[65535];
+            while (!stop)
+            {
+                if (!agent.Poll(100_000, System.Net.Sockets.SelectMode.SelectRead)) continue;
+                System.Net.EndPoint from = new System.Net.IPEndPoint(System.Net.IPAddress.Any, 0);
+                int n = agent.ReceiveFrom(buf, ref from);
+                var parts = Snmp.DecChildren(Snmp.DecTlv(buf[..n], 0).Value);
+                var f = Snmp.DecChildren(parts[2].Value);
+                int rid = (int)f[0].Value.Aggregate(0L, (a, x) => a << 8 | x);
+                int maxrep = f[2].Value.Length > 0 ? f[2].Value[^1] : 0;
+                var oids = Snmp.DecChildren(f[3].Value).Select(vb => Snmp.DecOid(Snmp.DecChildren(vb.Value)[0].Value)).ToList();
+                var binds = new List<(string, byte, byte[])>();
+                string? Next(string o) => keys.FirstOrDefault(k => Snmp.Compare(Snmp.OidKey(k), Snmp.OidKey(o)) > 0);
+                if (parts[2].Tag == Snmp.GET)
+                    foreach (var o in oids) binds.Add(mib.TryGetValue(o, out var v) ? (o, v.Item1, v.Item2) : (o, Snmp.NO_SUCH_OBJECT, Array.Empty<byte>()));
+                else
+                {
+                    var cur = oids[0];
+                    for (int r = 0; r < Math.Max(1, maxrep); r++)
+                    {
+                        var nx = Next(cur);
+                        if (nx == null) { binds.Add((cur, Snmp.END_OF_MIB, Array.Empty<byte>())); break; }
+                        binds.Add((nx, mib[nx].Item1, mib[nx].Item2)); cur = nx;
+                    }
+                }
+                var body = binds.SelectMany(b => Snmp.Tlv(Snmp.SEQ, Snmp.EncOid(b.Item1).Concat(Snmp.Tlv(b.Item2, b.Item3)).ToArray())).ToArray();
+                var pdu = Snmp.Tlv(Snmp.RESPONSE, Snmp.EncInt(rid).Concat(Snmp.EncInt(0)).Concat(Snmp.EncInt(0)).Concat(Snmp.Tlv(Snmp.SEQ, body)).ToArray());
+                agent.SendTo(Snmp.Tlv(Snmp.SEQ, Snmp.EncInt(1).Concat(Snmp.Tlv(Snmp.OCTETS, Str("public"))).Concat(pdu).ToArray()), from);
+            }
+        }) { IsBackground = true };
+        agentThread.Start();
+        int savedPort = Snmp.Port;
+        Snmp.Port = ((System.Net.IPEndPoint)agent.LocalEndPoint!).Port;
+        List<Card> Cards(string find)
+        {
+            var job = new DiagJob(j => Snmp.Run(j, "lo", "127.0.0.1", "public", find));
+            var until = DateTime.UtcNow.AddSeconds(20);
+            while (job.Running && DateTime.UtcNow < until) Thread.Sleep(20);
+            return job.Results;
+        }
+        var c1 = Cards(mac);
+        string V(List<Card> cs, string t) => cs.FirstOrDefault(x => x.Title == t)?.Value ?? "(none)";
+        string Dt(List<Card> cs, string t) => cs.FirstOrDefault(x => x.Title == t)?.Detail ?? "";
+        if (V(c1, "Interface") == "No active link" || V(c1, "Interface") == "IPv4 required")
+            check("SNMP agent test", true, "skipped: loopback has no IPv4 here");
+        else
+        {
+            check("SNMP v2c answer", V(c1, "SNMP") == "Answering (v2c)", V(c1, "SNMP"));
+            check("SNMP name + vendor", V(c1, "Name") == "kent-sw01" && Dt(c1, "Name") == "HPE", $"{V(c1, "Name")} {Dt(c1, "Name")}");
+            check("SNMP uptime", V(c1, "Uptime") == "3 d 4 h 5 m", V(c1, "Uptime"));
+            check("SNMP interfaces", V(c1, "Interfaces") == "2 up of 3", V(c1, "Interfaces"));
+            check("SNMP MAC to port", V(c1, $"Find {mac}") == "2" && Dt(c1, $"Find {mac}").Contains("VLAN 20") && Dt(c1, $"Find {mac}").Contains("Desk 2.14"), $"{V(c1, $"Find {mac}")} {Dt(c1, $"Find {mac}")}");
+            var c2 = Cards("00:01:02:03:04:05");
+            check("SNMP uplink flagged", V(c2, "Find 00:01:02:03:04:05") == "49" && V(c2, "Port carries") == "8 MAC addresses", V(c2, "Port carries"));
+        }
+        stop = true;
+        agentThread.Join(1000);
+        Snmp.Port = savedPort;
+
+        using var canvas = new Canvas(480, 320, 1);
+        var app = new App(Config.InMemory(), canvas, headless: true);
+        var pages = MenuScreen.BuildPages();
+        check("Cloud tab has six tools", pages[2].Tools.Select(t => t.Name).SequenceEqual(new[] { "365 / Teams", "NAT / STUN", "NTP Check", "Meraki Cloud", "Proxy / Captive", "Egress Ports" }), string.Join(",", pages[2].Tools.Select(t => t.Name)));
+        check("Discover ends with SNMP", pages[3].Tools.Last().Name == "SNMP" && pages[3].Tools.Length == 6, "");
+        foreach (var name in new[] { "meraki", "proxy", "egress", "snmp" }) check($"Icon {name}", Icons.Has(name), "");
+        var snmp = new SnmpScreen(app);
+        app.Push(snmp);
+        check("SNMP chips", snmp.ChipLabels.SequenceEqual(new[] { "Community: public", "Find: this Pi" }), string.Join("|", snmp.ChipLabels));
+    }
+
     static void PanelChecks(Action<string, bool, string> check)
     {
         foreach (var (name, rotation) in new[] { ("landscape", "landscape"), ("portrait", "portrait") })
@@ -475,10 +604,9 @@ public static class Cli
 /// <summary>Offscreen render of every screen, with demo data where hardware would normally supply it.</summary>
 static class Screenshots
 {
+    // Documentation screenshots use the PocketTerm35 specification: 640 x 480 at 1.33x (4/3) scale.
     static readonly (string Name, string Device, int W, int H)[] Targets =
     {
-        ("landscape", "standard", 480, 320),
-        ("portrait", "standard", 320, 480),
         ("pocketterm35", "pocketterm35", 640, 480),
     };
 
@@ -486,7 +614,7 @@ static class Screenshots
     {
         foreach (var (name, dev, w, h) in Targets)
         {
-            var outDir = Path.Combine(dir, name);
+            var outDir = dir;
             Directory.CreateDirectory(outDir);
             var profile = Device.SetCurrent(dev);
             using var canvas = new Canvas(w, h, profile.UiScale((w, h)));

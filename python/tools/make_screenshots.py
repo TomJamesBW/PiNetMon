@@ -831,13 +831,11 @@ def main():
 
     # Keyboard, calibration, screensaver
     kb = KeyboardScreen(app, "Ping target", "192.168.10.", lambda v: None); app.push(kb)
-    if POCKET:
-        snap(app, "27-keyboard", "Text entry with the built-in keyboard"); app.pop()
-    else:
-        snap(app, "27-keyboard", "On-screen keyboard"); kb.shift(); kb.sym()
-        snap(app, "28-keyboard-symbols", "On-screen keyboard: symbols"); app.pop()
-        cal = CalibrateScreen(app); app.push(cal); cal.idx = 1
-        snap(app, "29-calibration", "Touch calibration"); app.pop()
+    snap(app, "27-keyboard", "Text entry with the built-in keyboard" if POCKET else "On-screen keyboard")
+    kb.shift(); kb.sym()
+    snap(app, "28-keyboard-symbols", "On-screen keyboard: symbols"); app.pop()
+    cal = CalibrateScreen(app); app.push(cal); cal.idx = 1
+    snap(app, "29-calibration", "Touch calibration (touch builds)"); app.pop()
     ss = ScreensaverScreen(app); ss.x, ss.y, ss.vx, ss.vy, ss.ci, ss.trail = 120, 230, 150, -110, 0, []
     for _ in range(70):
         ss.last -= 1 / 30; ss.update()
@@ -922,6 +920,51 @@ def main():
             ("Public: time.google.com", "Agrees", "Stratum 1 · ref GOOG · delay 12 ms", T.GOOD)],
             "Interface eth0, source 192.168.10.37/24\nNTP query to 192.168.10.5 (192.168.10.5) UDP 123\nNTP query to 192.168.10.1 (192.168.10.1) UDP 123\nNTP query to time.cloudflare.com (198.51.100.50) UDP 123\nYour server: 192.168.10.5: +94.31 s vs others. Stratum 3 · ref 192.168.10.1 · delay 1 ms"),
     ]
+    from netmon.screens.diagnostics import MerakiScreen, ProxyScreen, EgressScreen
+    from netmon.screens.snmp import SnmpScreen
+    examples += [
+        (MerakiScreen, "60-meraki-cloud", "Meraki Cloud", [
+            ("Verdict: backup ports", "Blocked: TCP 7734, 7752", "Allow TCP 80, 443, 7734, 7752 and UDP 7351 to the ranges in Help > Firewall info", T.BAD),
+            ("Verdict: AutoVPN", "Unfriendly NAT", "Symmetric NAT: the public port changes per destination. Use 1:1 NAT or a fixed source port upstream.", T.BAD),
+            ("DNS", "209.206.58.10", "dashboard.meraki.com · Meraki-owned address", T.GOOD),
+            ("dashboard.meraki.com", "24 ms · TLS OK", "DigiCert Inc", T.GOOD),
+            ("api.meraki.com", "25 ms · TLS OK", "DigiCert Inc", T.GOOD),
+            ("TCP 443", "Open · 24 ms", "Cloud (HTTPS)", T.GOOD),
+            ("TCP 80", "Open · 23 ms", "Backup cloud, firmware", T.GOOD),
+            ("TCP 7734", "No answer", "Backup cloud connection: likely blocked outbound", T.BAD),
+            ("TCP 7752", "No answer", "Backup firmware downloads: likely blocked outbound", T.BAD),
+            ("NTP (pool.ntp.org)", "Reply", "UDP 123 · 198.51.100.9 · stratum 2", T.GOOD),
+            ("AutoVPN NAT", "Unfriendly", "Symmetric NAT: the public port changes per destination.", T.BAD)],
+            "Interface eth0, source 192.168.10.37/24\n$ dig -4 -b 192.168.10.37 +time=2 +tries=1 +short dashboard.meraki.com A\n209.206.58.10\nTLS to dashboard.meraki.com (209.206.58.10:443)\nTCP ports to dashboard.meraki.com (209.206.58.10)\nTCP 7734: No answer. Backup cloud connection: likely blocked outbound\nUDP 7351 (the main device tunnel) cannot be confirmed from a non-Meraki device."),
+        (ProxyScreen, "61-proxy-captive", "Proxy / Captive", [
+            ("Verdict: TLS inspection", "By Example Firewall", "HTTPS is decrypted and re-signed. Pinned apps (Teams, Meraki, updates) may break.", T.BAD),
+            ("Verdict: proxy", "Web traffic is proxied", "via: 1.1 proxy.corp.example (squid)", T.WARN),
+            ("HTTP connectivitycheck.gstatic.com", "Expected answer", "HTTP 204, not intercepted", T.GOOD),
+            ("Proxy headers", "via", "Added on the way to www.msftconnecttest.com", T.WARN),
+            ("HTTP vs HTTPS egress", "Different addresses", "HTTP 203.0.113.90, HTTPS 203.0.113.77: web traffic goes through a proxy", T.WARN),
+            ("WPAD", "Not published", "No automatic proxy in DNS", T.GOOD),
+            ("TLS www.google.com", "Inspected", "Signed by Example Firewall, not a public CA", T.BAD),
+            ("TLS www.microsoft.com", "Genuine", "Microsoft Corporation", T.GOOD),
+            ("TLS github.com", "Inspected", "Signed by Example Firewall, not a public CA", T.BAD)],
+            "Interface eth0, source 192.168.10.37/24\n$ curl -4 --interface eth0 --noproxy * --silent --show-error --include --max-time 6 -- http://connectivitycheck.gstatic.com/generate_204\nHTTP/1.1 204 No Content\nTLS www.google.com: Inspected. Signed by Example Firewall, not a public CA"),
+        (EgressScreen, "62-egress-ports", "Egress Ports", [
+            ("Verdict", "20 open · 4 blocked · 1 intercepted", "Outbound TCP from 192.168.10.37 to portquiz.net", T.WARN),
+            ("Blocked", "23 telnet, 25 smtp, 445 smb, 1433 mssql", "Reset = firewall rejects; no answer = firewall drops", T.BAD),
+            ("Intercepted", "8080 http-proxy", "A firewall, proxy or ISP answered instead of the test server", T.WARN),
+            ("Open", "21 ftp, 22 ssh, 53 dns, 80 http, 110 pop3, 143 imap, 443 https, 465 smtps, 587 submission, 993 imaps …", "", T.GOOD),
+            ("Test server", "portquiz.net", "198.51.100.60 · 25 TCP ports", T.GOOD)],
+            "Interface eth0, source 192.168.10.37/24\n22 ssh: open (18 ms)\n23 telnet: blocked, reset (rejected)\n25 smtp: blocked, no answer (dropped)\n443 https: open (17 ms)\n445 smb: blocked, no answer (dropped)\n8080 http-proxy: connected, but another device answered"),
+        (SnmpScreen, "63-snmp", "SNMP", [
+            ("SNMP", "Answering (v2c)", "192.168.10.2 · community accepted", T.GOOD),
+            ("Name", "kent-sw01", "HPE Aruba", T.GOOD),
+            ("Description", "Aruba JL261A 2930F-24G-PoE+-4SFP Switch, revision WC.16.11", "", T.GOOD),
+            ("Uptime", "41 d 6 h 12 m", "Since the SNMP agent last restarted", T.GOOD),
+            ("Location", "Comms room, ground floor", "Contact: IT Service Desk", T.GOOD),
+            ("Interfaces", "18 up of 28", "Full list in RAW", T.GOOD),
+            ("Find this Pi (eth0)", "1/1/14", "VLAN 20 · \"Desk 2.14\" · bridge port 14", T.GOOD)],
+            "Interface eth0, source 192.168.10.37/24\nSNMP v2c GET system to 192.168.10.2:161\nInterfaces (name · state · speed · description):\n  1/1/1 · up · 1 G · AP-Reception\n  1/1/14 · up · 1 G · Desk 2.14\n  1/1/28 · up · 10 G · Uplink core\nLooking for b8:27:eb:4a:10:37 in the forwarding tables"),
+    ]
+    cfg.data.update(snmp_target="192.168.10.2")
     for cls, name, title, rows, raw in examples:
         screen = cls(app)
         screen.job = SimpleNamespace(running=False, results=[dict(title=t, value=v, detail=d, colour=c)

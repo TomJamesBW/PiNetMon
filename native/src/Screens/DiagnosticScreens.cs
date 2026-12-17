@@ -86,6 +86,36 @@ public sealed class M365Screen : DiagnosticScreen
     public M365Screen(App app) : base(app) { Title = "365 / Teams"; }
 }
 
+public sealed class MerakiScreen : DiagnosticScreen
+{
+    protected override string? CfgKey => "meraki_target";
+    protected override string Kind => "meraki";
+    protected override bool OptionalTarget => true;
+    protected override string BlankLabel => "Dashboard & backup ports (tap for a cloud IP)";
+    protected override string Intro => "Checks what Meraki devices on this port need: DNS and TLS to the dashboard and API, backup cloud ports TCP 80/443/7734/7752, NTP to pool.ntp.org and the NAT type AutoVPN will see. For an exact port test, enter a cloud address from Help > Firewall info.";
+    public MerakiScreen(App app) : base(app) { Title = "Meraki Cloud"; }
+}
+
+public sealed class ProxyScreen : DiagnosticScreen
+{
+    protected override string? CfgKey => "proxy_target";
+    protected override string Kind => "proxy";
+    protected override bool OptionalTarget => true;
+    protected override string BlankLabel => "Well-known sites (tap to add one)";
+    protected override string Intro => "Looks for anything between this port and the internet: captive-portal redirects, proxy headers, HTTP leaving by a different address, WPAD, and TLS inspection (certificates re-signed by a firewall). Add a site users report problems with.";
+    public ProxyScreen(App app) : base(app) { Title = "Proxy / Captive"; }
+}
+
+public sealed class EgressScreen : DiagnosticScreen
+{
+    protected override string? CfgKey => "egress_target";
+    protected override string Kind => "egress";
+    protected override bool OptionalTarget => true;
+    protected override string BlankLabel => "25 common ports to portquiz.net (tap to change)";
+    protected override string Intro => "Tries outbound TCP ports to portquiz.net, which answers on every port, so a failure means something on the way blocked it. Enter ports (22,443,8000-8010), or a host and ports for your own server (vpn.example.com 443,1194). TCP only; up to 128 ports.";
+    public EgressScreen(App app) : base(app) { Title = "Egress Ports"; }
+}
+
 public sealed class DuplicateScreen : DiagnosticScreen
 {
     protected override string? CfgKey => "duplicate_target";

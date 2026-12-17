@@ -122,6 +122,34 @@ def tool_icon(s, name, box, colour, width=2):
         circle(0, 0, 10)
         line((0, -6), (0, 0), (5, 3))
         dot(0, 0, 1.6)
+    elif name == 'Meraki Cloud':       # device linked up to a cloud
+        lumps = ((-5, -2, 4.5), (1, -5, 5.5), (6, -1, 4))
+        top = []
+        for i in range(40):
+            x = -9.5 + i * 19.5 / 39
+            ys = [cy - math.sqrt(r * r - (x - cx) ** 2) for cx, cy, r in lumps if abs(x - cx) <= r]
+            top.append((x, min(ys + [3])))
+        poly(*top, (10, 3), (-9.5, 3))
+        line((0, 3), (0, 7))
+        rect(-4, 7, 8, 4, r=1)
+    elif name == 'Proxy / Captive':    # a padlock sitting in the path
+        line((-11, 3), (-6, 3))
+        line((6, 3), (11, 3))
+        rect(-6, -1, 12, 9, r=1)
+        arc(0, -1, 4, 0, math.pi)
+        dot(0, 3.5, 1.6)
+    elif name == 'Egress Ports':       # an arrow leaving through a gap in a wall
+        line((3, -11), (3, -4), width=width + 1)
+        line((3, 4), (3, 11), width=width + 1)
+        line((-11, 0), (10, 0))
+        line((6, -4), (10, 0), (6, 4))
+    elif name == 'SNMP':               # a switch with one port picked out
+        rect(-11, -3, 22, 10, r=2)
+        for a in (-8, -3, 2):
+            rect(a, 0, 3, 3, width=max(1, width - 1), r=0)
+        fill((7, 0), (10, 0), (10, 3), (7, 3))
+        line((8.5, -11), (8.5, -6))
+        fill((5.5, -7), (11.5, -7), (8.5, -4))
     elif name == 'Network Scan':       # radar sweep
         arc(-8, 8, 8, 0, math.pi / 2)
         arc(-8, 8, 14, 0, math.pi / 2)

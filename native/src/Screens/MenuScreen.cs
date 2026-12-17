@@ -57,11 +57,14 @@ public sealed class MenuScreen : Screen
             new("MTU / Path MTU", "Find packet size limits", "mtu", a => new MtuScreen(a)),
             new("Port Spoof", "Open & shut ports here", "portspoof", a => new PortSpoofScreen(a)),
         }),
-        new Category("Cloud", "Internet services, time & NAT", T.CATEGORIES["cloud"], new ToolSpec[]
+        new Category("Cloud", "Internet services & firewalls", T.CATEGORIES["cloud"], new ToolSpec[]
         {
             new("365 / Teams", "Microsoft 365 readiness", "m365", a => new M365Screen(a)),
             new("NAT / STUN", "NAT type & UDP path", "nat", a => new NatScreen(a)),
             new("NTP Check", "Time sources & offset", "ntp", a => new NtpScreen(a)),
+            new("Meraki Cloud", "Dashboard & AutoVPN", "meraki", a => new MerakiScreen(a)),
+            new("Proxy / Captive", "Portals, proxies & TLS", "proxy", a => new ProxyScreen(a)),
+            new("Egress Ports", "Outbound firewall rules", "egress", a => new EgressScreen(a)),
         }),
         new Category("Discover", "Explore & capture", T.CATEGORIES["discover"], new ToolSpec[]
         {
@@ -70,6 +73,7 @@ public sealed class MenuScreen : Screen
             new("Capture", "Record & inspect traffic", "capture", a => new CaptureScreen(a)),
             new("Wi-Fi", "Survey & connect", "wifi", a => new WifiScreen(a)),
             new("Bluetooth", "Devices & beacons", "bluetooth", a => new BluetoothScreen(a)),
+            new("SNMP", "Switch info & MAC to port", "snmp", a => new SnmpScreen(a)),
         }),
         new Category("Device", "Connect & configure", T.CATEGORIES["device"], new ToolSpec[]
         {

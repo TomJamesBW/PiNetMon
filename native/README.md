@@ -4,11 +4,13 @@ The compiled C# / .NET 8 build of PiNetMon. Same tools, screens, settings and fi
 Python app in `../python`; chosen at install time (`sudo ./install.sh` → **Native**, or
 `--app native`). See the main [README](../README.md#python-or-native-app).
 
-| Landscape 480×320 | Portrait 320×480 | PocketTerm35 640×480 |
-|---|---|---|
-| ![](docs/landscape/06-ping.png) | ![](docs/portrait/06-ping.png) | ![](docs/pocketterm35/06-ping.png) |
+| Cloud tab | Ping |
+|---|---|
+| ![](docs/03-menu-3.png) | ![](docs/06-ping.png) |
 
-Every screen in all three layouts is in `docs/` (`pinetmon --screenshots docs` regenerates them).
+Screenshots use the PocketTerm35 specification (640 × 480 at 1.33× scale) and are in `docs/`
+(`pinetmon --screenshots docs` regenerates them). The 480 × 320 and portrait layouts show the
+same screens with smaller type.
 
 ## Build
 

@@ -70,6 +70,12 @@ def note(title,text,y=108):
     p(text,54,y-8,486,9,INK,12)
 def shot(file,x,y,w=265):
     im=Image.open(SHOTS/file)
+    if im.size==(640,480):
+        # PocketTerm35-specification screenshots (4:3) keep the height the 3:2 layouts were
+        # designed for, centred in the same slot.
+        nw=w*(4/3)/1.5
+        x+= (w-nw)/2
+        w=nw
     h=w*im.height/im.width
     c.setFillColor(NAVY);c.roundRect(x-3,y-h-3,w+6,h+6,5,fill=1,stroke=0)
     c.drawImage(ImageReader(im),x,y-h,width=w,height=h)
@@ -149,8 +155,8 @@ def pg_built_for_the_network_edge():
     note('Naming convention','PiNetMon is the product name. Existing screenshots, command names, service names and filesystem paths retain the documented netmon identifiers.',100);end()
 
 def pg_one_toolkit_twenty_six_tools():
-    page('02 / Features','One toolkit. Twenty-six tools.','Choose the tool that answers the next diagnostic question.')
-    entries=[('Port Info / Cable','Switch, VLANs, PoE, Blink; experimental Pi 4 onboard cable diagnostics.','Link'),('Ping / Traceroute','Reachability, latency, loss and the routed path to a destination.','Tests'),('DNS Lookup','Record queries, resolver comparison, DoH and diagnosis of inconsistent answers.','Tests'),('Speed Test','Internet download/upload plus LAN iperf3 client and server modes.','Tests'),('Network / Port Scan','Host discovery, names and vendors; open TCP ports, banners and TLS certificates.','Discover'),('DHCP Test','Inspect DHCP offers, compare responding servers and optionally test full DORA.','Link'),('Packet Capture','Record to USB, inspect traffic summaries and reopen earlier captures.','Discover'),('365 / Teams · NAT · NTP','Microsoft 365 and Teams readiness, TLS inspection, NAT type over STUN and time-source checks.','Cloud'),('Wi-Fi / Bluetooth','Wireless surveys, channels, connection stats and coverage heat maps; device and beacon discovery.','Discover'),('IPv4 diagnostics / Port Spoof','MTU limits, duplicate-IP and staged connectivity checks; open test ports for firewall rules.','Link+Tests'),('Wake-on-LAN / Settings / USB','Wake a target by MAC; adapters and IP addressing; prepare USB drives and share them over SMB; manage the system.','Device')]
+    page('02 / Features','One toolkit. Thirty tools.','Choose the tool that answers the next diagnostic question.')
+    entries=[('Port Info / Cable','Switch, VLANs, PoE, Blink; experimental Pi 4 onboard cable diagnostics.','Link'),('Ping / Traceroute','Reachability, latency, loss and the routed path to a destination.','Tests'),('DNS Lookup','Record queries, resolver comparison, DoH and diagnosis of inconsistent answers.','Tests'),('Speed Test','Internet download/upload plus LAN iperf3 client and server modes.','Tests'),('Network / Port Scan / SNMP','Host discovery, names and vendors; open TCP ports and TLS certificates; switch details and MAC to port.','Discover'),('DHCP Test','Inspect DHCP offers, compare responding servers and optionally test full DORA.','Link'),('Packet Capture','Record to USB, inspect traffic summaries and reopen earlier captures.','Discover'),('Cloud checks','365 / Teams, NAT type, time sources, Meraki cloud ports, proxies and TLS inspection, outbound port rules.','Cloud'),('Wi-Fi / Bluetooth','Wireless surveys, channels, connection stats and coverage heat maps; device and beacon discovery.','Discover'),('IPv4 diagnostics / Port Spoof','MTU limits, duplicate-IP and staged connectivity checks; open test ports for firewall rules.','Link+Tests'),('Wake-on-LAN / Settings / USB','Wake a target by MAC; adapters and IP addressing; prepare USB drives and share them over SMB; manage the system.','Device')]
     entries.insert(0,('AutoTest / Reports','Saved or browser-built profiles, adapter-bound checks, Wi-Fi authentication and portable JSON/HTML reports.','Link'))
     y=650
     for a,b,pg in entries:
@@ -241,8 +247,8 @@ def pg_navigate_link_and_tests():
 
 def pg_navigate_cloud_and_discover():
     gallery('Navigate Cloud and Discover','Every menu tab fits on one screen; no dragging or animation is needed.',[
-        ('01e-menu-cloud.png','Cloud - violet','365 / Teams, NAT / STUN and NTP Check: the services a site depends on beyond its own network.'),
-        ('01c-menu-discover.png','Discover - blue','Network Scan, Port Scan, Capture, Wi-Fi and Bluetooth.')])
+        ('01e-menu-cloud.png','Cloud - violet','365 / Teams, NAT / STUN, NTP Check, Meraki Cloud, Proxy / Captive and Egress Ports: the services and firewalls a site depends on beyond its own network.'),
+        ('01c-menu-discover.png','Discover - blue','Network Scan, Port Scan, Capture, Wi-Fi, Bluetooth and SNMP.')])
 
 def pg_connect_and_configure():
     gallery('Connect and configure','Device holds the tools that act on a device, and the settings for this Pi.',[
@@ -283,14 +289,13 @@ def pg_choose_the_view_for_the_question():
     ('Use the charts.','Protocol bars and talker cards help locate the next question to investigate.'),
     ('Read the listing.','RAW decodes up to the first 1,000 saved packets. This is decoded text, not original hex bytes; use the full PCAP in Wireshark for complete packet analysis.'),
     ('Other sections.','Port Info, DHCP and scans show decoded fields/options. Ping keeps command output; Speed keeps engine measurements; Wi-Fi keeps survey data and captured scan/link output.')],y=370)
-    note('Available throughout','Port Info, DHCP Test, Network Scan, Port Scan, DNS, Ping, Speed Test, Wi-Fi, live Capture, Capture results, MTU, Duplicate IP, Connectivity and the three Cloud tools have a View switch. Missing data remains unknown.',100);end()
+    note('Available throughout','Port Info, DHCP Test, Network Scan, Port Scan, DNS, Ping, Speed Test, Wi-Fi, live Capture, Capture results, MTU, Duplicate IP, Connectivity, SNMP and the six Cloud tools have a View switch. Missing data remains unknown.',100);end()
 
 def pg_choose_the_viewing_layout():
     page('04 / How to use','Choose the viewing layout','Landscape is the default for new installations; portrait remains supported.')
-    for file,x,caption in [('portrait/01-menu.png',42,'Portrait menu - the same five tabs'),('32-portrait-port-info.png',317,'Portrait results - one column')]:
-        h=shot(file,x,635,214)
-        p(caption,x,627-h,214,8.2,GREY,11)
-    y=bodyblock('Choose what fits the enclosure','New installs use 480 x 320 landscape, compact controls and two-column result cards. Portrait uses a vertical stack. Both orientations retain every tool, RAW views, paging and full-text popups.',270)
+    h=shot('02-port-info.png',117,635,360)
+    p('Screenshots in this guide use the PocketTerm35 specification: 640 x 480 at 1.33x scale',117,627-h,360,8.2,GREY,11)
+    y=bodyblock('Choose what fits the enclosure','New installs use 480 x 320 landscape, compact controls and two-column result cards. Portrait uses a vertical stack. The PocketTerm35 draws the same layout at 640 x 480 with 4/3-scale type. Every layout retains every tool, RAW views, paging and full-text popups.',330)
     bodyblock('Keep or change an existing orientation','Saved portrait and explicit angles are preserved. Open Device > Settings > Rotate screen to change orientation. The app restarts and asks for touch calibration; automatic layout adapts to the native framebuffer dimensions.',y)
     note('Performance expectation','Page changes redraw immediately without animation. Transfer speed still depends on the LCD, SPI bus and driver; the layout cannot remove hardware bandwidth limits.',100);end()
 
@@ -310,10 +315,10 @@ def pg_startup_reboot_and_shutdown():
     page('04 / How to use','Startup, reboot and shutdown','Lifecycle graphics use the selected display orientation.')
     p('The SPI screen appears when Linux initializes its framebuffer driver, after the earlier firmware stage. The console guard prevents normal boot/status text from overwriting the graphic.',42,652,511,10.5,INK,15)
     for file,x,y,caption in [
-        ('00-boot-landscape.png',42,596,'Boot - handed over to the app'),
-        ('00-restarting-landscape.png',317,596,'Reboot - keep power connected'),
-        ('00-stopping-landscape.png',42,382,'Shutdown in progress - keep power'),
-        ('00-shutdown-landscape.png',317,382,'Safe-removal stage - preview')]:
+        ('00-boot-pocketterm35.png',42,596,'Boot - handed over to the app'),
+        ('00-restarting-pocketterm35.png',317,596,'Reboot - keep power connected'),
+        ('00-stopping-pocketterm35.png',42,382,'Shutdown in progress - keep power'),
+        ('00-shutdown-pocketterm35.png',317,382,'Safe-removal stage - preview')]:
         h=shot(file,x,y,236)
         p(caption,x,y-h-8,236,8.2,GREY,11)
     p('Settings > Reboot and Shut down require a second tap to confirm. The safe-removal screen is drawn only after persistent-storage and swap checks pass. The LCD must remain powered and its driver active to retain the picture.',42,170,511,10,INK,14)
@@ -321,7 +326,7 @@ def pg_startup_reboot_and_shutdown():
 
 def pg_pocketterm35_keyboard_and_d_pad():
     page('04 / How to use','PocketTerm35 keyboard and D-pad','Every screen can be used without touching the screen.')
-    module('Move, press and go back','pocketterm35/45-dpad-focus.png',[
+    module('Move, press and go back','45-dpad-focus.png',[
     ('D-pad:','moves the white focus ring between buttons, tiles, list rows and result cards. The first press shows where the focus is.'),
     ('Start, A or X:','presses the focused control. <b>Select, B or Y</b> goes back. <b>L / R</b> scroll lists and logs or turn result pages.'),
     ('Typing:','fields open a large text box for the built-in keyboard. Start or Enter saves; Select or Esc cancels. A, B, X and Y type letters while a text box is open.')],caption='PocketTerm35 build - illustrative sample data')
@@ -329,7 +334,7 @@ def pg_pocketterm35_keyboard_and_d_pad():
 
 def pg_pocketterm35_battery_and_power():
     page('04 / How to use','PocketTerm35 battery and power','A low power warning, and a power button to finish.')
-    module('Low power warning','pocketterm35/46-low-power.png',[
+    module('Low power warning','46-low-power.png',[
     ('No charge gauge:','the battery board drives the four LEDs beside the screen; the Pi cannot read the charge level.'),
     ('Low power:','an amber marker appears in every header while the Pi reports under-voltage, which happens when the battery is nearly flat. A weak USB-C charger causes it too.'),
     ('Switching off:','use Settings > Shut down, wait for <b>Safe to switch off</b>, then double-press the power button.')],caption='PocketTerm35 build - illustrative sample data')
@@ -708,9 +713,42 @@ def pg_troubleshooting_and_provenance():
     ('Missing USB or DHCP','Use ip link for adapters, or lsblk -o NAME,TRAN,FSTYPE,LABEL for capture drives. Unformatted or BitLocker drives are unsupported. No DHCP offer: check VLAN, relay and DHCP snooping.',76)]: y=row(a,b,y,h)
     y=bodyblock('Configuration and removal','Advanced settings are saved in <b>/etc/netmon/config.json</b>. Examples include interface, wifi_country, framebuffer, rotation, port_listen_seconds and capture_max_mb. Remove the application with <b>sudo ./uninstall.sh</b> from the supplied project folder.',y-10)
     label('DOCUMENT BASIS',42,y,NAVY,11)
-    p('Prepared from the current <b>README.md</b>, <b>docs/SCREENSHOTS.md</b> and application source, with regenerated landscape and portrait screenshots, including all current menu and result modes. The visible app is PiNetMon; backend netmon process, service, command and configuration names remain unchanged. Screenshot names, addresses and results are fictional sample data; this guide does not certify physical hardware testing.',42,y-14,511,9.4,INK,13)
+    p('Prepared from the current <b>README.md</b>, <b>docs/SCREENSHOTS.md</b> and application source, with screenshots regenerated at the PocketTerm35 specification (640 x 480, 1.33x scale), including all current menu and result modes. The visible app is PiNetMon; backend netmon process, service, command and configuration names remain unchanged. Screenshot names, addresses and results are fictional sample data; this guide does not certify physical hardware testing.',42,y-14,511,9.4,INK,13)
     p('Optional Ookla CLI: <link href="https://www.speedtest.net/apps/cli" color="#007E87">speedtest.net/apps/cli</link>.<br/>Edition '+EDITION+' | '+PREPARED,42,100,511,8.8,GREY,12)
     end()
+
+
+def pg_check_meraki_cloud_connectivity():
+    page('04 / How to use','Check Meraki cloud connectivity','Cloud &gt; Meraki Cloud tests what a Meraki device on this port needs.')
+    module('Meraki Cloud','60-meraki-cloud.png',[
+    ('Run it as is.','DNS and TLS to dashboard.meraki.com and api.meraki.com, the backup cloud ports TCP 443, 80, 7734 and 7752, NTP to pool.ntp.org and the NAT type AutoVPN will see. For an exact port test, enter a cloud address from the dashboard\'s Help &gt; Firewall info.'),
+    ('Read the ports.','Open passes. Refused is amber: the host or a rejecting firewall reset it. No answer is red: the firewall drops it.'),
+    ('AutoVPN.','Unfriendly means the public port changes per destination, which Meraki reports as NAT unfriendly; fix it with 1:1 NAT or a fixed source port upstream.')])
+    note('UDP 7351','The main device tunnel uses UDP 7351, which cannot be confirmed from a non-Meraki device. A device whose status says it is using the backup cloud connection has 7351 blocked.',100);end()
+
+def pg_find_proxies_portals_and_inspection():
+    page('04 / How to use','Find proxies, portals and inspection','Cloud &gt; Proxy / Captive looks for anything between the port and the internet.')
+    module('Proxy / Captive','61-proxy-captive.png',[
+    ('Captive portals.','The Google and Microsoft connectivity-check URLs are fetched without following redirects. A redirect or a different page means a sign-in portal is in the way.'),
+    ('Proxies.','Proxy headers, HTTP leaving by a different public address than HTTPS, and WPAD entries in DNS are reported with the proxy they name.'),
+    ('TLS inspection.','Certificates for Google, Microsoft, Cloudflare, GitHub and Wikipedia (plus a site you enter) must come from a public CA. A firewall\'s own CA is named, even when IT has deployed it as trusted.')])
+    note('Why it matters','Inspection and proxies break apps that pin certificates or need direct paths: Teams media, Meraki devices, update services. Verdicts lead the results.',100);end()
+
+def pg_test_outbound_firewall_rules():
+    page('04 / How to use','Test outbound firewall rules','Cloud &gt; Egress Ports shows which outbound TCP ports the firewall allows.')
+    module('Egress Ports','62-egress-ports.png',[
+    ('Run it as is.','25 common ports are tried against portquiz.net, which answers on every port, 16 at a time.'),
+    ('Choose ports or a server.','Enter a list or ranges (22,443,8000-8010), or a host and ports for your own server (vpn.example.com 443,1194). Up to 128 ports.'),
+    ('Read each port.','Open; blocked by reset (the firewall rejects); blocked with no answer (it drops); or intercepted, when something other than the test server answered.')])
+    note('Scope','TCP only. Port 25 is often intercepted or blocked by the ISP rather than the site firewall.',100);end()
+
+def pg_find_a_device_switch_port():
+    page('04 / How to use','Find which switch port a device is on','Discover &gt; SNMP reads a switch and searches its MAC tables.')
+    module('SNMP','63-snmp.png',[
+    ('Point it at a switch.','Enter its address (blank uses the gateway) and tap Community for the read community. SNMP v1 and v2c are supported, read-only; v3 is not.'),
+    ('Read the device.','Name, vendor, description, uptime, location and contact, then how many interfaces are up. RAW lists every interface with its state, speed and description.'),
+    ('Find the port.','Blank Find looks for this Pi; or enter a MAC or an IP. The VLAN-aware and standard bridge tables are read, plus Cisco IOS per-VLAN tables. A port with more than four MACs is flagged as a likely uplink.')])
+    note('Next switch down','When the answer is an uplink, run SNMP again against the switch on the other end of that port.',100);end()
 
 
 OUTLINE = [
@@ -719,8 +757,8 @@ OUTLINE = [
     ('03 / Using PiNetMon', [pg_navigate_link_and_tests, pg_navigate_cloud_and_discover, pg_connect_and_configure, pg_use_the_common_controls, pg_read_every_result, pg_open_complete_result_details, pg_choose_the_view_for_the_question, pg_choose_the_viewing_layout, pg_touch_orientation_and_idle_mode, pg_startup_reboot_and_shutdown, pg_pocketterm35_keyboard_and_d_pad, pg_pocketterm35_battery_and_power]),
     ('04 / Link tools', [pg_run_a_repeatable_outlet_test, pg_interpret_autotest_evidence, pg_test_a_chosen_wi_fi_network, pg_take_the_reports_with_you, pg_build_autotest_profiles_on_a_laptop, pg_import_a_profile_from_usb, pg_identify_the_switch_connection, pg_identify_the_connected_port, pg_test_the_pi_4_copper_pairs, pg_inspect_cable_test_evidence, pg_inspect_dhcp_offers, pg_look_for_address_conflicts, pg_check_connectivity_step_by_step]),
     ('05 / Tests tools', [pg_test_reachability_and_routing, pg_enlarge_the_ping_history, pg_query_and_compare_dns, pg_measure_throughput, pg_check_packet_size_limits, pg_test_firewall_rules_with_port_spoof]),
-    ('06 / Cloud tools', [pg_check_microsoft_365_and_teams, pg_find_out_what_nat_the_site_is_behind, pg_check_time_sources]),
-    ('07 / Discover tools', [pg_discover_devices_on_a_subnet, pg_find_listening_services, pg_capture_packets_to_usb, pg_keep_and_reopen_captures, pg_survey_and_connect_to_wi_fi, pg_compare_wi_fi_channels, pg_map_wi_fi_coverage, pg_read_the_heat_map, pg_discover_bluetooth_devices]),
+    ('06 / Cloud tools', [pg_check_microsoft_365_and_teams, pg_find_out_what_nat_the_site_is_behind, pg_check_time_sources, pg_check_meraki_cloud_connectivity, pg_find_proxies_portals_and_inspection, pg_test_outbound_firewall_rules]),
+    ('07 / Discover tools', [pg_discover_devices_on_a_subnet, pg_find_listening_services, pg_capture_packets_to_usb, pg_keep_and_reopen_captures, pg_survey_and_connect_to_wi_fi, pg_compare_wi_fi_channels, pg_map_wi_fi_coverage, pg_read_the_heat_map, pg_discover_bluetooth_devices, pg_find_a_device_switch_port]),
     ('08 / Device tools', [pg_wake_a_sleeping_device, pg_choose_the_interface_and_ip, pg_manage_the_system, pg_make_a_pinetmon_usb_drive, pg_share_files_over_smb]),
     ('09 / Reference', [pg_raw_evidence_1_of_6, pg_raw_evidence_2_of_6, pg_raw_evidence_3_of_6, pg_raw_evidence_4_of_6, pg_raw_evidence_5_of_6, pg_raw_evidence_6_of_6, pg_troubleshooting_and_provenance]),
 ]

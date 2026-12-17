@@ -43,7 +43,7 @@ class ReleaseTests(unittest.TestCase):
             app=self.app(size)
             menu=MenuScreen(app);app.push(menu)
             names=[row[0] for page in menu.pages for row in page[3]]
-            self.assertEqual(len(names),26)
+            self.assertEqual(len(names),30)
             self.assertIn('Make USB ready',names)
             self.assertIn('Host SMB',names)
             self.assertIn('Port Spoof',names)

@@ -31,6 +31,12 @@ DEFAULTS = {
     "ntp_target": "",             # extra NTP server (blank = gateway, this Pi's, public)
     "nat_target": "",             # own STUN server host[:port] (blank = public)
     "m365_tenant": "",            # Microsoft 365 tenant name for SharePoint/OneDrive checks
+    "meraki_target": "",          # Meraki cloud address for the port test (blank = dashboard)
+    "proxy_target": "",           # extra site for the TLS-inspection check
+    "egress_target": "",          # ports, or "host ports" (blank = common ports to portquiz.net)
+    "snmp_target": "",            # SNMP device (blank = gateway)
+    "snmp_community": "public",   # SNMP v1/v2c read community
+    "snmp_find": "",              # MAC or IP to locate (blank = this Pi)
     "duplicate_target": "",
     "connectivity_target": "example.com",
     "trace_target": "1.1.1.1",

@@ -1,5 +1,32 @@
 # Release history
 
+## 2.0.88 — 17 December 2026
+
+- **New: Cloud → Meraki Cloud.** Checks what a Meraki AP, switch or MX on this port needs: DNS
+  and TLS to the dashboard and API (TLS inspection is flagged), the backup cloud ports TCP 443,
+  80, 7734 and 7752 (open, refused or dropped), NTP to pool.ntp.org, and the NAT type AutoVPN
+  will see (friendly or unfriendly, from STUN). Leave the target blank to test against the
+  dashboard, or enter a cloud address from the dashboard's Help → Firewall info. Verdict cards
+  lead. Both the Python and native apps.
+- **New: Cloud → Proxy / Captive.** Finds captive-portal redirects (Google and Microsoft
+  connectivity checks), proxy headers, HTTP leaving by a different public address from HTTPS,
+  WPAD in DNS, and TLS inspection: certificates for five well-known sites (plus one you enter)
+  must come from a public CA, so a firewall's own CA is named even when it is trusted. Both apps.
+- **New: Cloud → Egress Ports.** Outbound TCP to portquiz.net (which answers on every port),
+  16 at a time: 25 common ports by default, your own list or ranges, or a host and ports for
+  your own server. Each port is open, rejected, dropped or intercepted (something other than the
+  test server answered). Both apps.
+- **New: Discover → SNMP.** SNMP v1/v2c, read-only, with no extra packages: name, vendor,
+  description, uptime, location and interfaces, then which switch port this Pi (or a MAC or IP
+  you enter) is on, with its VLAN and port description. Reads the Q-BRIDGE and BRIDGE-MIB
+  tables, and Cisco IOS per-VLAN tables with community@vlan; a port with more than four MACs is
+  flagged as a likely uplink. The community is masked on screen. Both apps.
+- **Screenshots redone at the PocketTerm35 specification.** Every screenshot in the README,
+  screen guide and PDF is now rendered at 640 × 480 with 1.33× (4∕3) type and spacing, replacing
+  the separate landscape, portrait and PocketTerm35 sets. The native screenshots in
+  `native/docs/` follow the same specification.
+- **Updated guide.** The PDF adds pages for the four new tools and uses the new screenshots.
+
 ## 2.0.87 — 17 December 2026
 
 - **Ping chart columns no longer jiggle.** The native app narrowed every bar as replies came in.

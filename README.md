@@ -86,11 +86,15 @@ service, Python package, `/opt/netmon` installation and `/etc/netmon` configurat
 | Cloud · violet | [365 / Teams](#365--teams) | Microsoft 365 reachability, TLS inspection detection and Teams media UDP 3478-3481. |
 | Cloud | [NAT / STUN](#nat--stun) | NAT behaviour (friendly or symmetric), UDP egress and TCP/UDP public IP comparison. |
 | Cloud | [NTP Check](#ntp-check) | Gateway, configured and public time servers compared; this Pi's clock offset. |
+| Cloud | [Meraki Cloud](#meraki-cloud) | Dashboard DNS/TLS, backup cloud ports TCP 80/443/7734/7752, NTP and the NAT type AutoVPN will see. |
+| Cloud | [Proxy / Captive](#proxy--captive) | Captive portals, proxies, WPAD and TLS inspection between the port and the internet. |
+| Cloud | [Egress Ports](#egress-ports) | Which outbound TCP ports the firewall allows, rejects, drops or intercepts. |
 | Discover · blue | [Network Scan](#network-scan) | Device discovery, names, vendors and service hints. |
 | Discover | [Port Scan](#port-scan) | TCP services, banners and TLS certificate details. |
 | Discover | [Capture](#packet-capture) | Capture to USB and inspect saved traffic. |
 | Discover | [Wi-Fi](#wi-fi) | Survey, channel analysis, connection management, link statistics and the [Wi-Fi heat map](#wi-fi-heat-map). |
 | Discover | [Bluetooth](#bluetooth) | BLE/classic discovery, beacon decoding, signal history, a distance radar and Find mode. |
+| Discover | [SNMP](#snmp) | Switch name, model, uptime and interfaces over SNMP v1/v2c, and which port a MAC or IP is on. |
 | Device · brown | [Wake-on-LAN](#wake-on-lan) | Send magic packets and optionally wait for the host to answer. |
 | Device | [Interfaces](#interfaces-and-ip-settings) | Select adapters and configure DHCP or static addressing. |
 | Device | [Settings](#settings-and-system-info) | Display, calibration, preferences, system information and power. |
@@ -340,7 +344,7 @@ instead.
 
 ## Waveshare PocketTerm35
 
-![PocketTerm35 build: main menu with D-pad focus](docs/screenshots/pocketterm35/45-dpad-focus.png)
+![PocketTerm35 build: main menu with D-pad focus](docs/screenshots/45-dpad-focus.png)
 
 `--device pocketterm35` installs a build of PiNetMon for the
 [Waveshare PocketTerm35](https://www.waveshare.com/pocketterm35.htm) handheld with a
@@ -417,7 +421,7 @@ Passwords are hidden as you type.
 The brightness (Fn + − / =), volume (Fn + E / R / W) and screen-off (Fn + C) shortcuts are
 handled by the keyboard itself and keep working as usual.
 
-![Text entry with the built-in keyboard](docs/screenshots/pocketterm35/27-keyboard.png)
+![Text entry with the built-in keyboard](docs/screenshots/27-keyboard.png)
 
 ### Battery and power
 
@@ -428,7 +432,7 @@ amber **⚡ Low power** marker appears in the header of every screen. It stays f
 seconds after the last low reading so it does not flicker. A weak USB-C charger raises the
 same warning.
 
-![Low power marker](docs/screenshots/pocketterm35/46-low-power.png)
+![Low power marker](docs/screenshots/46-low-power.png)
 
 Settings shows a **Battery** tile in place of Calibrate touch and Rotate screen. It reads
 *OK · see the battery LEDs*, *low - charge the battery*, or *OK · was low earlier*. Tap it
@@ -437,7 +441,7 @@ for System info, which repeats the reading.
 To switch off, use Settings → **Shut down**, wait for **Safe to switch off**, then
 **double-press the power button**. A short press turns the unit back on.
 
-![Safe to switch off](docs/screenshots/pocketterm35/00-shutdown-pocketterm35.png)
+![Safe to switch off](docs/screenshots/00-shutdown-pocketterm35.png)
 
 ### PocketTerm35 troubleshooting
 
@@ -1192,6 +1196,32 @@ getting "warmer" or "colder" as you move.
 
 ---
 
+## SNMP
+
+![SNMP results](docs/screenshots/63-snmp.png)
+<details>
+<summary>Show RAW evidence</summary>
+
+![SNMP RAW evidence](docs/screenshots/63-snmp-raw.png)
+
+</details>
+
+Open **Discover → SNMP** to read a switch, router, printer or server over **SNMP v1 or v2c**
+(read-only: only GET requests are sent; v3 is not supported). Enter the device's address
+(blank uses the gateway) and tap **Community** to set the read community (default `public`,
+masked on screen).
+
+- **System**: name, vendor (from the sysObjectID), description, uptime, location and contact.
+- **Interfaces**: how many are up, with every interface's name, state, speed and description
+  in RAW.
+- **Find**: which port a device is on. Blank looks for this Pi's own MAC, so you can find the
+  port you're plugged into; or enter a MAC (any format) or an IP address (resolved from this
+  Pi's ARP table, then the device's). PiNetMon reads the VLAN-aware Q-BRIDGE table, then the
+  standard BRIDGE-MIB, then on Cisco IOS the per-VLAN tables (`community@vlan`). A port that
+  carries more than four MACs is flagged as a likely uplink: query the next switch down.
+
+---
+
 ## Interfaces and IP settings
 
 ![Interfaces](docs/screenshots/23-interfaces.png)
@@ -1363,8 +1393,6 @@ Captures, scans and speed tests keep running in the background.
 
 ## Portrait layout
 
-![Portrait: main menu](docs/screenshots/portrait/01-menu.png) ![Portrait: Port Info](docs/screenshots/32-portrait-port-info.png)
-
 Landscape is the default for new installs. Saved portrait and explicit rotations are
 preserved.
 
@@ -1450,14 +1478,14 @@ not a new network capture.
 
 ## Boot and power screens
 
-![SPI boot screen](docs/screenshots/portrait/00-boot-portrait.png)
+![SPI boot screen](docs/screenshots/00-boot-pocketterm35.png)
 
 Set **Device → Settings → Device name** to label your unit on the boot graphic:
 
-![Boot screen with a device name](docs/screenshots/00-boot-named-landscape.png)
-![Pi Restarting](docs/screenshots/portrait/00-restarting-portrait.png)
-![Shutdown in progress](docs/screenshots/portrait/00-stopping-portrait.png)
-![Safe power removal preview](docs/screenshots/portrait/00-shutdown-portrait.png)
+![Boot screen with a device name](docs/screenshots/00-boot-named-pocketterm35.png)
+![Pi Restarting](docs/screenshots/00-restarting-pocketterm35.png)
+![Shutdown in progress](docs/screenshots/00-stopping-pocketterm35.png)
+![Safe power removal preview](docs/screenshots/00-shutdown-pocketterm35.png)
 
 These are **previews** of the lifecycle graphics. The boot screen starts when the Linux SPI
 framebuffer is ready, not during the earlier firmware stage. Restart/shutdown screens are
@@ -1520,7 +1548,7 @@ shown here are simulated. All three tools support Graphical/RAW, Start/Stop and 
 
 ## Cloud tools
 
-The **Cloud** tab checks the services a site depends on beyond its own network. All three use
+The **Cloud** tab checks the services a site depends on beyond its own network. All six use
 the same Start/Stop, Cards/Raw and paging as the other diagnostics, send only short UDP/TCP
 probes from the selected interface, and change nothing on the Pi. The target field is
 optional in each: leave it blank for the defaults.
@@ -1605,6 +1633,76 @@ UDP 123.
   (RATE/DENY) are reported. A gateway that doesn't answer is amber, as many routers don't
   serve time; if no public server answers, outbound UDP 123 is flagged as blocked.
 
+### Meraki Cloud
+
+![Meraki Cloud results](docs/screenshots/60-meraki-cloud.png)
+<details>
+<summary>Show RAW evidence</summary>
+
+![Meraki Cloud RAW evidence](docs/screenshots/60-meraki-cloud-raw.png)
+
+</details>
+
+Checks what a Meraki AP, switch or MX plugged into this port needs from the internet:
+
+- **DNS and TLS** to `dashboard.meraki.com` and `api.meraki.com`, noting whether the
+  dashboard resolves into Meraki's published ranges and flagging TLS inspection.
+- **Backup cloud ports** TCP 443, 80, 7734 and 7752. *Open* passes, *Refused* is amber (the
+  host or a rejecting firewall reset it), *No answer* is red (dropped). Leave the target blank
+  to test against the dashboard, or enter a cloud address from the dashboard's
+  **Help → Firewall info** page for an exact test.
+- **NTP** to `pool.ntp.org` on UDP 123, which Meraki devices require.
+- **AutoVPN NAT**: the same STUN test as NAT / STUN. *Unfriendly* means the public port changes
+  per destination, which is what Meraki reports as "NAT unfriendly".
+
+UDP 7351, the main device-to-cloud tunnel, can't be confirmed from a non-Meraki device. If a
+Meraki device's status page says it is "using the backup cloud connection", 7351 is blocked.
+Verdict cards (ports, AutoVPN, inspection) lead the results.
+
+### Proxy / Captive
+
+![Proxy / Captive results](docs/screenshots/61-proxy-captive.png)
+<details>
+<summary>Show RAW evidence</summary>
+
+![Proxy / Captive RAW evidence](docs/screenshots/61-proxy-captive-raw.png)
+
+</details>
+
+Finds anything sitting between this port and the internet:
+
+- **Captive portal**: fetches the Google and Microsoft connectivity-check URLs without
+  following redirects. A redirect or a different page means a sign-in portal is in the way.
+- **Proxy headers** (Via, X-Cache, Squid, Zscaler, Blue Coat, FortiGate…) added to responses.
+- **HTTP vs HTTPS egress**: compares the public address Cloudflare sees for plain HTTP and for
+  HTTPS. Different addresses mean web traffic goes through a proxy.
+- **WPAD**: looks up `wpad` in the DNS search domain and lists any `PROXY` entries in
+  `wpad.dat`.
+- **TLS inspection**: checks who signed the certificates of Google, Microsoft, Cloudflare,
+  GitHub and Wikipedia (plus a site you enter). A certificate this Pi doesn't trust, or one
+  from a CA that isn't a public one (a firewall's own CA that IT has deployed), is flagged.
+
+### Egress Ports
+
+![Egress Ports results](docs/screenshots/62-egress-ports.png)
+<details>
+<summary>Show RAW evidence</summary>
+
+![Egress Ports RAW evidence](docs/screenshots/62-egress-ports-raw.png)
+
+</details>
+
+Tries outbound TCP connections to **portquiz.net**, which answers on every port, so a port
+that fails was blocked on the way. Sixteen at a time, up to 128 ports:
+
+- Blank: 25 common ports (FTP, SSH, Telnet, SMTP, DNS, HTTP/S, mail, SMB, OpenVPN, SQL, PPTP,
+  RDP, SIP, XMPP, Meraki 7734, 8080, 8443, MQTT).
+- `22,443,8000-8010`: your own list or ranges.
+- `vpn.example.com 443,1194` or `server:4443`: test your own server instead.
+
+Each port is **open**, **blocked: reset** (the firewall rejects), **blocked: no answer** (it
+drops) or **intercepted**: something connected but the reply wasn't portquiz's, so a proxy,
+IPS or the ISP answered (port 25 is often caught this way). TCP only.
 
 ## Cable Test
 
@@ -1855,7 +1953,7 @@ release produces is a GitHub Release asset). Each app has its own folder:
 |---|---|
 | `python/netmon/` | The Python app. `python/netmon/assets/` (offline readers, Profile Creator, Barlow fonts) is shared with the native build. |
 | `python/tests/`, `python/tools/` | Python tests, and the screenshot/guide/example generators. |
-| `native/` | The C# / .NET 8 app (`native/src/`), `native/publish.sh` (Pi builds), `native/trial.sh` and native screenshots in `native/docs/`. |
+| `native/` | The C# / .NET 8 app (`native/src/`), `native/publish.sh` (Pi builds), `native/trial.sh` and native screenshots in `native/docs/` (`./pinetmon --screenshots native/docs`). |
 
 The release package keeps the earlier flat layout (`netmon/` beside `install.sh`), so units
 with an older `netmon-update` can still install it.
@@ -1923,9 +2021,7 @@ Screenshot generation uses pygame, NumPy and Scapy with synthetic fixtures. PDF 
 also needs ReportLab and Pillow. It does not run physical network measurements.
 
 ```bash
-python3 python/tools/make_screenshots.py docs/screenshots --size 480x320
-python3 python/tools/make_screenshots.py docs/screenshots/portrait --size 320x480
-python3 python/tools/make_screenshots.py docs/screenshots/pocketterm35 --size 640x480
+python3 python/tools/make_screenshots.py docs/screenshots --size 640x480
 python3 python/tools/make_heatmap_example.py docs/heatmap-example
 python3 python/tools/make_report_examples.py docs/report-examples
 python3 python/tools/build_guide.py
