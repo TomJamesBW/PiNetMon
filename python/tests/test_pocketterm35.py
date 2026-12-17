@@ -447,7 +447,12 @@ class InstallerTests(unittest.TestCase):
     def test_overlay_is_packaged_and_updater_keeps_the_device(self):
         dtbo = ROOT / 'devices/pocketterm35/overlays/waveshare-35dpi-4b.dtbo'
         self.assertTrue(dtbo.exists())
-        self.assertEqual(dtbo.read_bytes()[:4], b'\xd0\x0d\xfe\xed')   # flattened device tree
+        data = dtbo.read_bytes()
+        self.assertEqual(data[:4], b'\xd0\x0d\xfe\xed')   # flattened device tree
+        # The GT911 comes up at 0x14 or 0x5d; the overlay must declare both.
+        self.assertIn(b'gt911@14\0', data)
+        self.assertIn(b'gt911@5d\0', data)
+        self.assertTrue((dtbo.parent / 'waveshare-35dpi-4b.dts').exists())
         self.assertIn(' devices ', (ROOT / 'tools/make_package.sh').read_text())
         update = (ROOT / 'update.sh').read_text()
         self.assertIn('--device "$DEVICE"', update)

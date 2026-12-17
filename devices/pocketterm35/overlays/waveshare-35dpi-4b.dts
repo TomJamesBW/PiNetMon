@@ -1,0 +1,48 @@
+// PocketTerm35 touch overlay for the Raspberry Pi 4B (Goodix GT911 on I2C1).
+//
+// Based on Waveshare's waveshare-35dpi-4b.dtbo (3.5HDMI_E_DTBO package), which declares
+// the controller at 0x14 only. The GT911 picks 0x14 or 0x5d at power-up from the level
+// of its INT pin, and this board gives the Pi no reset line to force one, so some units
+// answer at 0x5d and touch never starts ("Goodix-TS 1-0014: I2C communication failure").
+// This version declares both addresses: the one that answers binds, the other fails its
+// probe once at boot (harmless "-5" lines in dmesg) and is ignored.
+//
+// Build: dtc -@ -I dts -O dtb -o waveshare-35dpi-4b.dtbo waveshare-35dpi-4b.dts
+
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2708";
+
+	fragment@0 {
+		target = <&i2c1>;
+
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			gt911@14 {
+				compatible = "goodix,gt911";
+				reg = <0x14>;
+				interrupt-parent = <&gpio>;
+				interrupts = <4 2>;
+				touchscreen-size-x = <640>;
+				touchscreen-size-y = <480>;
+				touchscreen-x-mm = <70>;
+				touchscreen-y-mm = <53>;
+			};
+
+			gt911@5d {
+				compatible = "goodix,gt911";
+				reg = <0x5d>;
+				interrupt-parent = <&gpio>;
+				interrupts = <4 2>;
+				touchscreen-size-x = <640>;
+				touchscreen-size-y = <480>;
+				touchscreen-x-mm = <70>;
+				touchscreen-y-mm = <53>;
+			};
+		};
+	};
+};

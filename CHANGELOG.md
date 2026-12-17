@@ -1,5 +1,17 @@
 # Release history
 
+## 2.0.6 — 17 December 2026
+
+- **PocketTerm35 touch works on every unit.** Waveshare's touch overlay declares the Goodix
+  GT911 at I2C address 0x14 only, but the chip picks 0x14 or 0x5d at power-up and the board
+  gives the Pi no reset line to force it. Units that came up at 0x5d had no touch
+  (`Goodix-TS 1-0014: I2C communication failure: -5`). The packaged overlay is now built
+  from source (`devices/pocketterm35/overlays/waveshare-35dpi-4b.dts`) and declares both
+  addresses; the installer copies the new file and asks for a reboot. `config.txt` is
+  unchanged.
+- **Docs.** The PocketTerm35 README explains how to check touch and that the battery
+  charger has no data link to the Pi.
+
 ## 2.0.5 — 6 December 2026
 
 - **Native builds move to GitHub Releases.** The installer downloads the native app from the

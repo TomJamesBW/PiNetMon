@@ -418,7 +418,7 @@ if [ "$DEVICE" = pocketterm35 ]; then
     [ -f "$CFG.netmon.bak" ] || cp "$CFG" "$CFG.netmon.bak"
     BEFORE="$(cat "$CFG")"
     remove_pocketterm_block || true
-    # Touch (Goodix GT911 on I2C1) and USB host mode for the keyboard, as Waveshare documents.
+    # Touch (Goodix GT911 on I2C1 at 0x14 or 0x5d) and USB host mode for the keyboard.
     # [all] keeps the lines active even if config.txt ends inside a model-specific section.
     printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$PT_BEGIN" "[all]" "dtparam=i2c_arm=on" \
       "dtoverlay=waveshare-35dpi-4b" "dtoverlay=dwc2,dr_mode=host" "$PT_END" >> "$CFG"

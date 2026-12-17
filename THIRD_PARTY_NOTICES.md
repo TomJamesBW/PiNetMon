@@ -38,7 +38,9 @@ licensed under the SIL Open Font License, Version 1.1. The full licence text is 
 
 ## Waveshare PocketTerm35 touch overlay
 
-`devices/pocketterm35/overlays/waveshare-35dpi-4b.dtbo` is Waveshare's device-tree
-overlay for the PocketTerm35 touch panel (Goodix GT911 on I2C1), taken unchanged from
-Waveshare's `3.5HDMI_E_DTBO` package. It is redistributed with permission; Waveshare also
+`devices/pocketterm35/overlays/waveshare-35dpi-4b.dtbo` is built from
+`waveshare-35dpi-4b.dts`, which is based on Waveshare's device-tree overlay for the
+PocketTerm35 touch panel (Goodix GT911 on I2C1) from Waveshare's `3.5HDMI_E_DTBO` package.
+PiNetMon's version adds a second controller entry at I2C address 0x5d; the rest is as
+Waveshare publishes it. It is redistributed with permission; Waveshare also
 publishes it in their open-source repository. Copyright Waveshare Electronics.
