@@ -1,5 +1,14 @@
 # Release history
 
+## 2.0.7 — 17 December 2026
+
+- **"Safe to switch off" appears on Raspberry Pi OS Trixie.** Trixie keeps its zram swap
+  (`/dev/zram0`) active to the very end of shutdown. The final shutdown hook treated any
+  active swap as storage still in use and left the "Shutting down" screen up, which the
+  PocketTerm35's HDMI panel keeps showing after the Pi has halted. zram is compressed RAM
+  with nothing to lose at power-off, so it no longer blocks the "safe" screen; swap files
+  and swap partitions still do.
+
 ## 2.0.6 — 17 December 2026
 
 - **PocketTerm35 touch works on every unit.** Waveshare's touch overlay declares the Goodix

@@ -16,8 +16,10 @@ storage_ready() {
         esac
     done < "$1"
     [ "$seen_root" -eq 1 ] || return 1
+    # zram swap is compressed RAM: nothing on it survives power-off, so it never blocks.
+    # Swap files and partitions do (Raspberry Pi OS Trixie uses zram by default).
     while read -r name rest; do
-        case "$name" in Filename|"") ;; *) return 1 ;; esac
+        case "$name" in Filename|""|/dev/zram[0-9]*) ;; *) return 1 ;; esac
     done < "$2"
     return 0
 }

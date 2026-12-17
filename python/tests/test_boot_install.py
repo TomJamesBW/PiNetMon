@@ -187,6 +187,10 @@ class BootInstallTests(unittest.TestCase):
         self.assertNotEqual(self.storage_check(ro.replace('ext4 ro,','ext4 rw,')),0)
         self.assertNotEqual(self.storage_check(ro+'/dev/sda1 /media/usb exfat rw 0 0\n'),0)
         self.assertNotEqual(self.storage_check(ro,'Filename Type Size Used Priority\n/swapfile file 10 0 -2\n'),0)
+        # Trixie's zram swap is RAM and stays active to the end; it must not block "safe".
+        zram='Filename Type Size Used Priority\n/dev/zram0 partition 2097148 0 100\n'
+        self.assertEqual(self.storage_check(ro,zram),0)
+        self.assertNotEqual(self.storage_check(ro,zram+'/dev/sda2 partition 10 0 -2\n'),0)
         self.assertNotEqual(self.storage_check(''),0)
         self.assertNotEqual(self.storage_check('overlay / overlay rw 0 0\n'),0)
 
